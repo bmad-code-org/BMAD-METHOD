@@ -1165,7 +1165,7 @@ def _language_layer(layer: dict, path: Path, sources: dict | None) -> None:
             sources[key] = {"value": core[key], "file": str(path), "scope": "user" if personal else "team"}
 
 
-def language_guidance(config: dict, scope: str = "language_guidance") -> str:
+def language_guidance(config: dict, scope: str = "language_guidance", *, sources: dict | None = None) -> str:
     """Shared instruction for plain and rendered skills. Live choices belong to the session."""
     core = config.get("core", {})
     if not isinstance(core, dict):
@@ -1173,11 +1173,14 @@ def language_guidance(config: dict, scope: str = "language_guidance") -> str:
     chat = core.get("communication_language")
     document = core.get("document_output_language")
     conversation = (
-        json.dumps(chat, ensure_ascii=False)
+        f"{json.dumps(chat, ensure_ascii=False)} (personal setting)"
         if chat
         else "the host’s personal preference or, absent one, the user’s language"
     )
     prose = json.dumps(document, ensure_ascii=False) if document else "the conversation language"
+    document_scope = (sources or {}).get("document_output_language", {}).get("scope")
+    if document and document_scope:
+        prose += " (personal setting)" if document_scope == "user" else " (team setting)"
     reply = (
         f"Use {conversation} for replies, progress, questions, summaries and every option. "
         "Keep a personal chat preference even if the user writes in another language, unless they ask to switch."
@@ -1196,7 +1199,7 @@ def language_guidance(config: dict, scope: str = "language_guidance") -> str:
         f"{reply}\n{write}\n"
         "Translating a file leaves chat unchanged. Return to the conversation language after writing. "
         "Keep IDs, commands, code, paths, quotes, schemas and action mappings intact. Flag required convention conflicts. "
-        "Pass both effective languages through handoffs without settings files."
+        "Pass both languages and the scope of one-time requests through handoffs without settings files."
     )
 
 
@@ -1204,7 +1207,7 @@ def language_report(config: dict, sources: dict) -> dict:
     return {
         "communication_language": sources.get("communication_language", {"fallback": "host-or-user"}),
         "document_output_language": sources.get("document_output_language", {"fallback": "conversation"}),
-        "guidance": language_guidance(config),
+        "guidance": language_guidance(config, sources=sources),
     }
 
 

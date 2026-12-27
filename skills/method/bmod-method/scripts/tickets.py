@@ -93,7 +93,7 @@ DECLARED_ID_RE = re.compile(
 LEGACY_CONSTRAINT_RE = re.compile(r"^C[0-9]+[A-Za-z]?(?![0-9A-Za-z_-]|\.[0-9A-Za-z])")
 DECL_SEP_RE = re.compile(r"^[`*]*[ \t]*(?:[:(—–]|--(?![A-Za-z0-9])|-[ \t])")
 # Only explicit requirement IDs can introduce prose without a separator. TLS-1.3 and SHA-256 also match DECLARED_ID_RE.
-REQ_TEXT_RE = re.compile(r"^(?:E[0-9]+-)?REQ-[0-9]+(?:\.[0-9]+)?[`*]*[\s：（]")
+REQ_TEXT_RE = re.compile(r"^(?:E[0-9]+-)?REQ-[0-9]+(?:\.[0-9]+)?[`*]*(?:\.?\s|[：（])")
 SUB_ID_RE = re.compile(r"^(.+)\.[0-9]+$")
 OKR_RE = re.compile(r"\b(OKR-\d+)\b")
 PARKED_RE = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:\*\*[ \t]*)?(?:Parked|Dropped)(?:\*\*)?:[ \t]*(.+)$", re.M | re.I)

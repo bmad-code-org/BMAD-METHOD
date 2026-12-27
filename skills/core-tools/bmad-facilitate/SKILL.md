@@ -31,7 +31,7 @@ For these requests and whenever the user says “don’t save,” skip anything 
 
 `{skill-root}` is this folder. Find `{project-root}` by looking for `_bmad/` in the working directory, then its parents. In a linked worktree, also search up from the parent of the directory returned by `git rev-parse --path-format=absolute --git-common-dir`.
 
-In a configured project, run these commands once before replying. Use the selected languages for chat and documents and pass both to other skills.
+In configured projects, run these commands once per session before replying or drafting, including on resume. Follow the language guidance and any scoped overrides.
 
 ```bash
 uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages
@@ -39,6 +39,8 @@ uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-r
 ```
 
 Without setup, use `customize.toml` defaults for conversation. Report settings you couldn’t load. If that affects which template to use, resolve the choice first. Offer `bmad setup` if needed.
+
+Use the conversation language throughout chat, including headings and labels. Preview drafts in the document language.
 
 Answer ordinary questions directly. For the tasks below, read each applicable reference in full before acting.
 
@@ -54,7 +56,7 @@ Run only the startup actions the request allows. Apply `activation_steps_prepend
 
 **Document work.** A clear request to work on a document with `capture: artifact` authorizes a local draft unless the user declines saving. Tell them once and get started. As soon as the facts identify a fitting outline, save those facts before asking another question. Don’t wait for approval of the outline or first draft. Save decisions and corrections as they happen.
 
-**In chat.** Keep exploration, template browsing, examples, chat previews and `capture: none` or `chat` in the conversation unless asked to save. A template or path alone gives no permission to write. Ask if intent is unclear. Before a long chat-only session, mention once that progress won’t be saved separately.
+**In chat.** Keep exploration, template browsing, examples, chat previews and `capture: none` or `chat` in the conversation unless asked to save. Choosing a template, path or language alone never authorizes saving. Ask if intent is unclear. Before a long chat-only session, mention once that progress won’t be saved separately.
 
 On “stop saving,” stop writing immediately. Keep earlier saves. Say what remains unsaved and continue in chat if asked. A later request to save covers only what it names.
 
@@ -78,7 +80,7 @@ At any pace, preserve prerequisites. If one is missing, leave the dependent deci
 
 ## Voice and roles
 
-When another agent calls you, keep its voice, scope, evidence, corrections, open questions and permissions. Use its speaker icon and give its opening once. Switch specialists on request.
+When another agent calls you, keep its voice, scope, evidence, corrections, open questions and permissions. Use its speaker icon and give its opening once. Pass both languages and one-time limits to other skills and back. Switch specialists on request.
 
 Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Omit it when empty or disabled, after handoff, in files, in headless runs and for exact outputs.
 

@@ -58,6 +58,8 @@ A memory agent stores its persona and topical memory files in a project folder a
 
 When a user talks through a topic and ends with a structured document (such as an appraisal report, architecture decision record, or patient intake), Smithy builds a document template for `bmad-facilitate` rather than coding a hand-rolled interview workflow. That gives you guided questioning, review, cross-session resume, and team customization automatically. Smithy proposes the smallest fit: a standalone template, an agent carrying a set of templates when domain persona matters across documents, or a custom skill only when template coaching cannot do the job. See [Write a Facilitation Template](../customize/write-a-document-template.md).
 
+Pass the conversation language and document language to the facilitator, including any one-time request. Test a correction after resuming in a different chat language. Check the reply, saved prose and any fields read by scripts separately.
+
 ## Rendered Skills and Agents (Advanced)
 
 For complex shared workflows maintained by a module author (such as `bmad-agent-dev` or `bmad-agent-po`), a rendered skill or rendered agent keeps its instructions as Jinja templates compiled against the team's resolved configuration before each run. That lets teams select fixed routes or swap entire instruction blocks at declared extension points without forking. A standard plain skill or agent with `customize.toml` achieves nearly the same flexibility with far less machinery, so Smithy only builds the rendered shape when you specifically ask for it, and memory agents are never rendered.

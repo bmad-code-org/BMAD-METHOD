@@ -84,7 +84,7 @@ If you use a skill without BMad Core, set your preferences in your own instructi
 
 A one-time request leaves both files alone. Changing chat alone preserves your chosen document language. Existing documents keep their language unless you ask for translation. Asking for a translation changes only that document. BMad keeps the conversation in your preferred language. Frontmatter keys at every level, machine values, commands, IDs, quoted evidence and headings read by scripts stay intact.
 
-Ask BMad to show the settings and their sources, or run `uv run _bmad/scripts/resolve_config.py --resolve-languages` from the project. The command shows saved values or fallback rules. Only the live conversation can supply a host preference or one-time request. Use `--check` separately to diagnose invalid settings.
+Ask BMad to show the settings and their sources, or run `uv run _bmad/scripts/resolve_config.py --resolve-languages` from the project. The command shows saved values or fallback rules. Rendered workflows distinguish personal settings from team settings even when both specify the same language. Only the live conversation can supply a host preference or one-time request. Use `--check` separately to diagnose invalid settings.
 
 ## Multi-Repo Workspaces, Worktrees, and Layer Stacking
 

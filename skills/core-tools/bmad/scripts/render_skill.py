@@ -513,6 +513,7 @@ class _RenderContext:
         self,
         *,
         central: dict[str, Any],
+        language_sources: dict,
         defaults: dict[str, Any] | None,
         customization: dict[str, Any],
         source_names: set[str],
@@ -543,11 +544,12 @@ class _RenderContext:
             "initiative_folder": _Derived(self._initiative_folder),
         }
         self._central = central
+        self._language_sources = language_sources
         for name in ("language_guidance", "conversation_language_guidance", "document_language_guidance"):
             self.variables[name] = _Derived(lambda name=name: self._language_guidance(name))
 
     def _language_guidance(self, name: str) -> str:
-        guidance = language_guidance(self._central, name)
+        guidance = language_guidance(self._central, name, sources=self._language_sources)
         self.inputs[name] = guidance
         return guidance
 
@@ -746,7 +748,10 @@ def render(
     effective_skill_roots = tuple(
         dict.fromkeys((*(root.resolve() for root in skill_roots), *discovered, skill_dir.parent))
     )
-    central_layers = central_config_layers_for_roots(roots, require_project=True, skill_roots=effective_skill_roots)
+    language_sources = {}
+    central_layers = central_config_layers_for_roots(
+        roots, require_project=True, skill_roots=effective_skill_roots, language_sources=language_sources
+    )
     central = apply_worktree_path_fallbacks(merge_layers(central_layers), effective_root)
     has_customization = bool(overrides is not None or assignments) or (skill_dir / "customize.toml").is_file()
     defaults = load_toml(skill_dir / "customize.toml", required=True) if has_customization else None
@@ -771,6 +776,7 @@ def render(
     def render_pass(destination: Path) -> tuple[_RenderContext, dict[str, str]]:
         context = _RenderContext(
             central=central,
+            language_sources=language_sources,
             defaults=defaults,
             customization=customization,
             source_names=set(sources),
