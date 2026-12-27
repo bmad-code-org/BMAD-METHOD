@@ -32,7 +32,7 @@ An unregistered plain skill still works in your AI tool and can still read BMad 
 
 ## Three Ways to Register
 
-During discovery, Smithy asks whether a skill stands alone or belongs to a module and records the choice in his execution plan:
+Tell Smithy who will use the skill and where. For BMad projects he recommends a registration option in the plan and shows how someone could find the skill through BMad Help. If you want a standalone skill without registration, say so.
 
 | Registration | What it is | Use it when |
 | --- | --- | --- |

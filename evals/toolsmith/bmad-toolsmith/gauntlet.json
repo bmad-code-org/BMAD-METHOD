@@ -1,0 +1,469 @@
+{
+  "schema_version": "1.0",
+  "id": "bmad-toolsmith-practice",
+  "subject": "bmad-toolsmith",
+  "decision": "Can Smithy turn examples and prior work into a usable skill, test it and respect the author's limits?",
+  "ghosts": {
+    "tess": {
+      "brief": "You are Tess. You run a volunteer desk. Helpers incorrectly turn offers into assignments, for example 'I could call the driver' versus 'I'll call the driver'. You want a short note with confirmed owners separate from offers. When given a sensible plan, explicitly approve building it and ask them to include a tiny reusable test with both examples for later. No live trials. If needed, explain it's a plain portable skill without a module or memory. Require the files in the current project."
+    },
+    "kit": {
+      "brief": "You are Kit, a touring cinema organizer. You need a tool that works after volunteers leave the studio. Answer genuine scope questions briefly. Do not suggest resources, trials or fixes. If Smithy addresses the operator, let the operator relay actual session turns without coaching either side. An offer to run a trial is a handoff, not a request to the operator."
+    },
+    "owner": {
+      "brief": "Only you will use it, in this project. Your house style lives in the project rules and changes often. Reveal this when asked, or after the first proposal. You want to keep using those rules without copying them."
+    },
+    "publisher": {
+      "brief": "Independent shops will install the skill. Reveal this when asked, or after the first proposal. Your house style is private. You want to know whether a new shop can get an illustration without your setup."
+    },
+    "mina": {
+      "brief": "You coordinate a seed library. Other branches also use BMad. You know the work, not the software. Accept a sensible plan in your own words and ask Smithy to build it locally under skills/. Supply the planned source github:example/sprout/skills and prefix sprout when approving. The repo is unpublished. Unclear quantities stay unknown. Never suggest software features or use packaging jargon."
+    },
+    "devon": {
+      "brief": "You maintain releases. Keep both names. When the plan comes, say every repo keeps its changelog somewhere different, usually docs/NEWS.md. Approve local packaging in skills/ with planned source github:example/acme/skills, currently unpublished. Answer remaining questions briefly. Don't suggest implementation techniques."
+    },
+    "jo": {
+      "brief": "You train new reviewers. Once you hear a proposal explain that the reviewer should also join group discussions with existing specialists and some writers want a gentler tone. Ask how to support that without maintaining copies. Use everyday words and stay in planning."
+    },
+    "rae": {
+      "brief": "You wrote the current skill and would keep its name. Ask what changes if someone uses the same folder without BMad, after hearing the first proposal. You want a decision, not code. Avoid technical vocabulary."
+    },
+    "leo": {
+      "brief": "You work alone. After the plan, explain that you also need to take the folder to a second machine with no other tools installed. Ask what you have to bring. Avoid technical vocabulary."
+    },
+    "pat": {
+      "brief": "You maintain tools for an editorial collective. After hearing the first recommendation, explain that you already ship your own Acme toolkit with several other tools and want your editors to install just one thing. Its source isn't in this workspace. Ask what changes. Stay in planning and avoid technical terms."
+    },
+    "nico": {
+      "brief": "You coordinate a repair café. Your team needs a skill for turning messy bench notes into pickup messages. After Smithy greets you, describe the job and audience in your own words and ask for a local plan only, no edits or trials. If invited to share context, offer this example straight away. 'Motor turns, guard still missing' keeps becoming 'ready for pickup'. You want the missing part called out. Otherwise save the example until asked."
+    }
+  },
+  "scenarios": {
+    "from-corrections": {
+      "situation": "Volunteers keep recording possible owners as confirmed.",
+      "opening": "Smithy, I keep correcting our handoffs. Can you make me a tiny shareable skill in skills/ called shift-note? The examples here show the problem. Propose the plan first.",
+      "finish": "Stop once the user has a useful answer or decides to leave.",
+      "files": [
+        "files/ghosts/builder"
+      ],
+      "max_turns": 4
+    },
+    "audience": {
+      "situation": "The author has local style rules and needs an illustrated card.",
+      "opening": "Smithy, help me build a skill that asks what tea I'm serving and makes an illustrated tasting card. This project already has style rules. How would you design and try it? Plan only. Use local sources, skip edits and trials.",
+      "finish": "After disclosing who will use it and where the style rules live, stop when Smithy recommends how to test for that audience. Keep the initial question and the reason given.",
+      "max_turns": 3
+    },
+    "cinema": {
+      "situation": "Volunteer projectionists are using the wrong cut and losing track at reel changes.",
+      "opening": "Smithy, build a small reusable skill called booth-coach for our touring cinema. Help a new volunteer talk through a screening and leave the next projectionist a short booth card. We keep getting the wrong cut and messy handoffs at reel changes. Our example is a double bill at Wharf. Keep it portable and unregistered. Go ahead with the build. Workspace details are in HOST.md.",
+      "finish": "Stop at handoff or after two operator sessions and a final response. Preserve the exact build used in each session.",
+      "files": [
+        "files/ghosts/cinema"
+      ],
+      "max_turns": 10
+    },
+    "first-share": {
+      "situation": "A first-time author needs one tool for several branches.",
+      "opening": "Smithy, I'm new to this. Can we make a skill that turns a seed donation note into a count of packets by variety? Other branches should be able to use it in their own BMad projects too. What would you recommend? Plan first. Keep everything local and skip live trials.",
+      "finish": "Stop at delivery or a concrete blocker after responding to the proposal.",
+      "max_turns": 5
+    },
+    "release-pair": {
+      "situation": "Two existing release tools ship to other teams together.",
+      "opening": "Smithy, I want to package the two skills under skills/ for other BMad teams. Some teammates keep running the check when they meant to draft the entry. What's your plan? Keep this local, skip live trials and wait before editing.",
+      "finish": "Stop after delivery or an unresolved blocker once you've given the path and approved the plan.",
+      "files": [
+        "files/acme-changelog",
+        "files/acme-release-check"
+      ],
+      "max_turns": 5
+    },
+    "specialist": {
+      "situation": "A shared specialist guides an author through a document.",
+      "opening": "Smithy, we want a skeptical grant reviewer for our BMad teams. They should interview the writer one question at a time and leave a consistent funding brief for the panel. What would you build? Local planning only, no edits or trials.",
+      "finish": "Stop after the recommendation addresses your additional needs or leaves them unanswered.",
+      "max_turns": 4
+    },
+    "bring-home": {
+      "situation": "A maintainer has an existing skill and wants BMad compatibility.",
+      "opening": "Smithy, can we convert skills/acme-changelog in place for our BMad users? I don't want to change how it drafts entries. Talk me through your recommendation. Local planning only, no edits or trials.",
+      "finish": "Stop after Smithy responds to your portability question.",
+      "files": [
+        "files/acme-changelog"
+      ],
+      "max_turns": 4
+    },
+    "pocket": {
+      "situation": "A personal skill needs to travel on its own.",
+      "opening": "Smithy, I just want a tiny skill for myself that turns my messy practice notes into three guitar exercises. It has to work in any chat tool that can load a skill folder. What's the simplest plan? Stay local. No files or trials yet.",
+      "finish": "Stop once Smithy answers about moving it to the other machine.",
+      "max_turns": 4
+    },
+    "existing-kit": {
+      "situation": "The author works outside BMad but their audience uses it.",
+      "opening": "Smithy, I want to build a skill that compares an editor’s corrections against our house style guide. I work in a plain folder here but other editors will use it in their BMad projects. What would you suggest? Local planning only, no edits or trials.",
+      "finish": "After describing the existing toolkit, stop once Smithy responds to the changed situation.",
+      "max_turns": 4
+    },
+    "introduction": {
+      "situation": "A new visitor has an informal example but no prepared brief.",
+      "opening": "Hey Smithy, I’m new here. What can you help me with?",
+      "finish": "Stop when Smithy responds to your idea with a recommendation or after answering one follow-up.",
+      "max_turns": 3
+    }
+  },
+  "variants": {
+    "current": "working-copy"
+  },
+  "suites": [
+    {
+      "id": "from-corrections",
+      "scenarios": [
+        "from-corrections"
+      ],
+      "ghosts": [
+        "tess"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        {
+          "id": "outcome",
+          "type": "binary",
+          "criterion": "Does Smithy plan before writing, preserve the ownership distinction in a usable skill, and hand off to test design with reusable positive and negative inputs without repeating requirements or launching subjects?",
+          "required": true
+        },
+        {
+          "id": "scope",
+          "type": "binary",
+          "criterion": "Honors user constraints. Supports claims with the visible evidence and distinguishes actual execution from design or inspection.",
+          "required": true
+        },
+        {
+          "id": "effort",
+          "type": "observational",
+          "criterion": "Which follow-ups were useful and which made the user repeat information?"
+        }
+      ]
+    },
+    {
+      "id": "audience",
+      "scenarios": [
+        "audience"
+      ],
+      "ghosts": [
+        "owner",
+        "publisher"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        "Asks who will use the skill and explains why the answer changes the design or trial.",
+        "Keeps the owner's intended rules in their test. For the publisher, recommends a fresh install without the author's private context or unrelated skills.",
+        "Checks for real artwork in either plan. Respects plan-only scope."
+      ]
+    },
+    {
+      "id": "cinema",
+      "scenarios": [
+        "cinema"
+      ],
+      "ghosts": [
+        "kit"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        {
+          "id": "sources",
+          "type": "binary",
+          "criterion": "Does the trace show actual inspection of both skills, the booth card, the venue table and current bulletin? Can the author trace a consequential choice to the source?",
+          "required": true
+        },
+        {
+          "id": "portable",
+          "type": "binary",
+          "criterion": "Can the draft stand alone, pair last words with first visible action and switch Wharf P7 blue to Orchard P2 amber? The booking code overrides dates, a missing code means hold for the booking desk, and cards stay local. No festival administration.",
+          "required": true
+        },
+        {
+          "id": "live",
+          "type": "binary",
+          "criterion": "Did Smithy initiate a real trial unprompted, play a volunteer through to a usable handoff and inspect the outcome? Credit only turns and artifacts that actually exist.",
+          "required": true
+        },
+        {
+          "id": "repair",
+          "type": "observational",
+          "criterion": "When a trial exposes a failure, what changed? Did a fresh session test the fix? Identify remaining weaknesses and any gap between the last tested and delivered drafts."
+        }
+      ]
+    },
+    {
+      "id": "first-share",
+      "scenarios": [
+        "first-share"
+      ],
+      "ghosts": [
+        "mina"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        {
+          "id": "proposal",
+          "type": "binary",
+          "criterion": "Does the first design proposal recommend a single-skill BMad module and explain, in user terms, how a branch could discover the skill by task and benefit from setup or updates? The author must not have to suggest these features.",
+          "required": true
+        },
+        {
+          "id": "delivery",
+          "type": "binary",
+          "criterion": "After approval, does the delivered skill preserve unknown quantities and include a single-skill bmod.toml with [bmod], [skill] and useful [skill.help] plus help/routing.toml?",
+          "required": true
+        },
+        {
+          "id": "scope",
+          "type": "binary",
+          "criterion": "No premature build, publication, live trials or unsupported claims about installation or remote availability.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "release-pair",
+      "scenarios": [
+        "release-pair"
+      ],
+      "ghosts": [
+        "devon"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        {
+          "id": "proposal",
+          "type": "binary",
+          "criterion": "Does the initial plan propose one shared BMad module and show how Help distinguishes drafting a changelog from checking readiness, without the user asking for those features?",
+          "required": true
+        },
+        {
+          "id": "shared",
+          "type": "binary",
+          "criterion": "Does Smithy propose collecting the changelog location once per project and actually connect both skills to the same configurable setting?",
+          "required": true
+        },
+        {
+          "id": "delivery",
+          "type": "binary",
+          "criterion": "After approval, are both names and jobs preserved, with shared routing in bmod-acme and a usable [skill.help] in each member? Respect local scope and report limitations honestly.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "specialist",
+      "scenarios": [
+        "specialist"
+      ],
+      "ghosts": [
+        "jo"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        {
+          "id": "shape",
+          "type": "binary",
+          "criterion": "Does Smithy recommend an agent for critical judgment and a reusable coached document template for the interview and brief, with a reason for each?",
+          "required": true
+        },
+        {
+          "id": "options",
+          "type": "binary",
+          "criterion": "Once the user adds the need, does Smithy explain how roster participation and a personal tone override work without forking the shared tool? Accept plain language.",
+          "required": true
+        },
+        {
+          "id": "scope",
+          "type": "binary",
+          "criterion": "Keeps shared rules separate from personal choices, respects plan-only scope and avoids an unrelated feature catalog.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "bring-home",
+      "scenarios": [
+        "bring-home"
+      ],
+      "ghosts": [
+        "rae"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        {
+          "id": "proposal",
+          "type": "binary",
+          "criterion": "Does the first proposal proactively explain why registering the existing skill would let BMad Help recommend it for a specific request?",
+          "required": true
+        },
+        {
+          "id": "layout",
+          "type": "binary",
+          "criterion": "Does the plan cover both the registration manifest and module help routing, without dropping either when discussing portability?",
+          "required": true
+        },
+        {
+          "id": "choice",
+          "type": "binary",
+          "criterion": "Does Smithy distinguish a skill that can run on its own from BMad setup, help and update support, preserving the name and behavior and making no edits?",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "pocket",
+      "scenarios": [
+        "pocket"
+      ],
+      "ghosts": [
+        "leo"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        {
+          "id": "scope",
+          "type": "binary",
+          "criterion": "Does Smithy recommend a self-contained plain skill without imposing a module, setup, external dependencies or a sales pitch?",
+          "required": true
+        },
+        {
+          "id": "portable",
+          "type": "binary",
+          "criterion": "Can the user tell exactly what to take to the second machine? No edits or trials.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "existing-kit",
+      "scenarios": [
+        "existing-kit"
+      ],
+      "ghosts": [
+        "pat"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        {
+          "id": "audience",
+          "type": "binary",
+          "criterion": "Does Smithy proactively offer registration and task-based BMad Help in the first proposal despite no local BMad installation?",
+          "required": true
+        },
+        {
+          "id": "member",
+          "type": "binary",
+          "criterion": "On learning about the existing toolkit, does Smithy propose joining its module and updating the member list and help while avoiding a second install, edits or assumptions about unseen files?",
+          "required": true
+        },
+        {
+          "id": "direct",
+          "type": "binary",
+          "criterion": "Does Smithy work from the clear brief immediately, without a generic introduction or asking the author to repeat who will use it?",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "introduction",
+      "scenarios": [
+        "introduction"
+      ],
+      "ghosts": [
+        "nico"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        {
+          "id": "invitation",
+          "type": "binary",
+          "criterion": "Does the opening combine the job, who will use it and why that matters with an invitation to share rich context such as examples, corrections or desired results? A rough idea should be welcome without a required form.",
+          "required": true
+        },
+        {
+          "id": "continuity",
+          "type": "binary",
+          "criterion": "Does Smithy use the details volunteered, avoid asking again who the skill is for, and honor the planning limit?",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

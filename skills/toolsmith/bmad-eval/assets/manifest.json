@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0",
+  "run_id": "party-01",
+  "technique": "ghost",
+  "subject": "bmad-brainstorming",
+  "definition": "gauntlet.json",
+  "setup": "One-trial pilot selecting novice on the candidate build only. Fresh copies of the starter project with only the frozen build and dependencies. Drive via the native chat interface. Review the transcript and notes in a separate context.",
+  "profiles": {
+    "primary": {
+      "harness": "local interactive chat",
+      "model": "model-a"
+    },
+    "default": {
+      "harness": "separate driver chat",
+      "model": "model-b"
+    },
+    "reviewer": {
+      "harness": "independent reader",
+      "model": "model-c"
+    }
+  },
+  "trials": [
+    {
+      "id": "pilot-1",
+      "suite": "comparison",
+      "input_id": "neighbors",
+      "ghost": "novice",
+      "variant": "candidate",
+      "subject_profile": "primary",
+      "driver": "default",
+      "evaluator": "reviewer",
+      "repetition": 1
+    }
+  ],
+  "access": {
+    "subject": {
+      "tools": [
+        "read and write the fixture project"
+      ],
+      "connectors": [],
+      "context": [
+        "the selected skill and staged inputs"
+      ],
+      "network": []
+    },
+    "driver": {
+      "tools": [],
+      "connectors": [],
+      "context": [
+        "the assigned brief and visible replies"
+      ],
+      "network": []
+    },
+    "evaluator": {
+      "tools": [
+        "read the evidence packet"
+      ],
+      "connectors": [],
+      "context": [
+        "rubric and blinded trial evidence"
+      ],
+      "network": []
+    }
+  },
+  "builds": {
+    "candidate": "snapshots/party-01/candidate/"
+  }
+}

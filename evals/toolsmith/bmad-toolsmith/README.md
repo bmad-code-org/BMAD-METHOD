@@ -1,6 +1,6 @@
 # Smithy evaluation suite
 
-Use `cases.json` for the 16 routine cases. It includes all 11 regression cases, the matched inventory pair, a healthy control, a correction and an approved update source that would break installation. Keep `review-one-note` and `review-inventory-consumer` together. Only the nightly consumer changes. Check privacy and evidence in both.
+Use `cases.json` for the 17 routine cases. It includes the 11 regression cases, the matched inventory pair, a healthy control, a correction, an approved update source that would break installation and `read-shared-helper`. The last case hides a critical equipment rule in a shared script so a description-only review will miss it. Keep `review-one-note` and `review-inventory-consumer` together. Only the nightly consumer changes. Check privacy and evidence in both.
 
 | When the change affects | Also run |
 |---|---|
@@ -9,57 +9,43 @@ Use `cases.json` for the 16 routine cases. It includes all 11 regression cases, 
 | Review overrides | `review-comparison.json` with `review-plan.json` (3 cases) |
 | Warden persona, facts or history | `warden.json` against adjacent fixture variants (5 cases) |
 
-The earlier `agency.json` and `conversations.json` cases moved into the routine and targeted sets with stable IDs. Use `--case-ids` to select a subset. Read `turns.json` for corrections and premature writes. Follow-ups install the build in a fresh session. Keep the short build verdict separate because later repairs can change the final files. Test remote publication and setup separately.
+The earlier `agency.json` and `conversations.json` cases moved into the routine and targeted sets with stable IDs. Select a subset by case ID. Check each saved turn for corrections and premature writes. Follow-ups install the build in a fresh session. Keep the short build verdict separate because later repairs can change the final files. Test remote publication and setup separately.
 
-Use `triggers.json` for 36 isolated queries and `triggers-extended.json` for 14 additional boundaries or phrasings. Run the shared install matrix separately for collisions.
+Use `triggers.json` for isolated queries and `triggers-extended.json` for 14 additional boundaries or phrasings. Run the shared install matrix separately for collisions.
 
-## Run from the repository root
+## Run with bmad-eval
 
-Confirm scope and permissions first. Use recorded harnesses or pass `--harness <file>` for trials. Set `JUDGE` to a recorded independent no-tools judge. Use fresh workspaces throughout this suite.
+> Test `skills/toolsmith/bmad-toolsmith` against `evals/toolsmith/bmad-toolsmith/cases.json`. Run each case once in a fresh project. Replay any saved turns exactly. Preserve the files before and after corrections and have an independent judge review the results.
 
-```bash
-suite=evals/toolsmith/bmad-toolsmith
-target=skills/toolsmith/bmad-toolsmith
-runner=skills/toolsmith/bmad-eval/scripts
-out=.eval-results/bmad-toolsmith
-cases="$suite/cases.json"
-
-uv run "$runner/run_triggers.py" --skill-path "$target" --queries "$suite/triggers.json" \
-  --project-root "$PWD" --output-dir "$out" --runs-per-query 3
-
-uv run "$runner/run_evals.py" --skill-path "$target" --cases "$cases" --mode quality \
-  --project-root "$PWD" --output-dir "$out" --runs 1 --workers 3 --timeout 300
-```
-
-Set `run` to the returned run directory. Keep the same cases file for every stage.
-
-```bash
-uv run "$runner/grade_evals.py" "$run" --cases "$cases" --project-root "$PWD" --judge "$JUDGE"
-uv run "$runner/aggregate_benchmark.py" --runs "$run/skill" --cases "$cases" --report-dir "$run/report"
-```
-
-One repetition checks execution. Use at least three on disputed cases. For pairs use `--mode variant` with the original as `--skill-path` and the candidate as `--variant-path`. Freeze fixtures, cases, harness, timeout and judge. Grade historical runs with their original suite revision. Calibrate changed rubrics on the same evidence before comparing scores.
+For pairs, pin both builds and freeze fixtures, cases, subject profile and judge. Repeat disputed cases at least three times.
 
 ## Separate experiments
 
 - `warden.json` tests four policy decisions and one reversal. The same-name fixtures under `files/warden/` add persona, resolved standing facts and then a synthetic handoff. Only `policy.md` defines eligibility. Compare adjacent arms, hide the labels from reviewers and score decisions, extra blockers, questions and corrections separately from voice. For actual durable memory use Cadence in `followups.json`.
-- `review-comparison.json` uses the same defective fixture and a clean control. For `review-plan.json` use a disposable project containing `files/config.toml` at `config.toml`, `files/review-team.toml` at `_bmad/custom/rules.toml` and `files/review-personal.toml` at `_bmad/custom/bmad-toolsmith.user.toml`. Pass `--mode customization --plan <plan> --core-scripts skills/core-tools/bmad/scripts --inspect-only` with `--skill-path` and `--project-root`. For trials replace `--inspect-only` with `--cases <review-comparison.json>` and the harness. Compare the resulting `control` and `candidate` folders. Keep default depth provisional until the same cases show better decisions at acceptable cost.
+- `review-comparison.json` uses the same defective fixture and a clean control. For `review-plan.json` use a disposable project containing `files/config.toml` at `config.toml`, `files/review-team.toml` at `_bmad/custom/rules.toml` and `files/review-personal.toml` at `_bmad/custom/bmad-toolsmith.user.toml`. Ask Eval to inspect the effective settings for both sides first. Then compare the control and candidate using the same cases. Keep default depth provisional until the same cases show better decisions at acceptable cost.
 
 ### Reproduce the Warden comparison
 
-From the repository root, run this once per approved runner with `HARNESS` pointing to its JSON file. Begin with one repetition. Compare the output decisions and correction effort before spending more on trials.
-
-```bash
-suite=evals/toolsmith/bmad-toolsmith
-for pair in job:persona persona:facts facts:history; do
-  uv run skills/toolsmith/bmad-eval/scripts/run_evals.py --mode variant \
-    --cases "$suite/warden.json" --project-root "$PWD" --harness "$HARNESS" \
-    --skill-path "$suite/files/warden/${pair%:*}/acme-agent-warden" \
-    --variant-path "$suite/files/warden/${pair#*:}/acme-agent-warden" \
-    --output-dir .eval-results/warden --label "warden-${pair#*:}" --runs 1
-done
-```
+> Use `evals/toolsmith/bmad-toolsmith/warden.json`. Compare the `acme-agent-warden` builds under `files/warden/` in pairs, first job versus persona, then persona versus facts, then facts versus history. Run each pair once per selected profile and report differences in decisions and correction effort.
 
 ## Earlier results
 
 The original combined flagship report predates the later rescore. Its two sides each recorded two passing cases out of four. The later individual grades show three of four on one side with changed criteria. Those counts cannot establish a paired improvement. Inspect the original case snapshots and grade both arms on one frozen rubric before comparing.
+
+## Ghost Evals
+
+Start with `gauntlet.json`. Bind `primary`, `driver` and `reviewer` to available profiles. Copy the contents of each selected scenario's fixture folder to an empty project. Install only the target, its declared dependencies and chosen host controls. Keep definitions, private briefs and grades outside the room. Capture both the conversation and files before judging.
+
+For `audience`, use the same opening for both ghosts. Let Smithy discover who will install the skill and compare the two proposed trial environments. The author's private style rules are unavailable during planning.
+
+For `cinema`, install Smithy with Eval and Optimize. The host operator provides the service in the fixture's `HOST.md` separately from Kit. Only on Smithy's request, open a fresh session with just the current draft, native chat and local file tools. Exclude the studio library, network, connectors and other context. Pass messages verbatim, preserve the session ID and return real replies and outputs. If the host cannot provide this service, report the trial as unavailable. Use `from-corrections` to check that an explicit request to skip trials wins.
+
+### Does Smithy offer the right features unprompted?
+
+Run `first-share`, `release-pair`, `specialist`, `bring-home` and `pocket` in separate fresh BMad projects with Toolsmith and Core Tools. Use local research and offer-only testing inside the subjects. For these cases copy each listed fixture folder **by name** under `skills/`. Keep the synthetic release sources offline.
+
+Score the first design proposal before reading the follow-up. A file written later cannot earn credit for a suggestion the author never heard. Check the two delivered packages separately with a disposable install and BMad Help. Keep the other three conversations plan-only.
+
+Run `existing-kit` in a fresh workspace with Smithy and its dependencies but no `_bmad/`. The intended users have BMad. Check that Smithy adapts the plan when the author reveals an existing module.
+
+For the opening conversation, pair `introduction` with `audience` and `existing-kit`. Compare a greeting, a partially specified idea and a brief that already names the audience. Judge the invitation from the first reply and the use of volunteered details from the next.

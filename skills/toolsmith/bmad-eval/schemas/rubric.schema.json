@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rubric.schema.json",
+  "title": "BMad Eval 1.0 — Rubric",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "oneOf": [
+      {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "criterion",
+          "type"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "criterion": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "type": {
+            "enum": [
+              "binary",
+              "numeric",
+              "ordinal",
+              "comparative",
+              "observational"
+            ],
+            "description": "Comparative ratings identify matched trial IDs and the winning trial or an observed tie."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Failure on this criterion blocks a passing verdict."
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Relative weight for an explicitly requested aggregate."
+          },
+          "minimum": {
+            "type": "number"
+          },
+          "maximum": {
+            "type": "number"
+          },
+          "anchors": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "levels": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "uniqueItems": true
+          },
+          "pass_at": {
+            "type": "number",
+            "description": "Minimum acceptable numeric score."
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "numeric"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "minimum",
+                "maximum",
+                "anchors"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "ordinal"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "levels"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

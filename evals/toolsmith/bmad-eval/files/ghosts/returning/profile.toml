@@ -1,0 +1,26 @@
+[workflow]
+workspace = "Fresh repository copies, one per subject"
+session_harnesses = "Local interactive rooms managed by the host"
+isolation = "Stage only declared files. Restrict each role at launch. No connectors or network."
+subject_models = "primary"
+driver = "senior"
+evaluator = "reviewer"
+concurrency = "2"
+selection = "Start with the entry matching the change"
+reporting = "One-page decision with direct evidence links"
+retention = "Keep trial records private for later review"
+
+[workflow.profiles.primary]
+harness = "native rooms"
+model = "standard"
+effort = "high"
+
+[workflow.profiles.senior]
+harness = "native rooms"
+model = "expert"
+effort = "maximum"
+
+[workflow.profiles.reviewer]
+harness = "independent review"
+model = "critic"
+effort = "high"

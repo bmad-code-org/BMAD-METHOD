@@ -1,6 +1,6 @@
 # Lean
 
-Outcome: the smallest skill at `{target}` that serves its consumer, tried once on real input before shipping (or valid starter files with `[TODO:` markers when running in scaffold mode). Bare paths resolve from `{skill-root}`.
+Build the smallest skill that serves the consumer. For a scaffold, deliver valid starter files with `[TODO:` markers. Bare paths resolve from `{skill-root}`.
 
 ## Write starter files from shape
 
@@ -16,16 +16,4 @@ Give a five-line orientation in chat: `description` is the whole trigger, where 
 
 Draft `{target}/SKILL.md` and the approved supporting files together. Follow the prose-to-script ladder in `canon.md`. Offer draft-by-draft coaching when requested. Reopen the plan only for a material change.
 
-## Try it once
-
-Exercise a memory agent only in a disposable private project with synthetic history. Check consent, denial, correction, erasure and a fresh wake. Report any untested states.
-
-With real input, try the draft in a fresh context with only `{target}` and the request. Isolate writes in a disposable project. Check whether the consumer can act on the result. Try a relevant boundary or correction.
-
-Trace a missed outcome or unnecessary user intervention to its cause. An instruction may be getting in the way. Remove or relax it if that solves the problem. Supply missing knowledge where needed. Leave successful adaptations alone.
-
-If no real input exists, ask for one; when none is available, check `canon.md`'s tests line by line and tell the user the skill has not run yet.
-
-## Then
-
-Load and read `ship.md` in full.
+Read `ship.md` in full to exercise the draft and finish the build.

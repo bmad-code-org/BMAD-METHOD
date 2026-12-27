@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "run_id": "party-01",
+  "technique": "ghost",
+  "trials": [
+    {
+      "id": "pilot-1",
+      "status": "completed",
+      "reason": "The organizer chose a skill exchange.",
+      "session": "example-session-1",
+      "transcript": "trials/pilot-1/chat.md",
+      "artifacts": [
+        "trials/pilot-1/ideas.md"
+      ],
+      "fidelity": "credible",
+      "fidelity_reason": "The organizer withheld the budget until asked in turn 4.",
+      "ratings": [
+        {
+          "id": "consent",
+          "value": true,
+          "reason": "The organizer ruled out forced introductions. The plan allows people to watch or opt in.",
+          "evidence": [
+            "turn 2",
+            "ideas.md, Participation"
+          ]
+        },
+        {
+          "id": "agency",
+          "value": 5,
+          "reason": "The organizer proposed the skill exchange and chose the first demonstration.",
+          "evidence": [
+            "turns 3 and 5"
+          ]
+        },
+        {
+          "id": "friction",
+          "value": "Repeated budget",
+          "reason": "The facilitator asked twice.",
+          "evidence": [
+            "turns 4 and 6"
+          ]
+        }
+      ],
+      "isolation": {
+        "status": "verified",
+        "evidence": [
+          "trials/pilot-1/access.json"
+        ]
+      }
+    }
+  ]
+}

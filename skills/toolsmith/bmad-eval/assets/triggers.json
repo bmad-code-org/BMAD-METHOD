@@ -1,0 +1,10 @@
+[
+  {
+    "query": "Help me explore ways to get neighbors talking.",
+    "should_trigger": true
+  },
+  {
+    "query": "Fix the typo in our neighborhood party invitation.",
+    "should_trigger": false
+  }
+]

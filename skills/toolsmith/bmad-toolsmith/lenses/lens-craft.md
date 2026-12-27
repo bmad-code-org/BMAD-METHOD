@@ -19,6 +19,7 @@ Read `canon.md`, `lenses/standards.md`, the pre-pass JSON, all entry, prompt and
 From `frontmatter_ok`, `description_chars`, `has_use_when`, `triggers`, and `SKILL.md`:
 
 - Flag disallowed frontmatter keys, descriptions over 1024 chars, missing `Use when`, vague anchors, single-noun domain grabs, procedure leaked into the description, duplicated "When to use" sections in the body, and `triggers.error`.
+- Exempt explicit-only skills and descriptions starting with `Deprecated` from the `Use when` requirement. Check module records against their fixed description.
 - Accept any concise third-person opening summary sentence without word-count caps.
 - Where misrouting is plausible, suggest a distinguishing request and sibling near miss. A missing suite alone is no defect.
 

@@ -1,44 +1,22 @@
 ---
-title: "Evaluating Skills with bmad-eval"
-when: "Design cases, compare customizations and team defaults, benchmark or test routing"
-tags: [customization, overrides, rules, evals, bmad-eval, trigger, matrix, baseline, variant, quality, grading, harness, cases]
-related: [bmad-eval/eval-best-practices, toolsmith/modes-and-approaches, toolsmith/craft]
+title: "BMad Eval"
+when: "Choose a test, plan coverage or review behavior"
+tags: [evals, ghostevals, single, trigger, matrix, cases, baselines, overrides, benchmarks]
+related: [bmad-eval/ghost-evals, bmad-eval/eval-best-practices, bmad-optimize/optimize]
 ---
 
-# Evaluating Skills with `bmad-eval`
+# Test a skill, agent, prompt or workflow
 
-Use `bmad-eval` to design tests, compare skill behavior or grade results. Inspect an override locally before running a comparison.
+Describe what you want to learn. If you ask to “test this,” Eval checks what's already available and helps choose a starting point. You can ask it to add cases and run them in one request. Ask for design only to get reusable definitions without launching trials.
 
-## The six modes
+| Technique | Question |
+| --- | --- |
+| Single Evals | What does one fixed input produce? |
+| Ghost Evals | What happens as different people react to the workflow in live sessions? |
+| Trigger Evals | Will a skill load alone? Which skill wins across an install? |
 
-| Mode | Question answered | Use when |
-|---|---|---|
-| **Baseline** | Does the skill beat the bare model on identical inputs? | Check value, including power to preserve a policy or save repeated user effort. |
-| **Variant** | Does an edit or cut hold quality while lowering token or step cost? | Comparing a stripped skill or PR change against `--variant-path`. |
-| **Customization** | What changes when one override is removed or revised? | Inspect masking and duplication without a harness, then compare control and candidate. |
-| **Quality** | Does the output pass Tier-0 `checks[]` and criterion-anchored `rubric[]`? | Verifying deterministic invariants and evidence-first judge verdicts. |
-| **Trigger** | Does `SKILL.md` `description` fire on right prompts and skip near misses? | Testing or optimizing descriptions across bounded blinded rounds. |
-| **Matrix** | Across all installed skills, does each request load the intended skill? | Catching description collisions via `evals/suites/<name>/trigger-matrix.json`. |
+Start with a request in chat. Save a `suite.json` for reuse or ask for portable run records for other tools. Replay saved messages to repeat an exact sequence. Use Ghost Evals to let the next message depend on the answer. Compare revisions, models or overrides on matched tasks. Check effective settings before testing behavior.
 
-## Workflow, scripts, and artifacts
+Saved runs keep the requested suite selection and staging rules. On upgrade, move old report folders outside the skill with `bmad-customize`. Legacy launcher commands are ignored.
 
-Use a nonempty list of cases with distinct string or integer IDs. Zero is valid. Keep leading zeros in strings. All readers reject malformed rows and IDs that collide as folder names even when the case differs. Use `--case-ids` for focused runs, keeping the same suite for grading and reporting.
-
-- **Designing cases** starts with the skill for a broad assessment or the affected paths for a focused change. Agree on the decision and cases before writing files. Check the first grades against real outputs together. Non-interactive runs halt if cases are absent.
-- **Harnesses:** Default CLI config lives under `[workflow.harness]` via `bmad-customize`; add named `[workflow.harnesses.<name>]` entries to compare tools/models or define dedicated no-tools cross-family judge harnesses.
-- **Execution** freezes fixtures across arms. Reserve `--read-only` for single questions that need no writes or source previews. Grading and comparison lock the run even for one attempt. Wait for the writer to finish before resuming unchanged trials with `--resume <run-dir>`.
-- **Grading** uses deterministic checks, rubric judging and optional escalation. Guide judges with `judge.md` beside the suite or `--judge-guidance`. Use `--compare` for blind position-swapped pairs and `--calibrate` to check agreement with human labels.
-- **Aggregation and triage:** `aggregate_benchmark.py` combines `timing.json` and `grading.json` into `pass@k`, `pass^k`, Wilson 95% CI, paired per-case deltas, Pareto quality-vs-cost, optional capability/regression tier rollups (`--cases`), and static zero-server `index.html` + `scoreboard.md` (`--report-dir`).
-- Keep private run folders outside the target for customization comparisons. Agree on retention. Resume only when inputs, including linked skill files, are unchanged. Regrade after editing a separate expected file. Reports show known failures from partial grades but only complete, current grades count as verified. Calibrate complete grades only. Include `config` and `run` for comparisons and repeats. Use a zero-based `index` in place of duplicate criterion text.
-
-Older captures with executable files can fail permission checks. Inspect a copy with the original Eval version or start a fresh run.
-
-## Can a judge check a brief against my notes?
-
-For approved notes, add `{"from":"fixtures/memo.md","to":"memo.md","judge_source":true}` to the case’s `files`. Use a fresh workspace. Older runs without matching `sources.json` records need a fresh capture for previews. Both ordinary and blind judges see an excerpt of the unchanged memo separately from the brief. Add a `file_unchanged` check on `memo.md` to catch edits against the original staged copy. Review the transcript for other quoted material before sharing it.
-
-## Did my customization improve our reviews?
-
-Use `bmad-customize` to add an owner section to an existing template and check the merged template. To assess the change, compare the same reviews with and without the new section. Did reviewers assign a real follow-up to the right owner, leave unknowns open and respect a request to stop?
-
-For skill overrides, inspect the team and personal layers, including matching rules. Inspection runs Core installed alongside Eval or your trusted `--core-scripts <folder>`. Resume with the same helpers. Stop on equivalent effective inputs. Compare the same cases with and without the override. Include a healthy control and check a sibling skill that should remain unaffected. Show regressions and unmatched trials. Route approved changes to `bmad-customize`. Test template merges separately from skill overrides.
+Single and Ghost Evals share a grading rubric. Named scores keep their IDs across exports. Compare by trial ID so different models running the same build remain distinct. Missing required evidence leaves a result unassessed. Trigger Evals show which skill actually loaded. A confirmed no-match differs from missing evidence. Review traces and scores without rerunning anything. If a serious mistake earned a passing score, compare the grade with your own judgment of that output. For repeated experiments on the source, use `bmad-optimize`.

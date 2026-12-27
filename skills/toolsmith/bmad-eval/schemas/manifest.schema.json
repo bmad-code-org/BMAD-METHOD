@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "manifest.schema.json",
+  "title": "BMad Eval 1.0 — Frozen run",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "technique",
+    "subject",
+    "definition",
+    "setup",
+    "builds",
+    "profiles",
+    "access",
+    "trials"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+    },
+    "technique": {
+      "enum": [
+        "single",
+        "ghost",
+        "trigger",
+        "matrix"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "definition": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "setup": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "profiles": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "harness",
+          "model"
+        ],
+        "properties": {
+          "harness": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "model": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "effort": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "trials": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "input_id",
+          "variant",
+          "subject_profile",
+          "repetition"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "input_id": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Case or scenario ID as a string. For routing, the one-based row number in the frozen query list."
+          },
+          "variant": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Key in builds. Use bare for the unassisted baseline."
+          },
+          "subject_profile": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "repetition": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "suite": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "ghost": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "driver": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "evaluator": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          }
+        }
+      }
+    },
+    "access": {
+      "$ref": "access.schema.json"
+    },
+    "entry": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+    },
+    "suite_file": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "builds": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "description": "Map each selected variant to a pinned revision or retained snapshot. For an unassisted control use bare."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "technique": {
+            "const": "ghost"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "trials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "ghost",
+                "driver",
+                "evaluator",
+                "suite"
+              ]
+            }
+          },
+          "access": {
+            "type": "object",
+            "required": [
+              "driver",
+              "evaluator"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "trials": {
+            "contains": {
+              "type": "object",
+              "required": [
+                "evaluator"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "access": {
+            "type": "object",
+            "required": [
+              "evaluator"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Aggregate multi-model, multi-run `bmad-eval` grading & timing folders into scoreboards and human-review reports.
+"""Render archived BMad help trials with case.json and grading.json as scoreboards and review reports.
 
 Usage:
   uv run evals/core-tools/bmad/summarize_evals.py --run-dir claude-sonnet=path/to/run1 --run-dir gemini-pro=path/to/run2
@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from grade_runs import extract_transcript_summary  # noqa: E402
+from check_transcript import extract_transcript_summary  # noqa: E402
 
 DEFAULT_SUITES_TOML = HERE / "suites.toml"
 LEANNESS_PREFIXES = (

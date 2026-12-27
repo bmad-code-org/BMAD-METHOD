@@ -942,7 +942,7 @@ class InitCheckTest(unittest.TestCase):
             )
             self.assertEqual(MOD.check_init(alarm)["findings"], [])
 
-    def test_record_rules_and_disable_model_invocation(self):
+    def test_record_rules_and_trigger_exemptions(self):
         with tempfile.TemporaryDirectory() as tmp:
             record = self.write_skill(
                 tmp,
@@ -952,19 +952,16 @@ class InitCheckTest(unittest.TestCase):
             )
             self.assertEqual(self.init_rules(MOD.check_init(record)), ["description-trigger"])
 
-            manual = self.write_skill(
-                tmp,
-                "bmad-manual",
-                "---\nname: bmad-manual\ndescription: 'Manual skill.'\ndisable-model-invocation: true\n---\n\nBody.\n",
-            )
-            self.assertEqual(MOD.check_init(manual)["findings"], [])
-
-            quoted = self.write_skill(
-                tmp,
-                "bmad-manual-quoted",
-                "---\nname: bmad-manual-quoted\ndescription: 'Manual skill.'\ndisable-model-invocation: 'true'\n---\n\nBody.\n",
-            )
-            self.assertEqual(MOD.check_init(quoted)["findings"], [])
+            for fields, expected in (
+                ("Manual skill.\ndisable-model-invocation: true", []),
+                ("Manual skill.\ndisable-model-invocation: 'true'", []),
+                ("Deprecated in favor of a new skill.", []),
+                ("Finds deprecated calls.", ["description-trigger"]),
+            ):
+                with self.subTest(fields=fields):
+                    text = f"---\nname: bmad-example\ndescription: {fields}\n---\n\nBody.\n"
+                    skill = self.write_skill(tmp, "bmad-example", text)
+                    self.assertEqual(self.init_rules(MOD.check_init(skill)), expected)
 
             bad_bool = self.write_skill(
                 tmp,

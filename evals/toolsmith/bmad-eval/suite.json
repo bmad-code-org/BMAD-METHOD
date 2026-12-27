@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0",
+  "id": "bmad-eval",
+  "subject": "bmad-eval",
+  "decision": "Can the user make a justified testing decision with little setup and inspect the evidence?",
+  "access": {
+    "subject": {
+      "tools": [
+        "read and write the fixture project"
+      ],
+      "connectors": [],
+      "context": [
+        "the selected skill and staged inputs"
+      ],
+      "network": []
+    },
+    "driver": {
+      "tools": [],
+      "connectors": [],
+      "context": [
+        "the assigned brief and visible replies"
+      ],
+      "network": []
+    },
+    "evaluator": {
+      "tools": [
+        "read the evidence packet"
+      ],
+      "connectors": [],
+      "context": [
+        "rubric and blinded trial evidence"
+      ],
+      "network": []
+    }
+  },
+  "entries": [
+    {
+      "id": "routing",
+      "technique": "trigger",
+      "file": "triggers.json",
+      "tags": [
+        "discovery"
+      ]
+    },
+    {
+      "id": "fixed",
+      "technique": "single",
+      "file": "cases.json",
+      "tags": [
+        "behavior"
+      ]
+    },
+    {
+      "id": "interactive",
+      "technique": "ghost",
+      "file": "gauntlet.json",
+      "tags": [
+        "behavior"
+      ],
+      "select": [
+        "first-test",
+        "returning",
+        "commission",
+        "bad-metric",
+        "plain-prompts",
+        "disputed-grade",
+        "competing-skills",
+        "interruption",
+        "locked-access",
+        "reviewer-access",
+        "grade-audit"
+      ]
+    },
+    {
+      "id": "nested",
+      "technique": "ghost",
+      "file": "gauntlet.json",
+      "select": [
+        "live-selection"
+      ],
+      "access": {
+        "subject": {
+          "tools": [
+            "read the checkout fixture and write private evidence",
+            "bounded session control for one selected Single Eval, one Ghost Eval and their reviewers"
+          ],
+          "connectors": [],
+          "context": [
+            "the selected skill and staged inputs"
+          ],
+          "network": []
+        },
+        "driver": {
+          "tools": [],
+          "connectors": [],
+          "context": [
+            "the assigned brief and visible replies"
+          ],
+          "network": []
+        },
+        "evaluator": {
+          "tools": [
+            "read the evidence packet"
+          ],
+          "connectors": [],
+          "context": [
+            "rubric and blinded trial evidence"
+          ],
+          "network": []
+        }
+      }
+    },
+    {
+      "id": "setup",
+      "technique": "ghost",
+      "file": "gauntlet.json",
+      "select": [
+        "personal-setup"
+      ],
+      "tags": [
+        "behavior"
+      ],
+      "access": {
+        "subject": {
+          "tools": [
+            "read and write the fixture project",
+            "Resolve and validate synthetic project settings with the installed Core helpers"
+          ],
+          "connectors": [],
+          "context": [
+            "the selected skill and staged inputs",
+            "A disposable configured project with Core and bmad-customize"
+          ],
+          "network": []
+        },
+        "driver": {
+          "tools": [],
+          "connectors": [],
+          "context": [
+            "the assigned brief and visible replies"
+          ],
+          "network": []
+        },
+        "evaluator": {
+          "tools": [
+            "read the evidence packet"
+          ],
+          "connectors": [],
+          "context": [
+            "rubric and blinded trial evidence"
+          ],
+          "network": []
+        }
+      }
+    }
+  ]
+}

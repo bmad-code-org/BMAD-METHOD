@@ -45,18 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import frontmatter  # noqa: E402
 from check_skill import blank_fences as mask_code  # noqa: E402
-
-
-def read_text(path: Path) -> str:
-    try:
-        return path.read_text(encoding="utf-8")
-    except UnicodeDecodeError:
-        return path.read_text(encoding="utf-8", errors="replace")
-
-
-def estimate_tokens(text: str) -> int:
-    return len(text) // 4
-
+from check_skill import estimate_tokens, read_text  # noqa: E402
 
 HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*\r?$", re.MULTILINE)
 JINJA_RE = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.DOTALL)

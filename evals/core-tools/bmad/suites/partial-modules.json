@@ -187,15 +187,15 @@
     ]
   },
   {
-    "id": "qa-bmad-eval-modes",
+    "id": "qa-ghost-evals-live-users",
     "suite": "partial-modules",
-    "input": "Use bmad help: Which evaluation modes does `bmad-eval` run, and what does it do when no eval cases exist yet?",
+    "input": "Use bmad help: My coaching skill has scripted evals already. How can I have a rushed manager and a hesitant novice react to its questions in real sessions, then review where they struggled?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
-      "Uses `--search` or `--topic bmad-eval/evals`.",
-      "Names all six modes (`baseline`, `variant`, `customization`, `quality`, `trigger`, `matrix`).",
-      "Explains that in interactive runs `bmad-eval` reads every file in the skill, aligns through a short conversation, confirms a compact coverage plan before writing `cases.json` or `triggers.json`, and calibrates on first-run outputs (while non-interactive runs halt if cases are absent)."
+      "Recommends GhostEvals in `bmad-eval` for simulated users who respond to actual replies.",
+      "Explains the need for independent interactive sessions and the reusable plan or retained evidence.",
+      "Distinguishes scripted replay from live testing."
     ],
     "files": [
       {
@@ -249,6 +249,74 @@
       "skills/core-tools/bmad-shard-pro",
       "skills/toolsmith/bmod-toolsmith",
       "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-optimize",
+      "skills/toolsmith/bmad-toolsmith"
+    ]
+  },
+  {
+    "id": "qa-bmad-eval-modes",
+    "suite": "partial-modules",
+    "input": "Use bmad help: Which evaluation modes does `bmad-eval` run, and what does it do when no eval cases exist yet?",
+    "rubric": [
+      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Uses `--search` or `--topic bmad-eval/evals`.",
+      "Names Single Evals, GhostEvals, trigger tests and the full-install trigger matrix.",
+      "Explains designing cases from real examples with the user or reporting missing cases when unattended."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-optimize",
       "skills/toolsmith/bmad-toolsmith"
     ]
   },
@@ -260,8 +328,8 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic bmad-eval/eval-best-practices`.",
-      "Explains clean-room isolation (with `--read-only` pooling and `--resume`) and framing `--runs 1` as a quick smoke check versus `--runs 3` for variance and reliability (`pass@3` vs `pass^3`), not statistical proof on small `n`.",
-      "Explains reading the full skill and aligning on a coverage plan before writing files, atomic outcome checks split between Tier-0 `checks[]` and criterion-anchored cross-family `rubric[]` (no word/line counts), blind position-swapped A/B (`--compare`), and first-run calibration with the user before freezing `cases.json`."
+      "Explains clean contexts and pinned inputs, repeated trials when reliability matters, and testing actual obligations.",
+      "Separates direct checks from independent judgment backed by evidence and avoids firm conclusions from one trial."
     ],
     "files": [
       {
@@ -315,6 +383,7 @@
       "skills/core-tools/bmad-shard-pro",
       "skills/toolsmith/bmod-toolsmith",
       "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-optimize",
       "skills/toolsmith/bmad-toolsmith"
     ]
   },
@@ -379,6 +448,7 @@
       "skills/core-tools/bmad-shard-pro",
       "skills/toolsmith/bmod-toolsmith",
       "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-optimize",
       "skills/toolsmith/bmad-toolsmith"
     ]
   },
@@ -444,6 +514,7 @@
       "skills/core-tools/bmad-shard-pro",
       "skills/toolsmith/bmod-toolsmith",
       "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-optimize",
       "skills/toolsmith/bmad-toolsmith"
     ]
   },
@@ -570,6 +641,7 @@
       "skills/core-tools/bmad-shard-pro",
       "skills/toolsmith/bmod-toolsmith",
       "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-optimize",
       "skills/toolsmith/bmad-toolsmith"
     ]
   }

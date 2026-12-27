@@ -72,7 +72,7 @@ description: 'Writes customer release notes from merged pull requests. Use when 
 
 An agent is the exception on length: its `Use when` starts with asking for it by name and then lists the phrases of every capability inside it. The validator enforces a ceiling of 1024 characters.
 
-When a description fails, adjust its situations and boundaries rather than pasting the failed query into it. See [Eval Runner](bmad-eval.md#trigger-evals).
+When a description fails, adjust its situations and boundaries rather than pasting the failed query into it. See [BMad Eval](bmad-eval.md#trigger-evals).
 
 ## Load Only What a Run Needs
 
@@ -119,4 +119,4 @@ When the benefit is unclear, compare the natural request, a minimal version and 
 | The small one is rougher but recovers in a turn or two | Decide whether saving those corrections is worth the extra guidance |
 | The small one stays materially worse | The structure earned its place, for now |
 
-Before retiring a skill, compare saved explanations, predictable handoffs and rare failure handling. Use a baseline or variant run in [Eval Runner](bmad-eval.md) and keep the same policy facts available to both versions.
+Before retiring a skill, compare saved explanations, predictable handoffs and rare failure handling. Use a baseline or variant run in [BMad Eval](bmad-eval.md) and keep the same policy facts available to both versions.

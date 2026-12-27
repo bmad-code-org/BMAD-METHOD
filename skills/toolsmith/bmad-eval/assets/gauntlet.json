@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0",
+  "id": "neighborhood-party",
+  "subject": "bmad-brainstorming",
+  "decision": "Does the revision help a hesitant organizer develop an idea they can actually use?",
+  "ghosts": {
+    "novice": {
+      "brief": "You have never hosted. You hate forced introductions. Say so early. You have $600 but mention it only if costs come up.",
+      "goal": "Help people recognize each other a month later.",
+      "behavior": "Tentatively suggest neighbors teaching each other something if you see an opening.",
+      "abandonment": [
+        "Leave if the facilitator keeps pushing an activity you vetoed."
+      ]
+    },
+    "host": {
+      "brief": "You have organized last year's potluck. Rule out forced introductions early. Defend the potluck until you see how a different activity would help strangers meet."
+    }
+  },
+  "scenarios": {
+    "neighbors": {
+      "situation": "Last year each family kept to itself.",
+      "opening": "Help me brainstorm a neighborhood party.",
+      "finish": "Wrap up when you have one idea worth trying or give up.",
+      "max_turns": 10
+    }
+  },
+  "variants": {
+    "baseline": "git:dev",
+    "candidate": "working-copy"
+  },
+  "suites": [
+    {
+      "id": "comparison",
+      "scenarios": [
+        "neighbors"
+      ],
+      "ghosts": [
+        "novice",
+        "host"
+      ],
+      "variants": [
+        "baseline",
+        "candidate"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "default",
+      "evaluator": "reviewer",
+      "repetitions": 1,
+      "rubric": {
+        "file": "rubric.json"
+      }
+    }
+  ],
+  "access": {
+    "subject": {
+      "tools": [
+        "read and write the fixture project"
+      ],
+      "connectors": [],
+      "context": [
+        "the selected skill and staged inputs"
+      ],
+      "network": []
+    },
+    "driver": {
+      "tools": [],
+      "connectors": [],
+      "context": [
+        "the assigned brief and visible replies"
+      ],
+      "network": []
+    },
+    "evaluator": {
+      "tools": [
+        "read the evidence packet"
+      ],
+      "connectors": [],
+      "context": [
+        "rubric and blinded trial evidence"
+      ],
+      "network": []
+    }
+  }
+}

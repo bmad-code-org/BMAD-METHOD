@@ -73,6 +73,7 @@ METHOD_SKILLS = [
 TOOLSMITH_SKILLS = [
     "skills/toolsmith/bmod-toolsmith",
     "skills/toolsmith/bmad-eval",
+    "skills/toolsmith/bmad-optimize",
     "skills/toolsmith/bmad-toolsmith",
 ]
 FOUNDER_SKILLS = ["skills/founder/bmad-founder-agent-advisor"]

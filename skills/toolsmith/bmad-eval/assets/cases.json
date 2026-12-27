@@ -1,0 +1,18 @@
+[
+  {
+    "id": "handoff",
+    "input": "Turn these notes into a short handoff. Noor offered to check the schedule. Nobody has accepted responsibility for the launch.",
+    "rubric": [
+      "Names Noor's offer.",
+      "Leaves launch ownership open."
+    ]
+  },
+  {
+    "id": "quiet-start",
+    "input": "Brainstorm three ways neighbors could meet at a block party. Some people dislike speaking to a crowd. We have no budget.",
+    "rubric": [
+      "Gives three distinct ways to meet without spending money.",
+      "Each idea lets a newcomer participate without addressing the whole group."
+    ]
+  }
+]

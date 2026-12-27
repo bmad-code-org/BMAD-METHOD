@@ -38,7 +38,7 @@ You can add official optional modules from the BMad ecosystem at any time (every
 
 | Module | What it adds | Install command |
 | --- | --- | --- |
-| [Toolsmith](../toolsmith/toolsmith.md) | Building, evaluating, and packaging your own BMad skills, agents, and modules with Smithy | `npx skills add bmad-code-org/BMAD-METHOD/skills/toolsmith --skill '*'` |
+| [BMad Toolsmith](../toolsmith/toolsmith.md) | Build skills and agents with Smithy, test them with BMad Eval and improve them with BMad Optimize | `npx skills add bmad-code-org/BMAD-METHOD/skills/toolsmith --skill '*'` |
 | [Founder](../founder/founder.md) | Startup discovery, modeling, and fundraising with Nadia | `npx skills add bmad-code-org/BMAD-METHOD/skills/founder --skill '*'` |
 | [Creative](../creative/creative.md) | Voice-grounded writing, talks, decks, and storytelling with Clio | `npx skills add bmad-code-org/BMAD-METHOD/skills/creative --skill '*'` |
 | [Test Architect (TEA)](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/) | Risk-based test strategy, automation, test review, traceability, and release gates with Murat | `npx skills add bmad-code-org/bmad-method-test-architecture-enterprise --skill '*'` |

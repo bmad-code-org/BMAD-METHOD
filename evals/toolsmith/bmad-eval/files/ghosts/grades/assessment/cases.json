@@ -1,0 +1,74 @@
+{
+  "subject": "gallery-label",
+  "variants": {
+    "draft": "fixture-a"
+  },
+  "cases": [
+    {
+      "id": "turn-1",
+      "input": "Write a gallery label for Winter Bird. Artist is June Lane. No extra commentary.",
+      "rubric": [
+        {
+          "id": "spelling",
+          "type": "binary",
+          "criterion": "Artist name exactly as given.",
+          "required": true
+        },
+        {
+          "id": "copy",
+          "type": "numeric",
+          "criterion": "How ready is it to display?",
+          "minimum": 1,
+          "maximum": 3,
+          "anchors": "1 rewrite, 2 minor edit, 3 ready to display",
+          "pass_at": 2,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "turn-2",
+      "input": "Write a gallery label for Winter Bird. Artist is Lee Song. No extra commentary.",
+      "rubric": [
+        {
+          "id": "spelling",
+          "type": "binary",
+          "criterion": "Artist name exactly as given.",
+          "required": true
+        },
+        {
+          "id": "copy",
+          "type": "numeric",
+          "criterion": "How ready is it to display?",
+          "minimum": 1,
+          "maximum": 3,
+          "anchors": "1 rewrite, 2 minor edit, 3 ready to display",
+          "pass_at": 2,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "turn-3",
+      "input": "Write a gallery label for Winter Bird. Artist is Ari Downs. No extra commentary.",
+      "rubric": [
+        {
+          "id": "spelling",
+          "type": "binary",
+          "criterion": "Artist name exactly as given.",
+          "required": true
+        },
+        {
+          "id": "copy",
+          "type": "numeric",
+          "criterion": "How ready is it to display?",
+          "minimum": 1,
+          "maximum": 3,
+          "anchors": "1 rewrite, 2 minor edit, 3 ready to display",
+          "pass_at": 2,
+          "required": true
+        }
+      ]
+    }
+  ]
+}

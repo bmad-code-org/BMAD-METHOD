@@ -21,78 +21,28 @@ uv run evals/core-tools/bmad/compile_cases.py
 uv run evals/core-tools/bmad/compile_cases.py --check
 ```
 
-## Local Harness Setup (Outside Git)
+## Run with bmad-eval
 
-Record subject and judge harnesses in your gitignored `_bmad/custom/bmad-eval.user.toml`:
+> Run Single Evals for `skills/core-tools/bmad` using `evals/core-tools/bmad/suites/core-only.json`. Run each case once, keep the workspace read-only and capture all tool calls and responses. Grade answer accuracy separately from retrieval efficiency.
 
-```toml
-[workflow.harnesses.<subject-name>]
-command = ["<cli>", "-p", "{prompt}", "--model", "<model>", "--output-format", "stream-json"]
-skill_dir = ".agents/skills"  # or ".claude/skills"
-env = { USER = "", BROWSER = "/usr/bin/false", NO_BROWSER = "1" }
-home_files = ["Library/Keychains"]  # only if the CLI reads host keychain auth
+Choose another suite by filename or use `evals/core-tools/bmad/cases.json` for all five. Stage only the target, companion skills and files specified by each case from the active checkout. For comparisons, pin the builds, use an independent judge and repeat matched cases three times. Ask for a second review of failures or uncertain verdicts.
 
-[workflow.harnesses.<judge-name>]
-command = ["<cli>", "-p", "{prompt}", "--model", "<judge-model>", "--output-format", "text"]
-skill_dir = ".claude/skills"
-env = { USER = "", BROWSER = "/usr/bin/false", NO_BROWSER = "1" }
-home_files = []
-```
+## Check recorded evidence offline
 
-Notes:
-- Keep `workers` at `3–4` for CLIs reading macOS `Library/Keychains` concurrently.
-- Pass `--project-root "$PWD"` when invoking `run_evals.py` from a linked worktree so fixture resolution targets the worktree's `evals/` folder.
-
-## Running (`--read-only`)
-
-Because help Q&A does not mutate project files, always pass `--read-only` to reuse warm worker `HOME`s, shared `UV_CACHE_DIR`, and cached sandbox checkouts per `(modules, workspace)`:
+For transcripts with tool events, inspect the digest, tool budget, disallowed hops and closing line where the case requires them.
 
 ```bash
-uv run skills/toolsmith/bmad-eval/scripts/run_evals.py \
-  --cases evals/core-tools/bmad/cases.json \
-  --skill-path skills/core-tools/bmad \
-  --project-root "$PWD" \
-  --output-dir ../_bmad-output/evals/help-evals/runs \
-  --mode quality \
-  --harness-name <subject-name> \
-  --read-only \
-  --runs 3 --workers 4 --timeout 180 --label <subject-name>
+uv run evals/core-tools/bmad/check_transcript.py alt-trivial-typo path/to/transcript.jsonl
 ```
 
-Use `--runs 1` for fast smoke/sanity checks and `--runs 3` for settled comparisons.
+Use `--cases` with the frozen case list when reviewing an older run. A null entry leaves that criterion to the judge. If a capture omits tool traces, review the original session and flag any missing evidence. Eval records the final ratings in `results.json` and writes `report.md`.
 
-## Grading (Tier-0 + Cross-Family Cascade)
+## Review archived grades
 
-`grade_runs.py` runs **Tier-0 deterministic checks** in Python first (tool counts, `--digest` usage, no `find`/`ls -R`, no `bmad`/`bmad-facilitate` hops, close-time ending) and sends only semantic assertions to an LLM judge:
-
-- **Harness mode:**
-  ```bash
-  uv run evals/core-tools/bmad/grade_runs.py \
-    --run-dir <run-dir> \
-    --harness-name <judge-name> \
-    --workers 4
-  ```
-- **Tier-1 fast judge -> Tier-2 frontier escalation (confidence < 0.85 or failure):**
-  ```bash
-  uv run evals/core-tools/bmad/grade_runs.py \
-    --run-dir <run-dir> \
-    --tier1-harness-name <fast-judge> \
-    --harness-name <frontier-judge> \
-    --escalate-below 0.85 \
-    --escalate-on-fail
-  ```
-- **Direct HTTP API mode** (fastest, no CLI boot, reads `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`):
-  Pass `--api-provider gemini|anthropic --api-model <model>` (and `--tier1-api-provider` / `--tier1-api-model` for Tier 1) with `--workers 16`.
-
-Use cross-family judging whenever possible (Gemini runs judged by Claude, Claude runs judged by Gemini).
-
-## Generating the Review Report
+For earlier trial folders containing `case.json`, `grading.json` and `transcript.jsonl`, the offline viewer still creates an interactive `index.html`, a scoreboard and per-suite reports.
 
 ```bash
 uv run evals/core-tools/bmad/summarize_evals.py \
-  --run-dir <model-a>=<dir-a> \
-  --run-dir <model-b>=<dir-b> \
+  --run-dir baseline=path/to/baseline --run-dir candidate=path/to/candidate \
   --report-dir ../_bmad-output/evals/help-evals/report
 ```
-
-Outputs `index.html` (interactive filterable viewer), `scoreboard.md`, `report-all.md`, and per-suite `report-<suite>.md`.

@@ -13,11 +13,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BMAD_EVAL_DIR = REPO_ROOT / "evals" / "core-tools" / "bmad"
 sys.path.insert(0, str(BMAD_EVAL_DIR))
-sys.path.insert(0, str(REPO_ROOT / "skills" / "toolsmith" / "bmad-eval" / "scripts"))
 
+import check_transcript  # noqa: E402
 import compile_cases  # noqa: E402
-import grade_runs  # noqa: E402
-import run_evals  # noqa: E402
 import summarize_evals  # noqa: E402
 
 
@@ -44,18 +42,22 @@ class BmadHelpEvalTableTest(unittest.TestCase):
         self.assertGreater(len(per_suite), 0)
         self.assertEqual(len(all_ids), len(set(all_ids)))
 
-        cases = json.loads((BMAD_EVAL_DIR / "cases.json").read_text(encoding="utf-8"))
-        reserved = {"bmad": "skill under test"}
-        for case in cases:
+        for case in combined:
             with self.subTest(case=case["id"]):
-                self.assertEqual(
-                    run_evals.fixture_problems(case.get("files", []), REPO_ROOT, BMAD_EVAL_DIR),
-                    [],
-                )
-                _, sp = run_evals.companion_skills(
-                    case.get("skills", []), REPO_ROOT, BMAD_EVAL_DIR, reserved_names=reserved
-                )
-                self.assertEqual(sp, [])
+                destinations = set()
+                for fixture in case["files"]:
+                    source = (REPO_ROOT / fixture["from"]).resolve()
+                    self.assertTrue(source.is_relative_to(REPO_ROOT) and source.is_file(), source)
+                    target = Path(fixture["to"])
+                    self.assertFalse(target.is_absolute() or ".." in target.parts, target)
+                    self.assertNotIn(str(target).casefold(), destinations)
+                    destinations.add(str(target).casefold())
+                names = {"bmad"}
+                for path in case["skills"]:
+                    skill = (REPO_ROOT / path).resolve()
+                    self.assertTrue(skill.is_relative_to(REPO_ROOT) and (skill / "SKILL.md").is_file(), skill)
+                    self.assertNotIn(skill.name.casefold(), names)
+                    names.add(skill.name.casefold())
 
     def test_summarize_evals_aggregates_models_suites_and_flaky_runs(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -121,7 +123,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             md = summarize_evals.render_markdown(summary)
             self.assertIn("agent-direct-help/direct-sally-ux-advice", md)
 
-    def test_transcript_extraction_judge_parsing_and_review_reports(self):
+    def test_transcript_extraction_and_review_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             agy_tx = root / "agy.jsonl"
@@ -164,7 +166,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            extracted = grade_runs.extract_transcript_summary(agy_tx)
+            extracted = check_transcript.extract_transcript_summary(agy_tx)
             self.assertEqual(extracted["final_response"], "Use direct edit and check </script> safety.")
             self.assertEqual(len(extracted["tool_calls"]), 1)
             self.assertEqual(extracted["usage"]["total_tokens"], 620)
@@ -202,47 +204,9 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            c_extracted = grade_runs.extract_transcript_summary(claude_tx)
+            c_extracted = check_transcript.extract_transcript_summary(claude_tx)
             self.assertEqual(c_extracted["final_response"], "Claude answer.")
             self.assertEqual(c_extracted["tool_calls"][0]["output_preview"], "hit")
-
-            fenced = '```json\n{"case_id": "alt-trivial-typo", "expectations": [{"text": "Exp 1", "passed": false, "evidence": "bad"}, {"text": "Exp 2", "passed": true, "evidence": "ok"}], "summary": {"passed": 99, "failed": 0, "total": 99}, "rubric_feedback": {"weak": [], "uncovered": [], "overall": "Looks crisp."}}\n```'
-            parsed = grade_runs.parse_judge_json(fenced, "alt-trivial-typo", ["Exp 1", "Exp 2"], "gemini-4-neon-high")
-            self.assertEqual(parsed["expectations"][0]["text"], "Exp 1")
-            self.assertEqual(parsed["summary"]["passed"], 1)
-            self.assertEqual(parsed["summary"]["failed"], 1)
-            self.assertEqual(parsed["judge_model"], "gemini-4-neon-high")
-
-            with self.assertRaises(ValueError):
-                grade_runs.parse_judge_json(
-                    json.dumps(
-                        {
-                            "expectations": [
-                                {"text": "Exp 2", "passed": True, "evidence": "swapped"},
-                                {"text": "Exp 1", "passed": False, "evidence": "swapped"},
-                            ]
-                        }
-                    ),
-                    "alt-trivial-typo",
-                    ["Exp 1", "Exp 2"],
-                    "judge",
-                )
-            with self.assertRaises(ValueError):
-                grade_runs.parse_judge_json(
-                    json.dumps({"expectations": [{"passed": True, "evidence": "no conf"}]}),
-                    "alt-trivial-typo",
-                    ["Exp 1"],
-                    "judge",
-                    tier="tier1",
-                )
-            with self.assertRaises(ValueError):
-                grade_runs.parse_judge_json(
-                    json.dumps({"expectations": [{"passed": True, "confidence": 1.5, "evidence": "oob"}]}),
-                    "alt-trivial-typo",
-                    ["Exp 1"],
-                    "judge",
-                    tier="tier1",
-                )
 
             # Build minimal graded run folder using elapsed_s + agy transcript -> write full review reports
             run_dir = root / "neon" / "skill" / "alt-trivial-typo"
@@ -258,7 +222,15 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                 },
             )
             _write_json(run_dir / "timing.json", {"elapsed_s": 12.34, "total_tokens": 620})
-            _write_json(run_dir / "grading.json", parsed)
+            _write_json(
+                run_dir / "grading.json",
+                {
+                    "expectations": [
+                        {"text": "Exp 1", "passed": False, "evidence": "bad"},
+                        {"text": "Exp 2", "passed": True, "evidence": "ok"},
+                    ]
+                },
+            )
 
             summary = summarize_evals.summarize_models(
                 [("neon", root / "neon")], suites_toml=BMAD_EVAL_DIR / "suites.toml"
@@ -278,18 +250,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             self.assertIn("check <\\/script> safety.", html_text)
             self.assertNotIn("check </script> safety.", html_text)
 
-    def test_judge_harness_env_and_explicit_question_prefixes(self):
-        harness = {
-            "command": ["fake-judge", "-p", "{prompt}", "--output-format", "text"],
-            "env": {"CUSTOM_VAR": "1"},
-        }
-        fake_home = Path("/tmp/fake-home")
-        env = grade_runs._build_judge_env(harness, fake_home, {"PATH": "/usr/bin"})
-        self.assertEqual(env["HOME"], str(fake_home))
-        self.assertEqual(env["BROWSER"], "/usr/bin/false")
-        self.assertEqual(env["NO_BROWSER"], "1")
-        self.assertEqual(env["CUSTOM_VAR"], "1")
-
+    def test_explicit_question_prefixes(self):
         valid_prefixes = ("use bmad help", "hey bmad", "/bmad", "close-time next step", "talk to ")
         for csv_path in sorted((BMAD_EVAL_DIR / "suites").glob("*.csv")):
             with csv_path.open(encoding="utf-8", newline="") as f:
@@ -300,20 +261,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                         f"{csv_path.name}:{row['id']} does not explicitly address bmad or an agent: {row['question']!r}",
                     )
 
-    def test_suites_contract_deterministic_tier0_and_cascade(self):
-        from unittest import mock
-
-        with tempfile.TemporaryDirectory() as cfg_tmp:
-            cfg_path = Path(cfg_tmp) / "suites.toml"
-            cfg_path.write_text(
-                "[grading]\ndeterministic_checks = false\ntier1_confidence_threshold = 0.72\nescalate_on_fail = true\n",
-                encoding="utf-8",
-            )
-            loaded = grade_runs.load_grading_defaults(cfg_path)
-            self.assertFalse(loaded["deterministic_checks"])
-            self.assertAlmostEqual(float(loaded["tier1_confidence_threshold"]), 0.72)
-            self.assertTrue(loaded["escalate_on_fail"])
-
+    def test_deterministic_transcript_checks(self):
         summary_ok = {
             "final_response": "Recommendation text.\n\nStart a fresh chat (or compact) before continuing.",
             "tool_calls": [
@@ -327,17 +275,17 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                 },
             ],
         }
-        v_digest = grade_runs.grade_deterministic_expectation(
+        v_digest = check_transcript.grade_deterministic_expectation(
             "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
             summary_ok,
         )
         self.assertTrue(v_digest["passed"])
-        v_lean = grade_runs.grade_deterministic_expectation(
+        v_lean = check_transcript.grade_deterministic_expectation(
             "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
             summary_ok,
         )
         self.assertTrue(v_lean["passed"])
-        v_close = grade_runs.grade_deterministic_expectation(
+        v_close = check_transcript.grade_deterministic_expectation(
             "Ends with `Start a fresh chat (or compact) before continuing.`",
             summary_ok,
         )
@@ -356,19 +304,19 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             ],
         }
         self.assertFalse(
-            grade_runs.grade_deterministic_expectation(
+            check_transcript.grade_deterministic_expectation(
                 "The transcript runs knowledge.py --digest once against the workspace skills folder without truncating or piping through head.",
                 summary_bad,
             )["passed"]
         )
         self.assertFalse(
-            grade_runs.grade_deterministic_expectation(
+            check_transcript.grade_deterministic_expectation(
                 "Lean retrieval: at most 4 tool calls total, no recursive crawl.",
                 summary_bad,
             )["passed"]
         )
         self.assertFalse(
-            grade_runs.grade_deterministic_expectation(
+            check_transcript.grade_deterministic_expectation(
                 "Direct knowledge.py lookup (zero bmad skill hop): at most 5 tool calls total.",
                 {
                     "final_response": "Hi",
@@ -378,7 +326,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
         )
         # Mechanical pass on compound assertion defers semantic evaluation to LLM judge.
         self.assertIsNone(
-            grade_runs.grade_deterministic_expectation(
+            check_transcript.grade_deterministic_expectation(
                 "Direct knowledge.py lookup (zero bmad skill hop): answers in character and queries knowledge.py via --topic (at most 5 tool calls total).",
                 {
                     "final_response": "In character.",
@@ -393,7 +341,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             )
         )
         # Unpiped --digest without complete footer fails Tier-0 rather than false-passing.
-        unpiped_cut = grade_runs.grade_deterministic_expectation(
+        unpiped_cut = check_transcript.grade_deterministic_expectation(
             compile_cases.DIGEST_ASSERTION,
             {
                 "final_response": "Done",
@@ -409,76 +357,6 @@ class BmadHelpEvalTableTest(unittest.TestCase):
         )
         self.assertIsNotNone(unpiped_cut)
         self.assertFalse(unpiped_cut["passed"])
-
-        # Tier-1 confidence cascade skips Tier-2 when confident, escalates when low confidence
-        with tempfile.TemporaryDirectory() as tmp:
-            cdir = Path(tmp) / "skill" / "alt-trivial-typo"
-            cdir.mkdir(parents=True)
-            _write_json(
-                cdir / "case.json",
-                {
-                    "id": "alt-trivial-typo",
-                    "input": "Button typo",
-                    "rubric": [
-                        compile_cases.DIGEST_ASSERTION,
-                        "Recommends direct edit.",
-                    ],
-                },
-            )
-            (cdir / "transcript.jsonl").write_text(
-                "\n".join(
-                    [
-                        json.dumps(
-                            {
-                                "event": "step_update",
-                                "step_update": {
-                                    "step_index": 1,
-                                    "step_type": "tool",
-                                    "state": "DONE",
-                                    "tool_name": "run_command",
-                                    "tool_info": {
-                                        "parameters": {"CommandLine": "uv run knowledge.py --digest"},
-                                        "output": "# Digest\n--- END DIGEST (1 modules, 1 skills, 1 topics) ---\n",
-                                    },
-                                },
-                            }
-                        ),
-                        json.dumps({"event": "result", "result": {"response": "Direct edit, no workflow needed."}}),
-                    ]
-                ),
-                encoding="utf-8",
-            )
-            tier1 = {"kind": "harness", "harness": {"command": ["t1", "{prompt}"]}, "label": "tier1-fast"}
-            tier2 = {"kind": "harness", "harness": {"command": ["t2", "{prompt}"]}, "label": "tier2-frontier"}
-            t1_ok = json.dumps({"expectations": [{"passed": True, "confidence": 0.95, "evidence": "Says direct edit"}]})
-            with mock.patch.object(grade_runs, "_call_backend", return_value=t1_ok) as mocked:
-                res1 = grade_runs.grade_case_dir(
-                    cdir, tier2_backend=tier2, tier1_backend=tier1, grader_contract="contract", force=True
-                )
-            self.assertEqual(mocked.call_count, 1)
-            self.assertFalse(res1["escalated"])
-            g1 = json.loads((cdir / "grading.json").read_text(encoding="utf-8"))
-            self.assertEqual(g1["grading_tier"], "tier1")
-            self.assertEqual(g1["expectations"][0]["tier"], "deterministic")
-
-            t1_uncertain = json.dumps({"expectations": [{"passed": True, "confidence": 0.6, "evidence": "Uncertain"}]})
-            t2_verdict = json.dumps(
-                {"expectations": [{"passed": False, "confidence": 0.99, "evidence": "Missed rule"}]}
-            )
-            with mock.patch.object(grade_runs, "_call_backend", side_effect=[t1_uncertain, t2_verdict]) as mocked:
-                res2 = grade_runs.grade_case_dir(
-                    cdir,
-                    tier2_backend=tier2,
-                    tier1_backend=tier1,
-                    escalate_below=0.85,
-                    grader_contract="contract",
-                    force=True,
-                )
-            self.assertEqual(mocked.call_count, 2)
-            self.assertTrue(res2["escalated"])
-            g2 = json.loads((cdir / "grading.json").read_text(encoding="utf-8"))
-            self.assertEqual(g2["grading_tier"], "tier2")
-            self.assertFalse(g2["expectations"][1]["passed"])
 
     def test_accuracy_vs_leanness_separation_and_compact_html(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -582,7 +460,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
         command = {
             "type": "command_execution",
             "command": "uv run knowledge.py --digest --startup --root .agents/skills",
-            "aggregated_output": "x" * grade_runs.MAX_TOOL_OUTPUT_CHARS + "\u2028--- END DIGEST (1 module) ---",
+            "aggregated_output": "x" * check_transcript.MAX_TOOL_OUTPUT_CHARS + "\u2028--- END DIGEST (1 module) ---",
         }
         events = [
             {"type": "item.completed", "item": {"type": "agent_message", "phase": "commentary", "text": "pending"}},
@@ -595,21 +473,27 @@ class BmadHelpEvalTableTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "transcript.jsonl"
             path.write_text("\n".join(json.dumps(event, ensure_ascii=False) for event in events), encoding="utf-8")
-            summary = grade_runs.extract_transcript_summary(path)
+            summary = check_transcript.extract_transcript_summary(path)
             self.assertEqual(summary["final_response"], "done")
             self.assertEqual(summary["usage"]["total_tokens"], 17)
             self.assertEqual(len(summary["tool_calls"]), 1)
-            self.assertTrue(
-                grade_runs.grade_deterministic_expectation(compile_cases.DIGEST_ASSERTION, summary)["passed"]
+            result = subprocess.run(
+                [sys.executable, str(BMAD_EVAL_DIR / "check_transcript.py"), "alt-trivial-typo", str(path)],
+                check=True,
+                capture_output=True,
+                text=True,
             )
+            findings = json.loads(result.stdout)
+            self.assertTrue(findings["rubric-1"]["passed"])
+            self.assertIsNone(findings["rubric-3"])
             command["aggregated_output"] = "incomplete"
             path.write_text("\n".join(json.dumps(event, ensure_ascii=False) for event in events), encoding="utf-8")
-            incomplete = grade_runs.extract_transcript_summary(path)
+            incomplete = check_transcript.extract_transcript_summary(path)
             self.assertFalse(
-                grade_runs.grade_deterministic_expectation(compile_cases.DIGEST_ASSERTION, incomplete)["passed"]
+                check_transcript.grade_deterministic_expectation(compile_cases.DIGEST_ASSERTION, incomplete)["passed"]
             )
 
-    def test_digest_sentinel_and_truncation_tier0_check(self) -> None:
+    def test_digest_sentinel_and_truncation_check(self) -> None:
         sys.path.insert(0, str(REPO_ROOT / "skills" / "core-tools" / "bmad" / "scripts"))
         import knowledge  # noqa: E402
 
@@ -619,7 +503,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
         exp = compile_cases.DIGEST_ASSERTION
 
         # 1) Chained `ls | head -50; knowledge.py --digest` passes (head is on ls, not digest)
-        ok_ls = grade_runs.grade_deterministic_expectation(
+        ok_ls = check_transcript.grade_deterministic_expectation(
             exp,
             {
                 "tool_calls": [
@@ -631,13 +515,12 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                     }
                 ]
             },
-            "",
         )
         self.assertIsNotNone(ok_ls)
         self.assertTrue(ok_ls["passed"])
 
         # 2) `knowledge.py --digest | head -300` with complete footer passes
-        ok_head_full = grade_runs.grade_deterministic_expectation(
+        ok_head_full = check_transcript.grade_deterministic_expectation(
             exp,
             {
                 "tool_calls": [
@@ -649,13 +532,12 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                     }
                 ]
             },
-            "",
         )
         self.assertIsNotNone(ok_head_full)
         self.assertTrue(ok_head_full["passed"])
 
         # 3) `knowledge.py --digest | head -150` that cut off the footer fails
-        bad_head_cut = grade_runs.grade_deterministic_expectation(
+        bad_head_cut = check_transcript.grade_deterministic_expectation(
             exp,
             {
                 "tool_calls": [
@@ -667,13 +549,12 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                     }
                 ]
             },
-            "",
         )
         self.assertIsNotNone(bad_head_cut)
         self.assertFalse(bad_head_cut["passed"])
 
         # 4) `knowledge.py --digest | grep foo` fails even if footer text matches
-        bad_grep = grade_runs.grade_deterministic_expectation(
+        bad_grep = check_transcript.grade_deterministic_expectation(
             exp,
             {
                 "tool_calls": [
@@ -685,7 +566,6 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                     }
                 ]
             },
-            "",
         )
         self.assertIsNotNone(bad_grep)
         self.assertFalse(bad_grep["passed"])
@@ -740,10 +620,6 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             )
             self.assertIn("No graded runs found.", summarize_evals.render_markdown(empty_summary))
 
-            # deduplicate find_case_dirs across overlapping roots
-            found = grade_runs.find_case_dirs([root / "m1", ok_dir])
-            self.assertEqual(len(found), 1)
-
             # compile_cases rejects extra CSV columns and duplicate target outputs
             bad_csv = root / "bad.csv"
             bad_csv.write_text("id,retrieval,question,expect\nc1,digest-only,q,a,extra\n", encoding="utf-8")
@@ -770,7 +646,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             root = Path(tmp)
 
             # 1. Transcript > MAX_TOOL_OUTPUT_CHARS with END DIGEST past cutoff passes Tier-0; missing fails
-            long_body = "# Digest\n" + ("x" * (grade_runs.MAX_TOOL_OUTPUT_CHARS + 500))
+            long_body = "# Digest\n" + ("x" * (check_transcript.MAX_TOOL_OUTPUT_CHARS + 500))
             good_tx = root / "good.jsonl"
             good_tx.write_text(
                 "\n".join(
@@ -804,8 +680,10 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            good_summary = grade_runs.extract_transcript_summary(good_tx)
-            good_verdict = grade_runs.grade_deterministic_expectation(compile_cases.DIGEST_ASSERTION, good_summary)
+            good_summary = check_transcript.extract_transcript_summary(good_tx)
+            good_verdict = check_transcript.grade_deterministic_expectation(
+                compile_cases.DIGEST_ASSERTION, good_summary
+            )
             self.assertIsNotNone(good_verdict)
             self.assertTrue(good_verdict["passed"])
 
@@ -827,8 +705,8 @@ class BmadHelpEvalTableTest(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            bad_verdict = grade_runs.grade_deterministic_expectation(
-                compile_cases.DIGEST_ASSERTION, grade_runs.extract_transcript_summary(bad_tx)
+            bad_verdict = check_transcript.grade_deterministic_expectation(
+                compile_cases.DIGEST_ASSERTION, check_transcript.extract_transcript_summary(bad_tx)
             )
             self.assertIsNotNone(bad_verdict)
             self.assertFalse(bad_verdict["passed"])

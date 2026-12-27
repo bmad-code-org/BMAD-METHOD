@@ -230,19 +230,6 @@ class WindowsCp1252StdoutTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr.decode("utf-8", errors="replace"))
             self.assertIn("Goals — Overview", res.stdout.decode("utf-8"))
 
-            # convert_cases.py writing non-ASCII JSON to stdout
-            evals = root / "evals.json"
-            evals.write_text(
-                json.dumps({"evals": [{"id": 1, "prompt": "Explain — “café”", "expected_output": "Clear"}]}),
-                encoding="utf-8",
-                newline="\n",
-            )
-            res = _run_as_windows_cp1252(
-                REPO_ROOT / "skills/toolsmith/bmad-eval/scripts/convert_cases.py", [str(evals), "--to", "runner"]
-            )
-            self.assertEqual(res.returncode, 0, res.stderr.decode("utf-8", errors="replace"))
-            self.assertIn("Explain — “café”", res.stdout.decode("utf-8"))
-
 
 if __name__ == "__main__":
     unittest.main()

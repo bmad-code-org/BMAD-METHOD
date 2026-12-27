@@ -10,7 +10,7 @@ In this tutorial you build a skill with Smithy (`bmad-toolsmith`), set it up wit
 ## What You'll Learn
 
 - How to give Smithy what he needs to design a skill
-- How to read and adjust his execution plan before any files are written
+- How to settle the important design choices
 - What a single-skill module is, and why it is the default
 - How to test that a skill loads on the right prompts
 - How one skill expands into a multi-skill module
@@ -23,7 +23,7 @@ In this tutorial you build a skill with Smithy (`bmad-toolsmith`), set it up wit
 :::
 
 :::tip[Quick Path]
-Describe the job to Smithy, answer his follow-up questions, approve the execution plan, run `bmad setup <code>`, and test the skill on one real request.
+Describe the job to Smithy, answer his follow-up questions, run `bmad setup <code>`, and test the skill on one real request.
 :::
 
 ## Understanding What Smithy Builds
@@ -44,7 +44,7 @@ Start `bmad-toolsmith` (or speak to Smithy by name) and describe the job in plai
 Build a skill that turns the pull requests merged since the last tag into release notes for our customers.
 ```
 
-If you have already thought through the details, say so and Smithy moves straight to confirming what you gave him. If the idea is still thin, he pushes back on the gaps before writing anything.
+If you have already thought through the details, say so and Smithy can build from your brief. If the idea is still thin, he pushes back on the gaps before writing anything.
 
 ## Step 2: Fill the Gaps
 
@@ -62,9 +62,9 @@ If the benefit is uncertain, Smithy can compare your request with and without th
 
 That last question matters because when more skills are planned, Smithy settles a shared module code and prefix right away so nothing needs renaming later. If you describe several skills at once, he plans the whole module first. See [Modules and Registration](modules.md#three-ways-to-register).
 
-## Step 3: Approve the Execution Plan
+## Step 3: Check the Design
 
-Smithy shows what he plans to build and waits for your approval. Read every line carefully, because this is the cheapest moment to adjust the design.
+If you want to review the design first, ask Smithy to show it before writing. Your brief can already cover these choices.
 
 :::note[Example]
 | Field | Value |
@@ -82,9 +82,9 @@ Use a prefix of your own rather than `bmad-`, which is reserved for official BMa
 
 ## Step 4: Let Smithy Build It
 
-After approval Smithy builds the agreed files without a second routine confirmation. Try a normal input and an exception. Ask for a draft first if you prefer more guidance.
+Smithy reads relevant skills and release-writing guides before building. Ask for a draft first if you prefer more guidance.
 
-Next, Smithy runs deterministic checks over the skill and performs a lean craft check against the authoring standard (using one fresh-context reviewer for multi-file skills). He fixes clear defects, trims instructions a capable model already follows unasked, validates the files, and reports what changed. Before applying any finding that changes what the skill does or how it sounds, he lists it and asks you first.
+Smithy tries the draft on a realistic task, checks what the support team would receive and retests any fixes. He also checks the files against the authoring standard. At handoff he shows you what changed, the sources behind those choices and any gaps in testing.
 
 ## Step 5: Set Up and Try the Skill
 
@@ -100,7 +100,7 @@ Check that the skill loaded, and judge the output from the perspective of the pe
 
 ## Step 6: Test That It Fires
 
-At the end of a build, Smithy offers an eval conversation through `bmad-eval` to decide what is worth testing (trigger accuracy, a bare-model baseline, or key failure cases). For any skill you expect to load automatically from natural language, take a trigger eval: `bmad-eval` reads the full skill, aligns with you on real user phrasings and near-miss boundaries, confirms a compact coverage plan before writing `triggers.json`, and runs the queries through your AI tool. See [Eval Runner](bmad-eval.md).
+The draft trial checks the work itself. To check discovery, ask [BMad Eval](bmad-eval.md) to test realistic requests and nearby requests that should go elsewhere. For example, “write release notes” should load the skill. “Tag this release” should leave it alone.
 
 ## Step 7: Add a Second Skill
 

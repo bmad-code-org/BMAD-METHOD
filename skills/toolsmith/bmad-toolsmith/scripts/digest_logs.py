@@ -237,11 +237,6 @@ def parse_tool_args(raw: object) -> object:
     return {}
 
 
-def _pick_raw_args(mapping: dict, primary: str, fallback: str) -> object:
-    val = mapping.get(primary)
-    return mapping.get(fallback) if val is None else val
-
-
 def _strip_synthetic_tags(text: str) -> str:
     unwrapped = COMMAND_ARGS_RE.sub(lambda m: m.group(1).strip(), text)
     return SYNTHETIC_TAG_RE.sub("", unwrapped).strip()
@@ -272,17 +267,22 @@ def extract_record(obj: dict) -> tuple[str | None, str, list[dict], list[str], s
     tools: list[dict] = []
     skills: list[str] = []
 
+    def record_tool(call: dict, primary: str = "arguments", fallback: str = "input") -> None:
+        name = str(call.get("name") or "").strip()
+        if not name:
+            return
+        raw = call.get(primary)
+        if raw is None:
+            raw = call.get(fallback)
+        args = parse_tool_args(raw)
+        tools.append({"name": name, "files": extract_files_from_args(args, raw)})
+        if skill := extract_skill_from_tool(name, args):
+            skills.append(skill)
+
     # Standalone tool call item (e.g. Codex response_item with payload.type == "function_call" | "custom_tool_call").
     ctype = container.get("type") if isinstance(container.get("type"), str) else ""
     if ctype in TOOL_RECORD_TYPES:
-        tname = str(container.get("name") or "").strip()
-        raw_targs = _pick_raw_args(container, "arguments", "input")
-        targs = parse_tool_args(raw_targs)
-        if tname:
-            tools.append({"name": tname, "files": extract_files_from_args(targs, raw_targs)})
-            skill = extract_skill_from_tool(tname, targs)
-            if skill:
-                skills.append(skill)
+        record_tool(container)
         return "assistant", "", tools, skills, ts, source_kind
 
     role = msg.get("role") if isinstance(msg.get("role"), str) else None
@@ -310,29 +310,14 @@ def extract_record(obj: dict) -> tuple[str | None, str, list[dict], list[str], s
                 if cleaned and not (has_tool_result and role == "user"):
                     texts.append(cleaned)
             elif btype in TOOL_RECORD_TYPES:
-                tname = str(block.get("name") or "").strip()
-                raw_targs = _pick_raw_args(block, "input", "arguments")
-                targs = parse_tool_args(raw_targs)
-                if tname:
-                    tools.append({"name": tname, "files": extract_files_from_args(targs, raw_targs)})
-                    skill = extract_skill_from_tool(tname, targs)
-                    if skill:
-                        skills.append(skill)
+                record_tool(block, "input", "arguments")
 
     raw_calls = msg.get("tool_calls") or container.get("tool_calls") or []
     if isinstance(raw_calls, list):
         for call in raw_calls:
             if not isinstance(call, dict):
                 continue
-            fn = call.get("function") if isinstance(call.get("function"), dict) else call
-            tname = str(fn.get("name") or "").strip()
-            raw_targs = _pick_raw_args(fn, "arguments", "input")
-            targs = parse_tool_args(raw_targs)
-            if tname:
-                tools.append({"name": tname, "files": extract_files_from_args(targs, raw_targs)})
-                skill = extract_skill_from_tool(tname, targs)
-                if skill:
-                    skills.append(skill)
+            record_tool(call["function"] if isinstance(call.get("function"), dict) else call)
 
     text = "\n".join(part.strip() for part in texts if part.strip())
     if role == "user" and text:
