@@ -11,6 +11,8 @@ related: [method/ticketing-and-epics, method/monorepo-and-polyrepo, method/worki
 - **Unadopted runs:** Place briefs, PRDs, UX (`DESIGN.md`, `EXPERIENCE.md`, mockups), and arch folders inside their container (`<epic>/ux-epic-<slug>/` for epics); Sofia reconciles them into `companions:`/`sources:` in one pass and flags conflicts.
 - **Trackers:** The git-versioned Markdown + `tickets.toml` repo store is the default and best tested. External trackers (GitHub Issues, Jira, Linear, Notion, Trello) configure via `"set up the ticket store"` into `_bmad/custom/ticketing-store-config.toml` and publish via `publication` (`at_inception` or `on_start`).
 
+Setup checks the destination, hierarchy, transitions and both ends of a dependency with permission. Customize a connection for both agents through `[tickets]` and `[verbs]`. Project values override workspace and starter defaults for the same store. Selecting a different store skips the workspace connection. Verify saved ticket identities before changing destinations. Select `repo` to use local status and assignment again.
+
 ## Common Sofia prompts
 
 | Prompt | Action |
@@ -19,9 +21,10 @@ related: [method/ticketing-and-epics, method/monorepo-and-polyrepo, method/worki
 | `"Refine the <name> epic"` | Checks open discovery (John `prd-epic` if open, else fills SOT) and offers Sally (`ux-epic`) / Winston (`arch-epic`). |
 | `"Plan the first epic's stories"` | Proposes independently verifiable stories. On approval, records entries and details the ones you need now. |
 | `"Refine story 1.2"` / `"File a bug: ..."` | Authors/updates `story-*.md` ACs or creates a `backlog/` leaf. |
-| `"What's ready?"` / `"What's next?"` | Reports `ready_to_refine`, `ready_to_start`, `in_progress`, `blocked` (with recursive program rollup). |
-| `"Mark story 1.2 done"` | Updates result/plan status via `tickets.py mark` (`done` is always human/orchestrator-marked). |
+| `"What's ready?"` / `"What's next?"` | Uses board state, prerequisites and explicit blockers for readiness. For open questions, Sofia checks the tickets and later decisions. |
+| `"Audit the tracker against the tree"` | Uses `tickets.py reconcile` to compare a tracker listing with published tickets without changing either side. Sofia verifies ID-only references against custom sources before publishing. Sync asks before importing, moving or resolving conflicts. |
+| `"Mark story 1.2 done"` | Records acceptance in the repo result or transitions the tracker and mirrors its verified state. |
 
 ## Handoff to `bmad-agent-dev`
 
-Ask to build a story here (`"build story 1.2"`), or run `ORCHESTRATE` (`"orchestrate this epic"`) to coordinate ready stories across fresh workers and worktrees. Amelia (`bmad-agent-dev`) reads the Refined Story, epic, and linked UX/arch companions directly, implements and verifies the work, writes `<slug>-result.md` (plus `epic-<slug>-result.md` when orchestrated), and advances status to `built`.
+Ask to build a story here (`"build story 1.2"`), or run `ORCHESTRATE` (`"orchestrate this epic"`) to coordinate ready stories across fresh workers and worktrees. Amelia (`bmad-agent-dev`) reads the story or entry, its epic and the contracts that apply to this change, including external links in `context:`. She checks the saved proof in `<slug>-result.md` before marking it `built`. After integration passes, the parent copies worker proof to shared storage and verifies it before marking the result built.

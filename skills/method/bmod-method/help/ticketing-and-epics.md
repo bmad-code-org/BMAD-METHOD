@@ -35,12 +35,18 @@ Sofia (`bmad-agent-po`) tracks work in one fractal tree under `{output_folder}/`
 
 A pre-`tickets/` layout (`tickets.toml` beside the container file) triggers a `tickets.py` error pointing to `bmad migrate method`.
 
+For a readiness check, Sofia uses the board. For planning, she follows the ticket's links and decisions, checks nearby files and uses your configured connection. Point her at your index or source if you organize the work differently.
+
+`sources:` lists the inputs Sofia used. `companions:` lists the documents the team needs to build or verify the work. A document can serve both purposes. In each story's `context:`, Sofia links just the material the builder needs, using project-relative paths inside the repo and absolute paths or stable links outside. This keeps the handoff usable across worktrees.
+
 ## Rules
 
 - **Thin epics (`refined: false`):** Slicing creates thin epic stubs; Sofia refines each epic at Epic Inception before slicing stories (epics lacking `refined` count as refined).
 - **Entries vs. Refined Stories vs. Result Files:** `tickets.toml` entries stay 1–2 outcome sentences (`verify`, `covers`, `okrs`, `invariants`, `context`). Sofia writes `story-<slug>.md` (atomic EARS requirements, binding `INV-N`, and verification; legacy `R<n>` / Given/When/Then trees stay valid) for immediate or parallel work and leaves later entries at `refine = true` for pickup. `story-<slug>-result.md` (and legacy `*-plan.md`) stays local (`built` → human/orchestrator `done`).
 - **Brownfield single-story flow:** A standalone bounded change goes straight to `bmad-agent-dev` or a single `backlog/story-<slug>.md` leaf (omitting `parent`) without an initiative or epic.
-- **Traceability:** `tickets.py trace [dir]` checks requirement coverage, `OKR-N` mappings, `INV-N` claims, `context:` paths, and result-file/plan coverage deterministically. A space or a period followed by a space after `REQ-01` or `E01-REQ-01` introduces requirement text.
+- **Requirement IDs** can introduce text with a space or a period and a space, as in `REQ-01 Save the order` or `E01-REQ-01. Save the order`.
+- **Traceability** — `tickets.py trace [dir]` checks ID coverage, local context paths and citations. It flags unlinked plans in each folder and empty completed results (`empty_result`). Plans without `ticket` are ignored. Sofia checks custom requirements and external links against the source. Verify actual test outcomes before accepting work.
+- **Moving tickets** — `tickets.py move` looks up a short destination name in the source project unless you set `--project-root`. Use an explicit path for another project.
 
 ## Concurrent ticket commands
 

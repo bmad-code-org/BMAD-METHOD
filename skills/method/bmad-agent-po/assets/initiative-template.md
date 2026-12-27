@@ -5,8 +5,8 @@ title: "[Outcome of this program or initiative]"
 parent: ""   # parent program or initiative folder name; cut on a top-level container
 covers: []   # child initiative: parent INIT-01.. or legacy R<n> IDs it owns; cut on a top-level container
 okrs: []   # OKR-N IDs owned or moved at this altitude
-sources: []   # every input SPEC derived from, paths from {project-root}; re-read on update; never the memlog
-companions: []   # files downstream reads beside this container, paths from {project-root}
+sources: []   # inputs to re-read on update, excluding the memlog
+companions: []   # material needed to build or verify, as project-relative paths or external locations
 after: []   # child initiative: sibling folders it waits on; build order lives in tickets.toml
 # status: in-progress | done | dropped  (added when the first child starts)
 risk: [low|medium|high; best guess until sliced, then children's highest]
@@ -61,7 +61,7 @@ risk: [low|medium|high; best guess until sliced, then children's highest]
 
 ## References
 
-<!-- `type — location, section`, using `{project-root}`-relative paths or URLs. -->
+<!-- `type — location, section`, using project-relative paths or external locations. -->
 
 - [prd — path/to/prd.md, section Capabilities Matrix]
 - [companion — path/to/companion.md]

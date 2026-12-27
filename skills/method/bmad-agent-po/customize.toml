@@ -51,7 +51,7 @@ prompt = "`{skill-root}/references/ticket.md`"
 
 [[agent.menu]]
 code = "BOARD"
-description = "tickets published, started, moved, assigned, blocked, closed, dropped; a tree cancelled"
+description = "audit or sync the tracker, publish, start, move, assign, block, close or drop tickets, cancel a tree"
 prompt = "`{skill-root}/references/board.md`"
 
 [[agent.menu]]

@@ -1,9 +1,3 @@
-# Store starter: tickets as files in the repo, the default. `scripts/read_store.py` reads this file as the
-# base layer; the project's _bmad/custom/ticketing-store-config.toml names the store and replaces any key
-# here, key by key. With no project file this starter is the whole config.
-# It updates with the skill and holds only what is specific to this store: the rules every store shares
-# are in references/board.md. Comments and `description` are never loaded; `description` is for choosing a store.
-#
 # Tickets and artifacts live together as markdown files under `output_folder` (layout in workflow.md,
 # The ticket tree), committed in the monorepo or in a repo of their own. Status and assignee change by commit, and the skill never pushes,
 # so others see them only after a push and pull.

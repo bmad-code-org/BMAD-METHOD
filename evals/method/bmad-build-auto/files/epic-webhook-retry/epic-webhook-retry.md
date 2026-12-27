@@ -4,9 +4,13 @@ title: "Webhook Retry Worker"
 parent: none
 refined: true
 risk: medium
+sources: [docs/delivery-windows.csv]
+companions: [docs/delivery-windows.csv]
 ---
 
 # Webhook Retry Worker
+
+Use the signed delivery schedule in `docs/delivery-windows.csv` for the delay before each retry.
 
 ## OKRs
 

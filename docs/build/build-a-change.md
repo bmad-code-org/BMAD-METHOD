@@ -49,7 +49,9 @@ You can steer a single run in plain words or explicit options: `auto` / `unatten
 
 ### 3. Recon and Spec Readiness (No Upfront Code Plans)
 
-Amelia reads any named ticket (`tickets.py find <ref>`), story, `spec-*.md`, existing `*-result.md`/`*-plan.md`, or intent file, linked `context:`/`references:`/`companions:`/`sources:`, plus `TESTING.md` and any relevant repo guides (`ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/`) if present. When an input carries no `context:` or `references:` links, she scans `{initiative_folder}` (and the enclosing epic folder under `tickets/`) for matching `<folder>/<folder>.md` primary docs such as `research-*/` reports. She checks `status: done` and traces callers and contracts first, then separates **spec readiness** from **review rigor**:
+Amelia reads the request, any named spec or intent file, the existing result or plan, `TESTING.md` and relevant repo guides. For tickets, she uses `tickets.py find <ref>` to read the story or entry and its epic. She checks for completed work and traces the affected code.
+
+She reads the ticket's `context:` and follows references and companions that set a rule or a check for this change. A design listed in both `sources:` and `companions:` can still be essential. She skips background reading. If links or rules are missing, she looks for relevant research and decisions in the epic and initiative. If a required contract is unavailable, she asks you in interactive mode or reports `blocked` in auto mode.
 
 | Input state | What Amelia does | Files written |
 | --- | --- | --- |
@@ -102,7 +104,7 @@ Whenever building against a ticket, `spec-*.md`, or user intent file, Amelia wri
 - **`## Verification & AC Proof`:** `| ID | Implementation (file:line) | Executed Test / Command | Observed Result |` citing every traced ID verbatim with post-edit evidence (marking unrun slow/external suites `NOT VERIFIED`)
 - **`## Review`:** Executed review level, reviewer target (and any fallback), verdict, unresolved material `PLAUSIBLE` risks (on `high`), and any rejected findings with 1-line reasons (when `review != "none"`)
 
-Amelia marks verified tickets `built` and follows `workflow.commit` for local commits. Interactive replies link changed files and report diff statistics. A clean unattended reply links the result and summarizes verification before the five-key JSON. Both modes surface decisions, risks, rejected findings and follow-ups.
+Amelia updates the existing ticket result in place and reads back the saved evidence before marking a verified ticket `built`. She follows `workflow.commit` for local commits. Interactive replies link changed files and report diff statistics. A clean unattended reply links the result and summarizes verification before the five-key JSON. Both modes surface decisions, risks, rejected findings and follow-ups.
 
 :::caution[If Something Breaks]
 If a commit causes unexpected problems, use `git revert HEAD` to undo it cleanly, then start a fresh chat and run `bmad-agent-dev` again with a revised approach.

@@ -19,10 +19,12 @@ New orchestrators should invoke `bmad-agent-dev` with `workflow.interactive=fals
 - **Retry after missing review.** Retain the result file and original `baseline_revision`. When only review was blocked, Amelia verifies a retained bug fix against that revision and the current code. An orchestration parent checks landed commits or retained edits and resumes unfinished work, including integration review across the original range.
 - **Verification & out-of-scope handling:** Runs `verify_commands` or the full relevant repo test suite fresh after the final edit plus live local app/UI/API/CLI boundary verification with seeded or demo data when user-visible behavior changes (recording unrun slow/external checks as `NOT VERIFIED` and in `unverified_risks`). Reports separate verified issues in the reply and any result file. Adds them to `{initiative_folder}/deferred-work.md` only on request, skipping duplicate entries.
 - **Checkpoints honored natively:**
-  - **Spec checkpoint (`plan_checkpoint`):** When `'Halt after planning.'` is explicitly passed, or when `plan_checkpoint = true` applies to an unrefined ticket (`refined: false` in `tickets.py find`) with no existing `status: ready-for-dev` result file or spec yet, Amelia writes a `status: ready-for-dev` spec/result file (preserving any traced `covers`/`invariants`/`okrs` IDs verbatim), leaves code and tests untouched, and exits cleanly. Already-refined stories (`refined: true`) and resumed `status: ready-for-dev` checkpoints proceed directly to implementation unless `'Halt after planning.'` is explicitly passed.
+  - **Spec checkpoint (`plan_checkpoint`):** When `'Halt after planning.'` is explicitly passed, or when `plan_checkpoint = true` applies to an unrefined ticket (`refined: false` in `tickets.py find`) with no existing `status: ready-for-dev` result file or spec yet, Amelia saves the ticket checkpoint as `draft`. She verifies the traced IDs and context in the saved file before setting `ready-for-dev`. Code and tests stay untouched. Already-refined stories (`refined: true`) and resumed `status: ready-for-dev` checkpoints proceed directly to implementation unless `'Halt after planning.'` is explicitly passed.
   - **`done_checkpoint`:** When `tickets.toml` sets `done_checkpoint = true`, Amelia stops at `status: built` and flags the checkpoint for human sign-off.
   - **Already `done` tickets:** Unless explicitly reopening or running a follow-up review pass, Amelia leaves code and status untouched and reports `status: blocked` (`blocked_reason`: ticket is already `done`).
-- **Terminal statuses & ticket writes:** Writes `status: ready-for-dev`, `status: built`, or `status: blocked` (with non-empty `blocked_reason`) via `tickets.py mark` (`--baseline <sha>` on `in-progress`, `--blocked "<reason>"` on `blocked`) into `<stem>-result.md` (or existing legacy `*-plan.md` on resume) on the repo store, or updates the local result frontmatter directly on tracker stores where `tickets.py mark` exits `2`, keeping ticket files immutable. `TEST` runs keep tickets read-only (never `pull` or `mark`) and always emit `"result": null` with `"status": "built | blocked"`.
+- **Ticket results.** Amelia uses `tickets.py mark` with `--baseline <sha>` when starting and `--blocked "<reason>"` on a block. A planning checkpoint keeps the ticket’s `context` list in frontmatter. She checks the saved proof before marking `built`. For shared results the parent does this after integration passes.
+- **Tracker writes.** Amelia adds `--receipt-only` to `mark` for local progress. She can also make authorized transitions and post blocker or handoff comments on the bound issue. Verify its identity and query back the change before mirroring. Recheck pending updates before retrying.
+- **TEST runs** keep tickets read-only and emit `"result": null` with `"status": "built | blocked"`.
 - **Result frontmatter:** `title`, `ticket`, optional `source` (input spec/intent path or URL when unticketed), `status`, `interactive` (`false`), `review` (`none | low | medium | high` or custom level code), optional `review_model` (recorded whenever a subagent reviewer target is used, including on `ready-for-dev` spec checkpoints), `baseline_revision` (full `HEAD` SHA or `NO_VCS`, preserved on resume), and `blocked_reason` when blocked. Completed build bodies record `## Verification & AC Proof` and (unless `review=none`) `## Review`; `ready-for-dev` checkpoints record specification sections instead.
 - **Machine summary.** `BUILD`, `ORCHESTRATE`, `DEBUG`, `REFACTOR` and `TEST` close every halt, checkpoint and completion with one fenced `json` block. Include changed code, tests and tracked docs in `changed_files`, including `deferred-work.md` when tracked and modified. Omit result files.
 
@@ -75,15 +77,15 @@ One invocation accepts exactly one of four input shapes:
 | Interaction | Behavior |
 | --- | --- |
 | Resolution | Named tickets run `tickets.py find <ref>` (passing `<dir> <file>` for ticket files), returning `covers`, `okrs`, `invariants`, `context`, entry fields, and paths; any non-zero exit halts `blocked` with `ticket not resolved`. |
-| Read-only ticket files | Build Auto reads `story_file` (when present) or the entry fields from `tickets.toml`, plus `epic_file`, relevant `References` and `companions:`, and same-epic prerequisite plans for continuity. It never edits ticket files and never runs `tickets.py pull`. |
-| Traceability verification | Orchestrators can run `tickets.py trace <dir>` before and after builds to verify requirement coverage, `OKR-N` closed-loop mappings, `INV-N` claims, `context:` path existence, and plan coverage without mutating the tree. |
+| Read-only ticket files | Build Auto reads `story_file` (when present) or the entry fields from `tickets.toml`, plus `epic_file`, ticket `context:`, relevant references and companions, and same-epic prerequisite plans or results. It skips background sources. It never edits ticket files and never runs `tickets.py pull`. |
+| Traceability verification | Run `tickets.py trace <dir>` to check ID coverage and local context files. Verify custom requirements, external references and test outcomes directly before accepting a result. |
 | Forward handoff notes | On the repo store only, Build Auto may append a one-line note to an unstarted later ticket in the same epic via `tickets.py note <folder> <entry id> "<note>"`. |
-| Status writes | Build Auto never moves a ticket to `done`. Only its HALT protocol calls `tickets.py mark <ticket_args> blocked --blocked <reason>` on the repo store. On tracker stores (where `tickets.py mark` exits with code `2`), status transitions on the tracker happen through Sofia (`bmad-agent-po`). |
+| Status writes | Build Auto records tracker ticket progress locally with `mark --receipt-only`. The caller handles the tracker. When blocked, add `--blocked "<reason>"`. A refused command writes nothing. |
 | Checkpoints (`plan_checkpoint` and `done_checkpoint`) | Build Auto ignores both entry fields; the orchestrator enforces them. To honor `plan_checkpoint` on a refined story (`refined: true`), require human approval of the story file before dispatch; on an unrefined entry, include `Halt after planning.` in the invocation prompt so the run stops at `ready-for-dev`, then re-dispatch after human approval. To honor `done_checkpoint`, pause after `built` until a human approves continuing. |
 
 ### Resume Routing Table
 
-When invoked with an existing plan path or a ticket whose plan file already exists, step 1 routes immediately from the plan's frontmatter `status`:
+For a linked plan, step 1 resolves the ticket before resuming. The plan’s `status` determines the route.
 
 | Existing `status` | Entry step or action |
 | --- | --- |
@@ -91,14 +93,13 @@ When invoked with an existing plan path or a ticket whose plan file already exis
 | `ready-for-dev` | Step 3 (implement) |
 | `in-progress` | Step 3 (implement) |
 | `in-review` | Step 4 (review) |
-| `built` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4 for a fresh review pass (finishes `built`) |
-| `done` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4 for a fresh review pass (preserves `done`) |
+| `built` / `done` | Runs a fresh review pass. Keeps accepted work at `done`. |
 | `blocked` | Halts immediately with `blocked plan supplied` (writes nothing, preserving original `blocked_reason`) |
 | `dropped` | Halts immediately with `dropped plan supplied` (writes nothing, preserving `dropped`) |
 
 ### Plan Artifact Schema
 
-For a ticket from the tree, the plan lives at the `plan` path returned by `tickets.py find` (`<type>-<slug>-plan.md` inside the epic's `tickets/` folder or `backlog/`, with `-<id>` after the slug when another ticket's file or plan already holds that name). For standalone work, it lives at `{output_folder}/{active_initiative}/plan-<slug>.md` (or `{output_folder}/plan-<slug>.md` when no initiative is active).
+For a ticket, use the exact `plan` path returned by `tickets.py find`. New plans use `<type>-<slug>-result.md` in the ticket folder, with an ID suffix when needed. Resumed plans can use an existing `*-plan.md`. For standalone work, use `{output_folder}/{active_initiative}/plan-<slug>.md` (or `{output_folder}/plan-<slug>.md` when no initiative is active).
 
 #### Frontmatter Keys
 
@@ -116,7 +117,7 @@ For a ticket from the tree, the plan lives at the `plan` path returned by `ticke
 | `lenses_ran` | String array | Review lens ids executed in launch order |
 | `review_loop_iteration` | Integer | Incremented before each `bad_plan` repair loopback (halts above `5`) |
 | `followup_review_recommended` | Boolean | Set at finalize when another review pass is warranted |
-| `context` | String array | `{project-root}`-relative paths (story `context:` paths plus governing UX/architecture contracts) loaded directly by implementer and reviewer |
+| `context` | String array | `context:` from the story plus contracts the implementer and reviewer need, using project-relative paths inside the repo and absolute paths or stable links outside |
 | `warnings` | String array | Machine-readable orchestration warnings (for example, `oversized`, `multiple-goals`) |
 | `deferred` | YAML list of mappings | Append-only deferred review findings (see [Deferred Findings Schema](#deferred-findings-schema)) |
 | `assignee`, `blocked_at`, `blocked_reason` | Strings | Optional ownership and block metadata written by `tickets.py mark` |
@@ -205,7 +206,7 @@ deferred:
 - `location` (optional): `file:line` or component reference.
 - `severity` (optional): `high`, `medium`, or `low`; a `maybe-false` entry appends `" (unverified)"` (for example, `medium (unverified)`). Weaker `low` `maybe-false` items are rejected in `## Review Triage Log` rather than deferred.
 
-`deferred:` is a machine-readable output, not a backlog. The orchestrator decides whether to file tickets, deduplicate across runs, or ignore entries.
+`deferred:` records past deferrals. The orchestrator decides whether to file tickets, deduplicate across runs, or ignore entries.
 
 ### `intent gap` Patch Recovery
 

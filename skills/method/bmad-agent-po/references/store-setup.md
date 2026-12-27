@@ -1,18 +1,14 @@
 # Setting up the store
 
-`{skill-root}/scripts/read_store.py` layers the project file `{project-root}/_bmad/custom/ticketing-store-config.toml` over the starter `{skill-root}/config/<store>-ticketing.toml`; the project file's keys win. No project file means the repo store.
-
-Run this to connect, reconfigure, or switch a tracker.
+`uv run "{project-root}/_bmad/method/scripts/read_store.py" --starters` lists the defaults. For the same store, workspace settings override the starter and `{project-root}/_bmad/custom/ticketing-store-config.toml` overrides individual keys. Switching stores skips the workspace connection. The default is `repo`.
 
 {{ workflow.store_before }}
 
-1. **Choose.** `uv run "{skill-root}/scripts/read_store.py" --starters` lists the shipped stores. The user may bring their own config file or url.
-2. **Write the project file.** `[tickets]` with `store` and the starter's empty address fields, asked of the user. Copy nothing else from the starter; cut a whole-starter copy down to `store`, the address fields, and the team's changes. The user's own config goes in whole; a store with no starter is modelled on the nearest one. For the repo store, delete the project file.
-3. **Connect.** Offer to run the store's `setup` verb. Tracker types or statuses that differ from the maps go under `[tickets.types]` or `[tickets.status]`. A state with no tracker status takes the previous state's status.
-4. **Prove it.** Offer a test. With items, `query` a few back. Empty: create a ticket in `backlog/` titled "BMad setup test — safe to delete", query it back, move it to `in-progress`, assign it, then drop it. Give the user the `remote` url.
+1. **Choose.** Inspect existing settings. Save the selected `[tickets]` store and destination so `read_store.py` can resolve its operations. Accept the team's own config for a custom store.
+2. **Connect.** Offer the store's `setup`. Confirm the account, destination, available operations, relationship inputs, hierarchy and actual workflow. Prefer a native review state. Agree on any shared state and explain what the tracker cannot distinguish.
+3. **Configure.** Save only differences in types, statuses, fields, access or `[verbs]`. Keep rules for both agents with the affected verb. A store without a starter needs its full config. When changing destinations, check existing bindings before resuming writes. To return to local status and assignment, select `repo`. Remove obsolete connection settings.
+4. **Verify.** Read the resolved config and query the intended scope. Offer a disposable test with permission for writes. Read back parent, content, assignment, both ends of a dependency, and the mapped transitions and resolutions. Give the user the links and identify any unverified operations. A successful read proves only read access.
 
-A house rule on a verb goes in `persistent_facts` in this skill's customization; set a whole verb under `[verbs]` in the project file only when the store's commands differ.
-
-Then return to the user's task; when done, offer once a `bmad-customize` pass on this skill: its `customize.toml` holds the epic boundary rule, publication timing, own checks, templates, and before and after instructions.
+Return to the user's task. For Sofia's publication timing, templates or board rules, offer `bmad-customize`.
 
 {{ workflow.store_after }}

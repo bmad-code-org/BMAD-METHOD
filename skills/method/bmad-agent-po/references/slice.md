@@ -8,7 +8,7 @@ When a `prd-program` Initiative Map (`INIT-01`..), `prd` Capabilities Matrix / E
 
 ## Every container, in order
 
-1. **Envelope & reconciliation.** Read the container file first when it exists, then run `tickets.py status` on the container (if no container file exists yet, inspect the folder directly). A document in the folder is an input, not the container; reconcile a missing container and all final `unadopted_runs` in one pass per `spec.md`, flagging `draft` runs as unfinished.
+1. **Envelope & reconciliation.** Follow Planning material in `workflow.md` for this container. Use `spec.md` to create a missing ticket or reconcile relevant final material before slicing.
 2. **Requirements.** Unwritten spec sections are written per The Operation in `spec.md`; an epic's are written when it is refined.
 3. **Complete the container.** Confirm known unknowns in Notes, Outcome, and `Done when` against Capabilities/Requirements and Invariants (or Constraints on legacy trees). When the container was just written, confirm its scope with the user before slicing, unless it came from a PRD the user just finished.
 
@@ -64,7 +64,7 @@ Stop here unless the user wants to refine an epic now.
 
 ## Refining an epic
 
-An epic with `refined: false` has its scope agreed, not its detail; refine it on request or before planning its stories. Read the epic file first, then run `tickets.py status <epic-folder>` (`unadopted_runs`, `companions`) and reconcile any final unadopted epic runs via `spec.md` in one pass (flagging `draft` runs as unfinished).
+An epic with `refined: false` has its scope agreed, not its detail; refine it on request or before planning its stories.
 
 **PRD judgment gate (never a mechanical rule):** Evaluate explicitly whether the parent ticket, its companions (`prd`, `ux-*`, `arch-*`), and saved epic notes already settle how it works for users, its business rules/edge cases/failure paths, and what proves its target OKR band. Give **one clear recommendation with reasons** (never a neutral coin toss):
 
@@ -83,7 +83,7 @@ An epic with `refined: false` has its scope agreed, not its detail; refine it on
 
 ## Epic into stories
 
-After the epic file, read its breakdown, child tickets, `companions:`, and `unadopted_runs` (reconciling final unadopted runs via `spec.md` first). Before drafting `tickets.toml`, settle each blocking unknown per `board.md` (`unknown` on blocked entries, or spiked if requested).
+Read the epic's breakdown and child tickets alongside its reconciled companions. Before drafting `tickets.toml`, settle blocking unknowns per `board.md`. Record `unknown` on blocked entries or plan a spike on request.
 
 **Story sizing and slice source:**
 
@@ -96,7 +96,7 @@ After the epic file, read its breakdown, child tickets, `companions:`, and `unad
 Draft `tickets/tickets.toml` from `{{ workflow.tickets_template }}`, run the Dependencies and Set checks in `validate.md` on the draft, and revise with the user until the split is agreed:
 
 - **1–2 sentence `description`:** keep each entry's `description` strictly 1–2 outcome sentences — never a mini-spec (full criteria live in the Refined Story).
-- **Mandatory design & contract `references` and `context`:** every UI-bearing entry cites the UX artifacts relevant to that entry (`DESIGN.md`, relevant `EXPERIENCE.md#<section>`, promoted mockups or wireframes for its surfaces) plus relevant `arch-epic` / `contract.yaml` / `AD-n` anchors in `references` and sets `{project-root}`-relative file paths in `context`.
+- **Handoff:** Set `context` to the governing material each builder must read, including relevant UI flows, designs, architecture and team-specific contracts. Point to the relevant sections in `references`. Leave background sources out.
 - **Closed-loop coverage:** every epic `E0X-REQ-xx` / `REQ-NN` clause (including `IF ... THEN` failure paths and `(OKR-N)` measurements, or legacy `R<n>` on existing v7.0/v7.1 trees) lands in an owning story's `covers`, `okrs`, `invariants`, and `verify`.
 - **`after`, `refine`, & checkpoints:** copy parent epic `after` providers to the entries needing them (`<epic id>.<entry id>` or `epic-<slug>`), set `refine = true` by default (omit `refine = true` only when the user explicitly asks to build straight from a bare entry), and for unattended builds ask about `plan_checkpoint` / `done_checkpoint` (proposing `plan_checkpoint` on risky entries).
 

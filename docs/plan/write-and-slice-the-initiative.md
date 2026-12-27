@@ -22,7 +22,9 @@ Keep one spec when the work belongs together, even if it covers several capabili
 - An initiative (`initiative-<slug>/`) can group related epics.
 - A program (`program-<slug>/`) can coordinate initiatives inside its `tickets/` folder.
 
-Tell Sofia what you want and name your inputs: "write the initiative from prd-check-in/", "distill this PRD", or "write the requirements from these notes". She accepts a PRD, a brief, a PRFAQ (Press Release / FAQ), call notes, UX designs, or a plain paragraph, and she can combine multiple inputs at once. When no active initiative is set yet, she creates the folder and records it as active.
+Tell Sofia what you want and name your inputs. Try "write the initiative from prd-check-in/" or "write the requirements from these notes". She can combine a PRD, a brief, a PRFAQ (Press Release / FAQ), call notes, UX designs, or a plain paragraph. When no active initiative is set yet, she creates the folder and records it as active.
+
+If your team keeps decisions outside the initiative folder, point Sofia to the shared index or tracker ticket. She follows the relevant links and checks nearby files for material the ticket misses. Ask "What governs this split, and what's still a draft?" to review the evidence before she writes.
 
 From your inputs, Sofia writes the initiative's description, intended outcome, completion checks, capabilities or EARS (structured `WHEN`/`IF ... shall`) requirements, binary invariants, and boundaries (what is explicitly out of scope). Every capability (`CAP-N`), requirement (`E0X-REQ-xx` / `REQ-NN`), invariant (`INV-N`), and key result (`OKR-N`) keeps its upstream tracking ID verbatim without renumbering (legacy `R<n>` trees remain supported). Supporting tables, diagrams, and documents from other specialists stay beside the ticket as linked references rather than being copied and duplicated.
 
@@ -44,7 +46,7 @@ Ask Sofia to split the initiative into epics, and mention your own preferred bre
 /bmad-agent-po split this initiative into epics
 ```
 
-If the initiative came from a PRD with an epic map, Sofia adopts that map directly and shows it once for your confirmation. Otherwise, she confirms the overall scope and proposes the epics, their build order, and what each epic depends on from earlier ones. Once you approve, she saves the ordered list in `tickets/tickets.toml`, creates an initial outline file for each epic (holding its description, outcome, boundaries, and known completion checks, marked as not yet refined), and runs `tickets.py trace` to verify every parent capability and OKR traces cleanly to an epic. Detailed epic requirements wait until that epic's turn arrives: an epic with open product questions gets an epic PRD from John, while a straightforward epic is refined directly by Sofia.
+If the initiative came from a PRD with an epic map, Sofia adopts that map directly and shows it once for your confirmation. Otherwise, she confirms the overall scope and proposes the epics, their build order, and what each epic depends on from earlier ones. Once you approve, she saves the ordered list in `tickets/tickets.toml`, creates an initial outline file for each epic (holding its description, outcome, boundaries, and known completion checks, marked as not yet refined), and checks each parent capability and OKR against its owning epic. She uses `tickets.py trace` for recognized IDs and checks custom formats against the original. Detailed epic requirements wait until that epic's turn arrives: an epic with open product questions gets an epic PRD from John, while a straightforward epic is refined directly by Sofia.
 
 Each epic should represent one cohesive capability that a user can see working on its own. A list of behaviors alone does not require a split. External systems that your work only configures or calls do not get their own epics; Sofia lists them as touch points in the initiative's boundaries along with which epic owns the integration.
 

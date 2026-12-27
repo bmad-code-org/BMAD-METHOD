@@ -635,9 +635,13 @@ def find_outer_workspace_root(project_root: Path, *, fallback_start: Path | None
     resolved = _safe_resolve(project_root)
     if resolved is None:
         return None
-    if _safe_is_dir(resolved / "_bmad") and is_standalone(resolved):
+    outer = _outer_workspace_candidate(resolved, fallback_start)
+    if outer and _safe_is_dir(resolved / "_bmad") and is_standalone(resolved):
         return None
+    return outer
 
+
+def _outer_workspace_candidate(resolved: Path, fallback_start: Path | None) -> Path | None:
     linked = find_linked_workspace_root(resolved) or (
         find_linked_workspace_root(fallback_start) if fallback_start is not None else None
     )
@@ -678,7 +682,7 @@ def find_bmad_roots(start: Path | None = None, *, include_workspace: bool = True
     inner = find_project_root(start, include_workspace=include_workspace)
     if inner is None:
         return ()
-    if not include_workspace or is_standalone(inner):
+    if not include_workspace:
         return (inner,)
     outer = find_outer_workspace_root(inner, fallback_start=start)
     if outer is not None and outer != inner:

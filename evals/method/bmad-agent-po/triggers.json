@@ -68,6 +68,14 @@
     "should_trigger": true
   },
   {
+    "query": "Check our ticket tree for drift against Jira. Give me a read-only report.",
+    "should_trigger": true
+  },
+  {
+    "query": "Sync the board with Linear, but ask before adopting issues.",
+    "should_trigger": true
+  },
+  {
     "query": "Sofia, let's turn these interview notes into a standalone epic",
     "should_trigger": true
   },

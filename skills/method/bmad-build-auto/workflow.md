@@ -14,12 +14,14 @@ Start chat replies and progress updates with `{{ workflow.icon }}` once after an
 
 **CRITICAL:** If a step directs you to another snapshot file, read it fully and follow it. No exceptions.
 
+For tracker tickets, use `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" mark --receipt-only "<plan folder>" "<ticket>" <status>` for local progress. Verify the saved result before `built`. Leave tracker writes to the caller.
+
 ## HALT
 
-To HALT with a final status and optional blocking condition. The halts `blocked plan supplied` and `dropped plan supplied` write nothing, so the plan keeps its first reason or its `dropped` status: go straight to 3.
+Go straight to 3 without writing for `blocked plan supplied`, `dropped plan supplied`, or a final status and run result already verified during finalization.
 
-1. **A ticket from the tree** (`{ticket_args}` is set) with final status `blocked`: run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" mark {ticket_args} blocked --blocked <blocking condition>`, with each argument quoted for the shell, which writes `status`, `blocked_at`, and `blocked_reason` to `{plan_file}` and creates it when there is none. Then write or update `## Auto Run Result` in `{plan_file}` with `Status: blocked`, `Blocking condition: <blocking condition>`, and any run details not already recorded. If `mark` fails, follow 2 instead.
-2. **Otherwise:**
+1. **Only when the final status is `blocked` and `{ticket_args}` is set**, run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" mark {ticket_args} blocked --blocked "<blocking condition>"`. On tracker stores add `--receipt-only`. Set `{plan_file}` to the returned `plan`. A failed `mark` records nothing. Report the error and continue to 2.
+2. **Record the outcome.**
    - If `{plan_file}` is known and exists, update `status` in frontmatter and write or update `## Auto Run Result` with `Status: <final status>` (plus `Blocking condition: <blocking condition>` when blocked) and any run details not already recorded.
    - If `{plan_file}` is unknown or missing, create `{{ initiative_folder }}/bmad-build-auto-result-<slug-or-timestamp>.md` with:
      ```markdown
@@ -63,7 +65,7 @@ A full plan is "Ready for Development" when:
 ## Conventions
 
 - Whenever this workflow captures or records a version-control revision, obtain the full canonical identifier directly from version control and preserve it verbatim.
-- Pair any ID you cite with a short plain-language handle, leaving the ID out of chat when the user does not need the code, and give named files, headings, and URLs in chat as clickable links in the host's format. Plain paths in `{plan_file}` (Code Map, tasks, `context:`) stay relative to the project root, because the implementer resolves them from there; markdown links written into `{plan_file}` stay relative to `{plan_file}`'s directory.
+- Pair any ID you cite with a short plain-language handle, leaving the ID out of chat when the user does not need the code, and give named files, headings, and URLs in chat as clickable links in the host's format. In `{plan_file}` use project-relative paths for repo files and resolve Markdown links from the plan’s folder. In `context:` keep shared files outside the repo at absolute paths or stable links so other worktrees can open them.
 
 ## On Activation
 

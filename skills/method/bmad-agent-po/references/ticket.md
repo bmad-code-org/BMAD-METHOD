@@ -16,7 +16,7 @@ Match its detail level, not its sample domain.
 
 ## Each fact lives in one place
 
-A **Refined Story** (`story-<slug>.md`) — for immediate or parallel work, later work on request or at pickup, plus bugs and standalone `backlog/` leaves — is a verification contract pointing back to the epic ticket (when an epic exists) and its companions rather than a second spec. Epic stories cite verbatim `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`), `(OKR-N)` measurements, binding `INV-N`, and `context:` file paths (`backlog/` leaves use local `REQ-01..` IDs); keep parent spec prose and internal implementation details out — Amelia implements straight from the story and writes verification proof to `story-<slug>-result.md`.
+A **Refined Story** (`story-<slug>.md`) is Amelia's verification contract. Keep the epic's requirement, invariant and measurement IDs verbatim. Standalone backlog stories use local `REQ-01..` IDs. Keep implementation details and parent prose out. Amelia records proof in `story-<slug>-result.md`.
 
 {% if workflow.ticket_template %}
 Full acceptance criteria ("Reviewing or refining an existing ticket" says when) follow the configured template's criteria format to cover behavior changes, failure paths, binding decisions, and production measurement checks when the epic or OKR requires them; point at the epic for everything else.
@@ -32,9 +32,10 @@ Full acceptance criteria ("Reviewing or refining an existing ticket" says when) 
 - Story and bug criteria use flat atomic EARS clauses (one obligation per line (`shall` in English), active voice naming the acting actor or service, never bundling distinct responses with `and`, zero vague qualifiers), each provable without pointing at code, together failing any wrong build; spikes follow `spike-template.md`'s numbered criteria and `Verify:` lines. List binding invariants only by short handle (`INV-N — handle`) under `Invariants & Boundaries` rather than copying parent prose.
 {% endif %}
 - Short plain sentences in the project's vocabulary, no invented terms. Offer the user a rewrite where their text breaks this.
-- A reference is a References line, `type — location, section`; location is a path from `{project-root}` or a url, opened before citing; cite the nearest document. Before drafting, read `tickets.reference` from the store config (`read_store.py -k tickets`; the repo store has none).
+- Follow `tickets.reference` when configured (`read_store.py -k tickets`). For References, open the nearest document and cite `type — location, section`.
 - No source-code paths or snippets unless the snippet is the decision; a path the user wants kept goes in Notes.
-- A UI ticket cites the UX artifacts relevant to the work (`DESIGN.md`, relevant `EXPERIENCE.md#<section>`, promoted mockup or wireframe paths) plus relevant `arch-epic` / `contract.yaml` / `AD-n` anchors in `References` and `context:` while keeping criteria functional. If user-facing work has no UX design yet (at real stakes), offer Sally (`bmad-agent-ux-designer`); if declined, warn that the builder will guess layout and states unless Notes supplies them.
+- Give the builder `context:` links to the exact contracts this story needs, including relevant companions that also appear in `sources:`. Leave background reading out.
+- For UI work include the governing flows, screens and design decisions. If user-facing work has no UX design yet (at real stakes), offer Sally (`bmad-agent-ux-designer`). If declined, warn that the builder will guess layout and states unless Notes supplies them.
 - `hitl: true` only when a person does part of the work; name that step in Description and list known steps in criteria or Notes.
 - Risk on every ticket: `low`, `medium`, or `high` business impact if wrong, proposed with a one-line reason; the user decides. A high-risk ticket names in Notes one check beyond its criteria.
 - Record an `estimate` only when the user gives one, on the entry or frontmatter; never propose one.
@@ -52,7 +53,7 @@ Refining sets `refine = true` on the entry and `refined: false` in the file unti
 
 `title`, `type`, `after`, and `hitl` change in both the file and the entry (the file's `after` and `hitl` win on `drift`); order lives in `tickets.toml`. Once published, changes also go through `write`.
 
-**Review** — the next story, or more on request. Read the file, its epic file, companions, and finished siblings and their plans. With the user, improve the ticket, order, and prerequisites; run the Set check in `validate.md` when order or prerequisites change. Set neither `status` nor `refined`.
+**Review** — the next story, or more on request. Read the ticket and its epic, relevant companions and any finished siblings whose results affect this work. With the user, improve the ticket, order, and prerequisites; run the Set check in `validate.md` when order or prerequisites change. Set neither `status` nor `refined`.
 
 **Refine** — producing a **Refined Story** (for immediate or parallel work, later work on request or at pickup). Read what a review reads (when an epic exists), plus the code it touches when present. Where the code contradicts a Requirements line, add a `Source conflict:` line (the template's format) to the Notes of the container that owns the line, tell the user, and offer the correction through `spec.md`; tickets covering that id stay `refined: false` until a `Decision:` line settles it. Confirm prerequisites are declared or done and expand per the type's template and "Rules the template cannot carry".
 

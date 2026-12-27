@@ -34,6 +34,7 @@ class ConcurrentTickets(TreeCase):
         self.installed.parent.mkdir(parents=True)
         shutil.copy2(SCRIPT, self.installed)
         shutil.copy2(FRONTMATTER, self.installed.with_name("frontmatter.py"))
+        shutil.copy2(CONFIG_UTILS, self.root / "_bmad/scripts/config_utils.py")
 
     def command(self, *args, stdin=None, root=None):
         root = root or self.root
@@ -93,7 +94,6 @@ class ConcurrentTickets(TreeCase):
             "-m",
             "test: fixture",
         )
-        shutil.copy2(CONFIG_UTILS, self.root / "_bmad/scripts/config_utils.py")
         (self.root / "_bmad/config.toml").write_text(f'[core]\noutput_folder = "{self.root.as_posix()}/out"\n')
         with tempfile.TemporaryDirectory() as other:
             worktrees = [Path(other) / "one", Path(other) / "two"]
