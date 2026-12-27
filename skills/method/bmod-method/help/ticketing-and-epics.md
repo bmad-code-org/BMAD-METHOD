@@ -35,7 +35,9 @@ Sofia (`bmad-agent-po`) tracks work in one fractal tree under `{output_folder}/`
 
 A pre-`tickets/` layout (`tickets.toml` beside the container file) triggers a `tickets.py` error pointing to `bmad migrate method`.
 
-For a readiness check, Sofia uses the board. For planning, she starts with the ticket's `sources:`, `companions:` and decisions. She checks nearby material, including loose files, and follows links to other locations through the configured connection. Point her at your index or source if you organize the work differently.
+For a readiness check, Sofia uses the board. For planning, she follows the ticket's links and decisions, checks nearby files and uses your configured connection. Point her at your index or source if you organize the work differently.
+
+`sources:` lists the inputs Sofia used. `companions:` lists the documents the team needs to build or verify the work. A document can serve both purposes.
 
 ## Rules
 

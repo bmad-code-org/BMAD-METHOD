@@ -71,7 +71,9 @@ Each container file (`program-*.md`, `initiative-*.md`, `epic-*.md`) is the spec
 | References | Companion documents downstream skills read beside the ticket (such as UX docs and `arch-spine` / `arch-epic`) | Sofia |
 | Notes | `Assumption:`, `Open question:`, dated `Decision:`, and `Dropped:` lines | Sofia |
 
-Frontmatter lists `sources:` (upstream documents Sofia distilled into the ticket; only Sofia re-reads them during updates) and `companions:` (downstream specs read alongside the ticket). An unrefined epic carries `refined: false` until Sofia refines its requirements; an epic without a `refined` key counts as refined.
+The container's frontmatter lists the inputs Sofia used in `sources:`. It lists the documents the team needs to build or verify the work in `companions:`. An approved customer flow that serves both purposes belongs in both lists, whatever its format.
+
+An unrefined epic carries `refined: false` until Sofia refines its requirements. An epic without a `refined` key counts as refined.
 
 A **Refined Story** file (`tickets/story-<slug>.md`) uses `story-template.md` by default: Description, flat atomic EARS `Requirements`, `Invariants & Boundaries`, `Verification` I/O matrix, References, Notes, `okrs`/`invariants`/`context` frontmatter, and `refined: true` once approved (or `refined: false` while unapproved). By default, `bmad-agent-po` uses `initiative_ticket_template`, `epic_ticket_template`, and `story_ticket_template`; setting a non-empty `ticket_template` in `_bmad/custom/bmad-agent-po.toml` overrides all altitudes (`program`, `initiative`, `epic`, `story`) to that single legacy Given/When/Then template. A bug leaf file adds Reproduction, Cause Hypothesis, and EARS Acceptance Criteria (`severity`: `P0` to `P3`). A spike leaf file adds Approach and `Verify:` acceptance criteria and defaults to `hitl: true`.
 

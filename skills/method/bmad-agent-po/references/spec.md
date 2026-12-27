@@ -39,7 +39,7 @@ Writes go through `{skill-root}/scripts/memlog.py`:
 
 ## The Operation
 
-Follow Planning material in `workflow.md`. Reconcile the input, linked sources and companions, and relevant final material in **one pass**. Defer drafts and anything of uncertain status unless the user explicitly includes them. Keep background research, brainstorms and walkthroughs out of `companions:`.
+Follow Planning material in `workflow.md`. Reconcile the input, linked sources and companions, and relevant final material in **one pass**. Defer drafts and anything of uncertain status unless the user explicitly includes them.
 
 When adopting a `prd-epic` whose `Changes to the parent` is not `None`, update the parent container ticket in the same pass (or name syncing the parent as the immediate next step).
 
@@ -84,7 +84,7 @@ A claim is **load-bearing** if any consumer (downstream skill, implementing agen
 Load-bearing content needing more than one line (tables, diagrams, mockups, deep domain notes) stays in a backlinked companion; never pad the ticket with sub-bullets or copied prose.
 
 - **Spec-authored** companions sit beside the ticket, named for their content; SPEC may edit them on update.
-- **Adopted** files keep their names and are never edited or duplicated: upstream intent inputs SPEC derives from go in `sources:`, and downstream build or verification contracts (`prd-*`, `DESIGN.md`, `EXPERIENCE.md`, `arch-*`, `contract.yaml`, test docs) go in `companions:` (a PRD used for both sits in both).
+- Keep **adopted** documents in place and unedited. Classify each by its use. `sources:` lists what you derived the ticket from. `companions:` lists the original flows, rules and contracts builders or reviewers need. A document serving both roles goes in both lists, regardless of format or folder.
 
 ## Spec Law
 
