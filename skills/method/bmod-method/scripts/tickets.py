@@ -397,7 +397,7 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
 
 def current_handoff(row: dict, receipt: dict) -> str:
     """Bind the receipt to the most recent reopen without rewriting build proof during sync."""
-    build = receipt.get("handoff_id")
+    build = receipt.get("handoff_id") if receipt.get("status") == "built" else None
     if build and row.get("reopen_id"):
         return f"{build}.{row['reopen_id']}"
     return str(build or "")
@@ -412,13 +412,9 @@ def board_state(row: dict) -> str:
     if not tracker:
         return "in-progress" if local in ("review", "done") else local
     if tracker == "review":
-        if row.get("plan") and local == "in-progress":
-            return "in-progress"
-        handoff = row.get("handoff_id")
-        if handoff:
-            confirmed = local == "review" and handoff == row["document"][1].get("handoff_id")
-            return "review" if confirmed else "in-progress"
-        if shared_review_column():
+        if handoff := row.get("handoff_id"):
+            return "review" if handoff == row["document"][1].get("handoff_id") else "in-progress"
+        if shared_review_column() or (row.get("plan") and row["status"] in ("in-progress", "blocked", "in-review")):
             return "in-progress"
     return tracker
 
@@ -2198,7 +2194,7 @@ def cmd_mark(args) -> dict:
     if args.blocked is not None:
         extra.update(blocked_at=quoted(date.today().isoformat()), blocked_reason=quoted(args.blocked))
     if store != "repo" and (args.status != t["status"] or not t.get("handoff_id")):
-        extra["handoff_id"] = quoted(uuid4().hex) if args.status in ("built", "in-review") else ""
+        extra["handoff_id"] = quoted(uuid4().hex) if args.status == "built" else ""
     baseline = getattr(args, "baseline", None)
     created = not t.get("plan")
     if created:
@@ -2310,12 +2306,7 @@ def readback_state(row: dict, state: str) -> str:
     """A shared column can preserve a confirmed review, never infer one from an old receipt."""
     if state == "reopened":
         return "in-progress"
-    if (
-        state == "in-progress"
-        and row.get("tracker_status") == row.get("state") == "review"
-        and row["status"] in ("built", "in-review")
-        and shared_review_column()
-    ):
+    if state == "in-progress" and row.get("tracker_status") == row.get("state") == "review" and shared_review_column():
         return "review"
     return state
 
@@ -2493,7 +2484,7 @@ def cmd_mirror(args) -> dict:
             if reopened and handoff:
                 values.update(reopen_id=quoted(uuid4().hex), handoff_id="")
             elif item["tracker_status"] == "review" and (handoff or shared_review_column() or "handoff_id" in item):
-                if not handoff or handoff != item.get("handoff_id") or t["status"] not in ("built", "in-review"):
+                if not handoff or handoff != item.get("handoff_id"):
                     raise TicketError(f"{where}: handoff_id does not match this build; verify review again")
                 values["handoff_id"] = quoted(handoff)
         work.append((t, tree, values))
@@ -3005,8 +2996,8 @@ and keep assignment, done and dropped on the tracker. This command never updates
 {REF_HELP}
 
 A ticket with no plan gets one holding only frontmatter. `--blocked` sets `blocked_at` (today) and
-`blocked_reason`; without it both are cleared. On a tracker store, `built` returns the
-`handoff_id` to include when mirroring this build's verified review.""",
+`blocked_reason`; without it both are cleared. On a tracker store, only `built` returns a `handoff_id`
+for verified review. `in-review` is still internal to the build.""",
     "reconcile": f"""Compare published tickets and containers with a scoped tracker listing. Read only.
 
 {DIR_HELP}

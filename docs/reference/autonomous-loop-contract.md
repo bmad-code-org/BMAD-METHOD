@@ -85,7 +85,7 @@ One invocation accepts exactly one of four input shapes:
 
 ### Resume Routing Table
 
-For `ready-for-dev` and `in-progress` plans with a nonempty `ticket`, step 1 loads the ticket and adds missing contract paths and named checks before resuming. The plan’s frontmatter `status` determines the route.
+For plans with a nonempty `ticket`, step 1 checks the store before planning, implementing or reviewing. Drafts and implementation resumes also load the ticket and its governing checks. The plan’s frontmatter `status` determines the route.
 
 | Existing `status` | Entry step or action |
 | --- | --- |
@@ -93,8 +93,8 @@ For `ready-for-dev` and `in-progress` plans with a nonempty `ticket`, step 1 loa
 | `ready-for-dev` | Step 3 (implement) |
 | `in-progress` | Step 3 (implement) |
 | `in-review` | Step 4 (review) |
-| `built` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4 for a fresh review pass (finishes `built`) |
-| `done` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4 for a fresh review pass. Keeps the accepted plan at `done` without calling `mark` |
+| `built` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4. Keeps the existing handoff unless the review changes code |
+| `done` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4 for a fresh review pass. Keeps `done` and defers changes until explicitly reopened |
 | `blocked` | Halts immediately with `blocked plan supplied` (writes nothing, preserving original `blocked_reason`) |
 | `dropped` | Halts immediately with `dropped plan supplied` (writes nothing, preserving `dropped`) |
 

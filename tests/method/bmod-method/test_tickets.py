@@ -1952,6 +1952,8 @@ covers = ["R2", "R3"]
             self.mark(*args, "in-progress")
             self.assertEqual(self.mirror([dict(tracker_id="OPS-8", tracker_status="review")]).returncode, 0)
             self.assertEqual(self.next("--synced")["ready_to_start"], [])
+            self.assertNotIn("handoff_id", self.mark(*args, "in-review"))
+            self.assertEqual(self.next("--synced")["ready_to_start"], [])
             built = self.mark(*args, "built")
             self.assertEqual(self.next("--synced")["ready_to_start"], [])
             self.assertNotEqual(self.mirror([review]).returncode, 0)
@@ -1976,6 +1978,11 @@ covers = ["R2", "R3"]
         review[0]["handoff_id"] = upgrade["handoff_id"]
         self.assertEqual(self.mirror(review).returncode, 0)
         self.assertEqual([r["id"] for r in self.next("--synced")["ready_to_start"]], [2, 3])
+        pending = self.mark("--receipt-only", str(self.epic), "1", "in-review")
+        review[0]["handoff_id"] = pending.get("handoff_id", upgrade["handoff_id"])
+        self.assertNotEqual(self.mirror(review).returncode, 0)
+        self.assertNotIn("handoff_id", json.loads(run("find", str(self.epic), "1").stdout))
+        self.assertEqual(self.next("--synced")["ready_to_start"], [])
 
     def share_review_column(self):
         (self.root / "_bmad/custom/ticketing-store-config.toml").write_text(

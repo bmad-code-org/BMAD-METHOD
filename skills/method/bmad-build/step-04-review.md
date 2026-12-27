@@ -13,7 +13,7 @@
 
 ## INSTRUCTIONS
 
-Set `{plan_file}` to `in-review` before continuing (`mark --receipt-only` for tracker tickets).
+On a `built` plan, preserve the handoff unless code changes. Set `in-review` before the first code edit or revert. On an unfinished plan, set `in-review` now. Use `mark --receipt-only` for tracker tickets.
 
 {% if workflow.review == "none" %}
 Write `review: none`, `review_source: pinned`, and `lenses_ran: []` to `{plan_file}` frontmatter.

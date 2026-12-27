@@ -18,8 +18,8 @@ Use the invocation prompt as the intent.
 The invocation prompt names a ticket from the tree when it calls a reference a ticket (such as `ticket 1.2`, a ticket file's name, or a ticket's title), or points to a file whose frontmatter `type` is `story`, `spike`, or `bug`, whatever its `status`. A ref or title it does not present as a ticket is not one. Resolve a named ticket's plan, entry, and prerequisites with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" find <ref>`; for a ticket file, pass its folder before its file name. Non-zero exit → HALT with status `blocked` and blocking condition `ticket not resolved`, with find's error. Otherwise follow **Ticket resolution** (below).
 
 Only plans with a nonempty `ticket` need a lookup.
-- `ready-for-dev` or `in-progress` → run `find "<plan folder>" "<ticket>"` and finish **Ticket resolution**, including the folder search, before routing by status.
-- `in-review` or `built` → use the same `find` to identify the store before review. Keep its folder and ticket in `ticket_args` for HALT.
+- `draft`, `ready-for-dev` or `in-progress` → run `find "<plan folder>" "<ticket>"` and finish **Ticket resolution**, including the folder search, before routing by status.
+- `in-review`, `built` or `done` → use the same `find` to identify the store before review. Keep its folder and ticket in `ticket_args` for HALT.
 
 If the invocation prompt explicitly points to an existing plan file with recognized `status` frontmatter, set `plan_file`, then **EARLY EXIT** to the appropriate step:
 - `draft` → `{{ rendered("step-02-plan.md") }}`

@@ -44,6 +44,8 @@ Write `review: {{ workflow.review }}` and `review_source: pinned` to `{plan_file
 {% endif %}
 {% if review != "none" %}
 
+For tracker tickets, record `in-review` with `mark --receipt-only` before launching reviewers.
+
 Read `{baseline_revision}` from `{plan_file}` frontmatter. If it is `NO_VCS`, use best effort to determine what changed. Otherwise use the repository's version-control tooling to write a unified diff of all changes since `{baseline_revision}`, untracked files included, to a uniquely-named file in the system temp directory; set `{diff_file}` to its absolute path. Set `{claims_file}` = `{plan_file}`.
 
 Runtime placeholders: `{diff_file}`, `{claims_file}`, and `{plan_file}` are paths, substituted absolute so a lens can read them; a launch prompt never carries diff text. `{verbatim_intent}` is the `<frozen-after-approval>` block of `{plan_file}` (Intent and Traces), substituted inline as text. Before launching a lens, expand its skill-root placeholder to this skill's absolute installed directory; never leave that placeholder unresolved in a child prompt.
@@ -94,6 +96,8 @@ For each group:
   ```
 
   Do not edit old entries or check for duplicates.
+
+After any patches, rerun the plan’s verification on the final code. Fix failures and rerun or stop before marking the plan built.
 {% endif %}
 
 ### Finalize Plan
