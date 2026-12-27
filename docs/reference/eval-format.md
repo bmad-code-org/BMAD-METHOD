@@ -139,16 +139,21 @@ The scenario describes the situation, opening, finish and optional fixtures and 
     "scenarios": ["party"],
     "ghosts": ["rushed"],
     "variants": ["baseline", "candidate"],
+    "subject_profiles": ["default"],
     "rubric": ["Asks about budget before committing to purchases"]
   }]
 }
 ```
 
-Within a selected suite, multiply scenarios × ghosts × variants × subject profiles × repetitions. Defaults supply omitted profiles. Repetitions default to one. Use separate suites to specify combinations that shouldn't be crossed. Record the actual pinned build for each variant before launching.
+Each suite's `subject_profiles` lists names from `workflow.profiles`. Omit it to use the defaults from `workflow.subject_models`. You can also name a `driver` and an `evaluator` for the suite.
+
+Within a selected suite, multiply scenarios × ghosts × variants × subject profiles × repetitions. Repetitions default to one. Use separate suites to specify combinations that shouldn't be crossed. Record the actual pinned build for each variant before launching.
 
 ## Shared rubrics
 
 Use a list of short binary expectations, richer criterion objects, or a mix. Reference a reusable list with `"rubric": {"file": "rubric.json"}`. A criterion object has an `id`, a `criterion` and a `type`.
+
+Use distinct named IDs within a rubric, including when it lives in a separate file. The schema reserves `rubric-N` and `check-N` for generated ratings, where N is a positive integer starting at 1. Rename any conflicting criteria before starting a new run. Keep existing run records intact.
 
 | Type | Rating |
 | --- | --- |
@@ -183,6 +188,8 @@ A numeric `pass_at` sets a minimum acceptable score. Define what must pass with 
 Use `also_ok` for acceptable alternatives. A null expectation permits no load or only listed alternatives. Keep unmeasured probes separate from completed misses. Report selection rates and unexpected competitors. Use `loaded` for native selection events, or for emitted markers as a proxy. Name the signal in the run setup. A marker alone cannot prove which other files the host opened. Use `inspected` for instruction files the agent read, including those it then declined. An empty `loaded` array requires a verified native no-match or an explicit no-match reply under the agreed probe rules. If selection could not be measured, record the probe as `failed` or `blocked`, explain why and omit `loaded`.
 
 ## Run folders
+
+Run trials in parallel with one coordinator writing `results.json`. To resume, confirm the previous writer has stopped, reread the latest file and reconcile it with all sessions and trial folders. If ownership is uncertain, keep the run read-only. Once every planned trial has a status, retain that snapshot for grading. Keep later attempts and assessments traceable to the snapshot they used.
 
 - `manifest.json` freezes the input definition, technical setup, profiles and trial list. The `builds` map links each variant to an exact revision or retained snapshot, for example `{"current":"snapshots/current/","bare":"bare"}`. Every trial has an ID, input ID, variant, subject profile and repetition. Ghost trials also identify their suite, ghost, driver and evaluator.
 - `results.json` records status by trial ID, the session or transcript, artifacts and reasons for stopping. Each rating carries its criterion ID, value, reason and evidence. Copy an object’s `id` exactly. A plain string takes its one-based position in the full rubric. For example, a named `accuracy` criterion followed by a string yields `accuracy` and `rubric-2`. Mechanical checks use `check-1`, `check-2` and so on. Ghost trials assess fidelity separately. Routing trials list loaded skills.

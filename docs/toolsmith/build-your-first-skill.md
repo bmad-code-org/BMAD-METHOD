@@ -2,7 +2,7 @@
 title: 'Build Your First Skill'
 description: 'Build a skill with Smithy from an idea to a working single-skill module, then add a second skill to make a module.'
 sidebar:
-  order: 2
+  order: 4
 ---
 
 In this tutorial you build a skill with Smithy (`bmad-toolsmith`), set it up with BMad, and try it on a real request. You then add a second skill, which grows it into a multi-skill module. The example creates release notes from merged pull requests, but any repeatable job works the same way.
@@ -11,15 +11,16 @@ In this tutorial you build a skill with Smithy (`bmad-toolsmith`), set it up wit
 
 - How to give Smithy what he needs to design a skill
 - How to settle the important design choices
-- What a single-skill module is, and why it is the default
+- When a single-skill module helps your audience
 - How to test that a skill loads on the right prompts
+- How to test a conversation and compare a proposed improvement
 - How one skill expands into a multi-skill module
 
 :::note[Prerequisites]
 - BMad installed in your project ([How to Install BMad](../start/install-bmad.md))
-- Toolsmith installed ([Install Toolsmith](toolsmith.md#install-toolsmith))
+- Toolsmith installed ([Install Toolsmith](install-toolsmith.md))
 - A repeatable job you have done with an AI tool more than once
-- A real input to test the skill on, such as a recent pull request
+- An input to test the skill on, such as a local copy of a recent pull request
 :::
 
 :::tip[Quick Path]
@@ -28,7 +29,7 @@ Describe the job to Smithy, answer his follow-up questions, run `bmad setup <cod
 
 ## Understanding What Smithy Builds
 
-By default, Smithy registers a standalone skill as a single-skill module so `bmad` can set it up, recommend it in help, and check it for updates. One skill does not need a separate wrapper folder; three files inside the skill's folder handle everything:
+For this BMad team, Smithy recommends registering the skill as a single-skill module so `bmad` can set it up, recommend it in help, and check it for updates. One skill does not need a separate wrapper folder; three files inside the skill's folder handle everything:
 
 | File | What it is for |
 | --- | --- |
@@ -101,6 +102,20 @@ Check that the skill loaded, and judge the output from the perspective of the pe
 ## Step 6: Test That It Fires
 
 The draft trial checks the work itself. To check discovery, ask [BMad Eval](bmad-eval.md) to test realistic requests and nearby requests that should go elsewhere. For example, “write release notes” should load the skill. “Tag this release” should leave it alone.
+
+### Try a release that needs a conversation
+
+One pull request says “New dashboard merged.” Only the release manager knows that customers can't use it yet. A test that supplies the rollout date up front skips an important question. Ask for a [Ghost Eval](ghost-evals.md) to see if the skill asks it.
+
+```text wrap
+Smithy, test acme-release-notes with a simulated release manager. Use a sample pull request for a merged dashboard. Only the manager knows it's still staff-only. Have them explain that if asked who can use it. Show me what customers would read and how the skill decided what to announce.
+```
+
+Check that the manager had a reason to reveal the restriction. Look for what customers would understand from the final copy. If the draft promises a dashboard customers can't open, try [BMad Optimize](bmad-optimize.md).
+
+```text wrap
+Compare the original with a version that checks availability when the pull request leaves it unclear. Try the manager again, then try a release where every feature is clearly marked live. Can we prevent the false announcement without adding questions to the straightforward release?
+```
 
 ## Step 7: Add a Second Skill
 

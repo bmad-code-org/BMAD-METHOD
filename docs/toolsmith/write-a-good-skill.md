@@ -2,7 +2,7 @@
 title: 'Write a Good Skill'
 description: 'The standard Smithy writes to and reviews against: outcomes over steps, what to cut, the description as the trigger, loading only what a run needs, and when to use a script.'
 sidebar:
-  order: 6
+  order: 22
 ---
 
 A skill is paid for on every run, in tokens and in the model's attention. A good skill holds what the model cannot work out for itself and little else. This page explains the standard Smithy writes to and reviews against, for when you write or judge a skill yourself.
@@ -76,7 +76,9 @@ When a description fails, adjust its situations and boundaries rather than pasti
 
 ## Load Only What a Run Needs
 
-`SKILL.md` is read on every run, while a reference file is read only when its branch is reached, so the metric that matters is how much a single run loads rather than total folder size. Move content that only some routes need into a reference file, and keep an entry whole when every run needs all of it. A complex workflow stays fast at any total size when each branch lives in its own file.
+The agent reads `SKILL.md` on every run. Measure what it needs to read for a particular request. Move specialized guidance into a reference the agent can open at the point of use.
+
+[Blender Cinematographer](https://github.com/bmad-code-org/bmad-blender-cinematographer/blob/main/skills/blender-cinematographer/SKILL.md) gives the user one director. A conversation about a childhood memory can use the [style guide](https://github.com/bmad-code-org/bmad-blender-cinematographer/blob/main/skills/blender-cinematographer/references/style-and-era.md). Planning when the toy car hits a switch calls for [motion checks](https://github.com/bmad-code-org/bmad-blender-cinematographer/blob/main/skills/blender-cinematographer/references/motion-verification.md). The person directing the shot never has to choose which guide to open.
 
 - Split by relevance rather than arbitrary line count, placing branch-only rules in references.
 - Keep references one level deep so one reference never chains into another.

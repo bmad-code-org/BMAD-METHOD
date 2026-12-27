@@ -2,10 +2,14 @@
 title: 'BMad Optimize'
 description: 'Test small changes to an agent, skill or prompt, compare the tradeoffs and keep a patch only when the evidence supports it.'
 sidebar:
-  order: 14
+  order: 15
 ---
 
-Ask `bmad-optimize` to try a change when you know the outcome you want but are unsure how to get there. You can also ask [Smithy](toolsmith.md) for `OPTIMIZE`. You can start with an ordinary prompt, a workflow or an agent.
+Would a shorter interview still uncover the problem? Would removing a script make installation easier but every run slower? Ask `bmad-optimize` to test alternatives on copies and show which one earns its place.
+
+![Two printing presses produce the same bird while the maker compares the prints and checks a stopwatch.](/img/toolsmith/optimize.webp)
+
+Bring an ordinary prompt, a skill, a workflow or an agent. Ask [Smithy](meet-smithy.md) for `OPTIMIZE` or start directly.
 
 ```text
 Our shift notes turn volunteers' offers into assignments. Try two ways to fix that. Keep the notes under 100 words. Test both against the original and leave the source alone.
@@ -21,16 +25,18 @@ Optimize uses [BMad Eval](bmad-eval.md) for the test definitions, sessions and g
 
 ## Choose an approach
 
+If you already have two builds and need one comparison, ask [Eval](bmad-eval.md) to run it. Optimize can propose the next change, test it and decide whether to continue.
+
 | Request | Experiment |
 | --- | --- |
-| “Keep trying until it stops improving.” | **Hill climbing** uses the best supported version as the starting point for the next change. |
-| “Which rules or scripts can I drop?” | **Ablation** removes one piece at a time and tests the behavior it protects. |
-| “Our planner keeps answering quote requests.” | **Trigger tuning** compares the same near misses alone and with competing skills installed. |
-| “Keep the interview short.” | **Ghost Evals** compare the effort different people spend reaching the same outcome in live sessions. |
+| “Keep trying until it stops improving.” | [Hill climbing](hill-climbing.md) uses the best supported version as the starting point for the next change. |
+| “Which rules or scripts can I drop?” | [Ablation](ablation.md) removes one piece at a time and tests the behavior it protects. |
+| “Our planner keeps answering quote requests.” | [Trigger tuning](trigger-evals.md#tune-without-stealing-another-skills-work) compares the same near misses alone and with competing skills installed. |
+| “Keep the interview short.” | [Ghost Evals](gauntlets.md) compare the effort different people spend reaching the same outcome in live sessions. |
 
 For example, ask whether volunteers can install the shift skill without a separate inventory tool. Optimize checks who calls it, then compares a copy that reads the note directly with the original. A simpler install can still take longer to run.
 
-For a higher-stakes change, keep some examples out of the iteration loop. For the shift note, try a fresh conversation where one person volunteers and another later accepts. If you use that example to revise the prompt, reserve a new one for confirmation.
+Keep some examples out of the iteration loop. A skill can learn to recognize “I could” and still assign a shift to the wrong person. Try a fresh conversation where one person volunteers and another later accepts. If you use that example to revise the prompt, reserve a new one for confirmation. See [how to test a better interview](ghost-evals.md#improve-the-interview) with a different underlying problem.
 
 Include the cost of driving conversations and judging the results when you set a budget. Stop when the goal is met, further changes stop helping or the budget runs out.
 

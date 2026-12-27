@@ -2,7 +2,7 @@
 title: 'BMad Eval'
 description: 'Design and run Single, Ghost and Trigger Evals for skills, prompts, workflows and agents. Review the evidence and compare versions.'
 sidebar:
-  order: 13
+  order: 8
 ---
 
 Tell `bmad-eval` what you're working on and what would convince you to keep a change. You can also ask Smithy for `EVAL`. Bring a skill, agent, prompt or workflow.
@@ -19,16 +19,16 @@ bmad-eval, send in the ghosts. Compare my interview skill with the version on de
 
 | Question | Technique | Saved input |
 | --- | --- | --- |
-| What does the skill produce from one request? | Single Evals | `cases.json` |
-| What changes when someone reacts to each reply? | Ghost Evals | `gauntlet.json` |
-| Should this skill load for these requests? | Trigger Evals, isolated | `triggers.json` |
-| Which skill loads when the whole install is available? | Trigger Evals, installed matrix | `trigger-matrix.json` |
+| What does the skill produce from one request? | [Single Evals](single-evals.md) | `cases.json` |
+| What changes when someone reacts to each reply? | [Ghost Evals](ghost-evals.md) | `gauntlet.json` |
+| Should this skill load for these requests? | [Trigger Evals, isolated](trigger-evals.md) | `triggers.json` |
+| Which skill loads when the whole install is available? | [Trigger Evals, installed matrix](trigger-evals.md#test-the-full-installation) | `trigger-matrix.json` |
 
-A coaching skill might load reliably and still lose a correction halfway through an interview. Start with a plain request, save one definition or combine techniques in a [mixed suite](../reference/eval-format.md#mixed-suites). The full-install matrix is the installed scope of Trigger Evals.
+Use fixed inputs when you already have everything the skill needs. When the skill must draw information out of a person, [see what a fixed test misses](ghost-evals.md). Save one definition or combine techniques in a [mixed suite](../reference/eval-format.md#mixed-suites). The full-install matrix is the installed scope of Trigger Evals.
 
 ## Set up a project
 
-Eval checks which capabilities and models your host offers. It helps choose the workspace, subject models, a driver for simulated users, an evaluator, concurrency and a private location for evidence. It asks about missing choices as they become relevant. If pricing is unavailable, expect a count of trials and an unknown price. You can request setup without launching anything.
+[Choose an environment](test-environments.md) that resembles the one your users have. Eval checks which capabilities and models your host offers. It helps choose the workspace, subject models, a driver for simulated users, an evaluator, concurrency and a private location for evidence. It asks about missing choices as they become relevant. If pricing is unavailable, expect a count of trials and an unknown price. You can request setup without launching anything.
 
 ```text
 Set up Ghost Evals for this project. Find out which sessions you can drive here and recommend a setup. Keep local paths personal.
@@ -46,7 +46,7 @@ Each trial gives a fresh subject one input. In this example, two reports across 
 
 ## Ghost Evals
 
-A **ghost** is a simulated human with a goal, a perspective and private knowledge. A **driver** plays that person. The **subject** is the agent actually running your workflow. A **gauntlet** is a reusable set of scenarios, ghosts and comparisons.
+[Design a ghost gauntlet](gauntlets.md) when you want to repeat a conversation with different people or builds. A **ghost** is a simulated human with a goal, a perspective and private knowledge. A **driver** plays that person. The **subject** is the agent actually running your workflow. A **gauntlet** is a reusable set of scenarios, ghosts and comparisons.
 
 ```text
 Plan only. Compare the current brainstorming skill with last week's version. One first-timer is shy about suggesting ideas. A returning organizer already has a plan. Both hate icebreakers. See if their veto survives into the final notes.
@@ -80,7 +80,7 @@ Ask Eval to inspect the effective settings first. A personal setting might mask 
 
 ## Review and rerun
 
-Single Evals and Ghost Evals share a [rubric and results format](../reference/eval-format.md#shared-rubrics). Verify exact obligations directly. Ask an independent judge to explain subjective ratings with references to turns and files. Compare the individual dimensions even if you also request an overall score.
+[Grade the result and the interaction](grading.md) separately. Single Evals and Ghost Evals share a [rubric and results format](../reference/eval-format.md#shared-rubrics). Verify exact obligations directly. Ask an independent judge to explain subjective ratings with references to turns and files. Compare the individual dimensions even if you also request an overall score.
 
 If the score surprises you, grade an actual excerpt alongside the judge. A handoff note can mention every volunteer and still turn an offer into an assignment. Decide which mistakes should change the rating.
 
@@ -98,4 +98,4 @@ The original run remains available. You can also ask Eval to regrade the same ev
 
 Point Eval at your cases, trigger queries or saved results. Include any choices you used to pass as command flags, such as the baseline and the number of repeats. Eval can [replay fixed follow-ups](../reference/eval-format.md#cases) from an existing suite.
 
-Before reinstalling, preserve any old `.eval-results` privately outside the skill. If your project used the old CLI, replace `[workflow.harness]` and `[workflow.harnesses.*]` in your overrides with [named profiles](../reference/eval-format.md#project-settings). Describe how to open a session and which model to use. Eval ignores old commands and `{skill-path}` report paths. Ask `bmad-customize` to update just those settings and keep your other preferences.
+If you are replacing the CLI, finish interrupted jobs with the original runner and inputs first. Follow the [upgrade steps](install-toolsmith.md#upgrading-an-existing-installation) to preserve evidence and move your settings. Eval can review archived reports but cannot continue a legacy CLI job.

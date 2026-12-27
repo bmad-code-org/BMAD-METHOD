@@ -280,10 +280,46 @@ export const SIDEBAR = [
         label: 'Getting Started',
         items: [
           { label: 'Toolsmith', slug: 'toolsmith/toolsmith' },
+          { label: 'Install and Upgrade', slug: 'toolsmith/install-toolsmith' },
+          { label: 'Meet Smithy', slug: 'toolsmith/meet-smithy' },
           { label: 'Build Your First Skill', slug: 'toolsmith/build-your-first-skill' },
+        ],
+      },
+      {
+        label: 'Build with Smithy',
+        items: [
           { label: 'Ways to Build a Skill', slug: 'toolsmith/approaches' },
           { label: 'Shapes of a Skill', slug: 'toolsmith/shapes' },
           { label: 'Work on an Existing Skill', slug: 'toolsmith/modes' },
+        ],
+      },
+      {
+        label: 'Test with BMad Eval',
+        items: [
+          { label: 'Choose an Eval', slug: 'toolsmith/bmad-eval' },
+          { label: 'Sessions, Models and Cleanrooms', slug: 'toolsmith/test-environments' },
+          { label: 'Single Evals', slug: 'toolsmith/single-evals' },
+          { label: 'Trigger Evals and Tuning', slug: 'toolsmith/trigger-evals' },
+          { label: 'What Ghost Evals Reveal', slug: 'toolsmith/ghost-evals' },
+          { label: 'Design a Ghost Gauntlet', slug: 'toolsmith/gauntlets' },
+          { label: 'Grade and Review Results', slug: 'toolsmith/grading' },
+        ],
+      },
+      {
+        label: 'Improve with BMad Optimize',
+        items: [
+          { label: 'Compare Alternatives', slug: 'toolsmith/bmad-optimize' },
+          { label: 'Hill Climbing', slug: 'toolsmith/hill-climbing' },
+          { label: 'Ablation', slug: 'toolsmith/ablation' },
+        ],
+      },
+      {
+        label: 'Recipes and Field Notes',
+        items: [
+          { label: 'Experiments to Try', slug: 'toolsmith/recipes' },
+          { label: 'Red Team a Workflow', slug: 'toolsmith/red-teaming' },
+          { label: 'Built with Toolsmith', slug: 'toolsmith/built-with-toolsmith' },
+          { label: 'How Toolsmith Tested Itself', slug: 'toolsmith/case-study' },
         ],
       },
       {
@@ -296,13 +332,11 @@ export const SIDEBAR = [
         ],
       },
       {
-        label: 'Modules and Evals',
+        label: 'Share and Distribute',
         items: [
           { label: 'Modules and Registration', slug: 'toolsmith/modules' },
           { label: 'Distribute Your Module', slug: 'toolsmith/distribute-your-module' },
           { label: 'Migrate an Old Module', slug: 'toolsmith/migrate-an-old-module' },
-          { label: 'BMad Eval', slug: 'toolsmith/bmad-eval' },
-          { label: 'BMad Optimize', slug: 'toolsmith/bmad-optimize' },
         ],
       },
     ],

@@ -235,7 +235,9 @@ Rather than maintaining a static catalog of every skill's options here, every sk
 
 ### Toolsmith preferences
 
-Use per-skill `[workflow]` settings for defaults that apply across projects or test suites. Smithy reads `skills_folder`, `review`, `review_model`, `coaching` and `testing`. [Eval](eval-format.md#project-settings) owns session and model profiles, isolation and evidence. [Optimize](../toolsmith/bmad-optimize.md) reuses those profiles and adds its own objectives and stop limits. Put machine paths in personal overrides. Keep test-specific goals, prompts and cases in the suite.
+Per-skill `[workflow]` defaults apply to the current project. Projects can inherit settings from a shared [workspace](#multi-repo-workspaces-worktrees-and-layer-stacking). Unrelated projects need their own settings.
+
+Smithy reads `skills_folder`, `reports_folder`, `review`, `review_model`, `coaching`, `research` and `testing`. [Eval](eval-format.md#project-settings) owns session and model profiles, isolation and evidence. [Optimize](../toolsmith/bmad-optimize.md) reuses those profiles and adds its own objectives and stop limits. Put machine paths in personal overrides. Keep test-specific goals, prompts and cases in the suite.
 
 ## Inspecting or Automating Further
 

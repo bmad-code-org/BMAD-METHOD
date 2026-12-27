@@ -2,7 +2,7 @@
 title: 'Work on an Existing Skill'
 description: 'Edit, convert, review, cut, package, validate, and migrate an existing skill or module with Smithy, plus quick links to build and eval modes.'
 sidebar:
-  order: 5
+  order: 7
 ---
 
 Smithy (`bmad-toolsmith`) works on skills that already exist, including prompts or rules originally written for other tools. Describe what you want in plain English, or use one of the mode codes below as a shortcut.
@@ -11,7 +11,7 @@ Smithy (`bmad-toolsmith`) works on skills that already exist, including prompts 
 | --- | --- | --- | --- |
 | [Edit](#edit) | `EDIT` | One agreed change, with nothing else disturbed | `"Change"`, `"fix"`, `"extend"`, `"add a step to"` |
 | [Convert](#convert) | `CONVERT` | A skill from another tool rebuilt as a BMad skill | `"Convert my Cursor rule"`, `"make this skill work with bmad"` |
-| [Review](#review) | `REVIEW` | A report of findings, with nothing changed | `"Review this skill"`, `"is this any good"` |
+| [Review](#review) | `REVIEW` | A saved report with the target left unchanged | `"Review this skill"`, `"is this any good"` |
 | [Cut](#cut) | `CUT` | The skill's prose rewritten shorter, left uncommitted | `"Cut this skill down"`, `"make it smaller"` |
 | [Package](#package) | `PACKAGE` | One skill or several wrapped as a module | `"Package these"`, `"make this a module"` |
 | [Validate](#validate) | `VALIDATE` | Pass or fail on what would stop it working | `"Validate"`, `"check my skill"` |
@@ -21,7 +21,7 @@ Smithy (`bmad-toolsmith`) works on skills that already exist, including prompts 
 
 To start something new instead of modifying an existing skill, Smithy also supports `BUILD` (for a new skill, agent, module, or document template), `SCAFFOLD` (for boilerplate files you write yourself), and `LOGS` (to propose skills from past chat logs); see [Ways to Build a Skill](approaches.md). Use `EVAL` for [Ghost Evals, Single Evals and trigger tests](bmad-eval.md).
 
-Edit, convert, package and migrate finish with validation and handoff guidance. Review and validate are read-only. Cut checks that the shorter version keeps the agreed rules and leaves the final commit to you.
+Edit, convert, package and migrate finish with validation and handoff guidance. Review saves a Markdown report in `reports_folder`. Review and validate leave the target unchanged. Cut checks that the shorter version keeps the agreed rules and leaves the final commit to you.
 
 ## Edit
 
@@ -47,7 +47,7 @@ By default you get a new skill beside the source (leaving the original untouched
 
 Every depth traces at least one claim to its actual data source and output. A high review also examines applicable installation, override and update interactions. Smithy writes only the report. Rendering and any execution of trusted target scripts or tests take place in disposable copies outside the project to keep generated files and caches out of the source tree.
 
-Review reads a single skill, a whole module folder, or a skill diff and reports verified findings without changing any files. For deleted skills, Smithy examines the base revision and checks current callers and registration. For modules, Smithy starts at each member skill and checks the record separately, including help routing, the agent roster and document templates.
+Review a single skill, a whole module folder or a skill diff. For deleted skills, Smithy examines the base revision and checks current callers and registration. For modules, Smithy checks each skill and the record, including help routing, the agent roster and document templates.
 
 ```text
 Review skills/acme-release-notes.

@@ -2,7 +2,7 @@
 title: 'Ways to Build a Skill'
 description: 'The approaches Smithy offers: lean builds (with an optional starter scaffold), the iterative eval loop, and building a skill from session logs.'
 sidebar:
-  order: 3
+  order: 5
 ---
 
 Smithy starts with your brief and fills in missing decisions. Most requests use the lean approach. You can also ask for experiments, starter files or a skill based on past sessions.
@@ -29,7 +29,7 @@ Ask Smithy to scaffold a skill outside active installs. `check_skill.py --draft`
 
 ## The Eval Loop
 
-For interviews, coaching and facilitation, Smithy defaults to [Ghost Evals](bmad-eval.md#ghost-evals). Compare two builds with the same simulated users, starting conditions and models. Look at where the conversations diverge and how much work it takes each person to get a usable result. Save a fresh scenario for the final check.
+For interviews, coaching and facilitation, Smithy defaults to [Ghost Evals](bmad-eval.md#ghost-evals). Compare two builds with the same simulated users, starting conditions and models. Let each person react to the replies. [Replaying identical follow-ups](ghost-evals.md#the-test-gave-away-the-answer) can hide the difference between a good interviewer and one that relies on the user to fill every gap.
 
 For fixed inputs such as file transforms or structured extraction, use [Single Evals](bmad-eval.md). This diagram and example show a comparison with the bare model.
 
@@ -47,13 +47,15 @@ For iterative changes Smithy passes your goal and any limits to [BMad Optimize](
 
 ## From Session Logs
 
-Give Smithy a project and a time range. He looks for sessions your host makes available and uses your repeated instructions and corrections to propose skills. You can also supply transcript files directly.
+Give Smithy a project and a time range. He looks for sessions the host makes available, checks the dates of the relevant turns and reads corrections alongside the actions that led to them. You can supply transcripts yourself. He leaves the originals unchanged and flags gaps in the history.
 
 ```text
 Smithy, look through the last two weeks of chats in this project. What do I keep explaining that we could turn into a skill?
 ```
 
-Smithy ranks the candidate ideas strongest first, explaining what each skill would do and why the logs support it. Pick one to build with the lean approach. If you stop there, Smithy saves the shortlist only on request. When your past corrections point to gaps in an existing skill rather than a brand-new job, he recommends editing that skill instead.
+Smithy ranks ideas by the evidence, keeps private details out of examples and saves the shortlist only on request. He may suggest changing a setting, editing a skill you own or reporting a gap to its maintainer. Pick a proposal to build or bring your own idea.
+
+For example, the [Holodeck Simulator build story](https://github.com/bmad-code-org/bmad-holodeck-simulator/blob/main/docs/built-with-toolsmith.md#the-best-feature-request-came-after-the-game-was-over) shows how to read feedback on a comic. Missing scenes were a flaw. Adding period ads was a new idea. A reader who declines the ads should still get the whole story.
 
 :::tip[Keep repeating yourself?]
 You do not need archived logs to capture a workflow you repeat by hand. Tell Smithy `"turn this chat into a skill"` or `"I keep pasting this prompt"`, and he mines the current conversation first.

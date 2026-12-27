@@ -17,8 +17,10 @@ Describe what you want to learn. If you ask to “test this,” Eval checks what
 
 Start with a request in chat. Save a `suite.json` for reuse or ask for portable run records for other tools. Replay saved messages to repeat an exact sequence. Use Ghost Evals to let the next message depend on the answer. Compare revisions, models or overrides on matched tasks. Check effective settings before testing behavior.
 
-Saved runs keep the requested suite selection and staging rules. Before upgrading, copy old reports to a private folder outside the installation. Invoke `bmad-customize` to change the destination for future runs. Legacy launcher commands are ignored.
+Before upgrading, finish pending CLI runs with the original runner and inputs. Copy old reports to a private folder outside the installation. Eval can review those reports but cannot resume the old jobs. Invoke `bmad-customize` to change the destination for future runs.
 
-Single and Ghost Evals share a grading rubric. Named scores keep their IDs across exports. Compare by trial ID so different models running the same build remain distinct. Missing required evidence leaves a result unassessed.
+Single and Ghost Evals share a grading rubric. Give criteria distinct names like `accuracy`. Eval reserves numbered IDs such as `rubric-2` and `check-1`. Missing required evidence leaves a result unassessed.
+
+For portable runs, one coordinator collects results from parallel trials. Before taking over, verify the previous writer has stopped and reconcile the latest results with the trial evidence. Grade the saved snapshot.
 
 Trigger Evals show which skill actually loaded. A confirmed no-match differs from missing evidence. Review traces and scores without rerunning anything. If a serious mistake earned a passing score, compare the grade with your own judgment of that output. For repeated experiments on the source, use `bmad-optimize`.

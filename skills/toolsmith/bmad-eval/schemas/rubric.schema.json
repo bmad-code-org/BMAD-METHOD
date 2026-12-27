@@ -20,8 +20,12 @@
         ],
         "properties": {
           "id": {
+            "description": "Unique within the rubric. Positive numbered rubric-N and check-N IDs are reserved for generated ratings.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+            "not": {
+              "pattern": "^(rubric|check)-[1-9][0-9]*$"
+            }
           },
           "criterion": {
             "type": "string",
