@@ -73,7 +73,7 @@ Each container file (`program-*.md`, `initiative-*.md`, `epic-*.md`) is the spec
 
 The container's frontmatter lists the inputs Sofia used in `sources:`. It lists the documents the team needs to build or verify the work in `companions:`. An approved customer flow that serves both purposes belongs in both lists, whatever its format.
 
-Sofia puts the material a builder needs for one story in its `context:` and cites the relevant sections in References. For example, a checkout story might link to the signed price schedule and the checkout flow. Amelia can then work from those files in a fresh session without loading every document in the epic.
+Sofia puts the material a builder needs for one story in its `context:` and cites the relevant sections in References. For example, a checkout story could link to a design in the repo and a signed price schedule in a shared folder. Use a project-relative path for the design. Give the schedule an absolute path or a stable link because `../` can point somewhere else in another worktree.
 
 An unrefined epic carries `refined: false` until Sofia refines its requirements. An epic without a `refined` key counts as refined.
 

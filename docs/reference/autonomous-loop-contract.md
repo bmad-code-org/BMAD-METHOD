@@ -116,7 +116,7 @@ For a ticket from the tree, the plan lives at the `plan` path returned by `ticke
 | `lenses_ran` | String array | Review lens ids executed in launch order |
 | `review_loop_iteration` | Integer | Incremented before each `bad_plan` repair loopback (halts above `5`) |
 | `followup_review_recommended` | Boolean | Set at finalize when another review pass is warranted |
-| `context` | String array | `context:` from the story plus contracts the implementer and reviewer need, using project-relative paths or external locations |
+| `context` | String array | `context:` from the story plus contracts the implementer and reviewer need, using project-relative paths inside the repo and absolute paths or stable links outside |
 | `warnings` | String array | Machine-readable orchestration warnings (for example, `oversized`, `multiple-goals`) |
 | `deferred` | YAML list of mappings | Append-only deferred review findings (see [Deferred Findings Schema](#deferred-findings-schema)) |
 | `assignee`, `blocked_at`, `blocked_reason` | Strings | Optional ownership and block metadata written by `tickets.py mark` |

@@ -42,7 +42,7 @@ A plan should target a **single user-facing goal** within **900–1600 tokens**:
 ## Conventions
 
 - Whenever this workflow captures or records a version-control revision, obtain the full canonical identifier directly from version control and preserve it verbatim.
-- Pair any ID you cite with a short plain-language handle, leaving the ID out of chat when the user does not need the code, and give named files, headings, and URLs in chat as clickable links in the host's format. In `{plan_file}` resolve local paths from the project root and Markdown links from the plan’s folder. Preserve external `context:` locations.
+- Pair any ID you cite with a short plain-language handle, leaving the ID out of chat when the user does not need the code, and give named files, headings, and URLs in chat as clickable links in the host's format. In `{plan_file}` use project-relative paths for repo files and resolve Markdown links from the plan’s folder. In `context:` keep shared files outside the repo at absolute paths or stable links so other worktrees can open them.
 
 ## On Activation
 
