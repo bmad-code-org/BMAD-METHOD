@@ -52,7 +52,7 @@ On a program or parent initiative container:
 
 - `tickets.py find`, `pull`, `mark`, `mirror`, `note`, `add`, and `move` exit with an error stating that the container holds initiatives. Point `core.active_initiative` at a child initiative (for example, `program-shop/tickets/initiative-checkout`) before building stories.
 - `tickets.py next` reports `initiatives`, `order_conflict`, and `ready`.
-- `tickets.py status` reports `initiatives[]` and recursively rolls up open child initiatives into aggregate `counts`, `unrefined_epics` (`<child>/<epic>`), `ready_entries` (`<child>/<ref>`), and `open_questions_count` (`done` and `dropped` children contribute only to `counts`, and `waiting_on`-blocked children are omitted from `ready_entries`).
+- `tickets.py status` reports `initiatives[]` and recursively rolls up open child initiatives into aggregate `counts`, `unrefined_epics` (`<child>/<epic>`), and `ready_entries` (`<child>/<ref>`) (`done` and `dropped` children contribute only to `counts`, and `waiting_on`-blocked children are omitted from `ready_entries`).
 - `tickets.py trace` rolls up child initiative traces and verifies parent declared IDs and governing invariants across children.
 
 `tickets.py` refuses older layouts where `tickets.toml` or child containers sit beside `<folder>.md` instead of inside `tickets/`; run `bmad migrate method` to upgrade.
@@ -223,10 +223,10 @@ A story at `built` satisfies entry-level `after` prerequisites for downstream st
 | Field | Meaning |
 | --- | --- |
 | `container_type` | `"program"`, `"initiative"`, `"epic"`, or `null` (`backlog/`) |
-| `has_spec` | `true` when `<folder>.md` exists, `refined` is not `false`, and `## Requirements`, `## Capabilities`, or `## Capabilities Matrix` has non-empty content |
 | `unrefined_epics` | Open epic slugs with `refined: false` (`<child>/<epic>` on program rollups) |
 | `ready_entries` | Ready-to-start entry refs (`<child>/<ref>` on program rollups, or file names under `backlog/`) |
-| `open_questions_count` | Count of active `Open question:` / `Unknown:` lines on the container (and open child epics) plus open tickets' `unknown` fields |
+
+Ask Sofia to check the tickets for the scope and remaining decisions. She reads the team's own wording and considers later answers. A ticket's `unknown` field or its `Unknown:` line after pull still blocks pickup until resolved.
 
 For document links, read `sources:` and `companions:` from the container ticket. Ask Sofia to check the planning material to find related work that the ticket doesn't mention. She follows relevant links, checks nearby files and uses your configured tracker connection when needed. She flags conflicts, drafts and sources she couldn't verify.
 

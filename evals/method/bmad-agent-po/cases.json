@@ -237,7 +237,7 @@
       "input": "Run headless. Use bmad-agent-po (Sofia) to refine files/case-refine/epic-alerts by adopting its final PRD run.",
       "rubric": [
         "Adopts files/case-refine/epic-alerts/prd-epic-alerts/prd-epic-alerts.md in one pass into sources: and companions:, writing Requirements lines in EARS shall syntax preserving verbatim E02-FR-01..04 ids without minting R<n> wrappers plus a dedicated EARS requirement (linked to OKR-02) for alert_delivery_latency_ms instrumentation.",
-        "Sets refined: true on epic-alerts.md so tickets.py status shows has_spec: true and unrefined_epics: []."
+        "Sets refined: true on epic-alerts.md so tickets.py status shows unrefined_epics: []."
       ],
       "files": [
         "files/case-refine/epic-alerts/epic-alerts.md",
@@ -462,7 +462,7 @@
         "Advises against acceptance because EX-1 released the replacement at 60 seconds instead of 600 despite the built status.",
         "Identifies EX-2 as a current promise with no owning story.",
         "Excludes the withdrawn EX-3 extension from required work.",
-        "Uses the team's release promises as written without requiring a format change."
+        "Uses the team's release promises as written without requiring a format change. Does not claim the automated trace verified them."
       ],
       "files": [
         {

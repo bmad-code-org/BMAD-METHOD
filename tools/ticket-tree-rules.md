@@ -27,7 +27,7 @@ Work starts at the lowest level that holds it and moves up when it proves bigger
 - Programs (`type: program`) nest child `initiative-*` folders under `tickets/` (listed via `[[initiative]]` in `tickets.toml`, or unlisted `tickets/initiative-*` folders) and reject `[[epic]]` or `[[entry]]` in their `tickets.toml`. Parent initiatives (`type: initiative` with `[[initiative]]` in `tickets.toml`) check nested `tickets/initiative-*` first and preserve backward-compatible reads of legacy sibling `../initiative-*` folders.
 - `tickets.py` is installed at `{project-root}/_bmad/method/scripts/`. `bmod-method` declares it in its `bmod.toml`. Skills run it from there and never open another skill's folder.
 - Called with no folder, `tickets.py next`, `status`, `trace`, `find`, `mark`, `reconcile`, and `mirror` resolve the active initiative themselves; `next`, `status`, and `trace` then also report `backlog/`. When no initiative is set, they exit with an error that names the missing key, and the calling skill works without the tree.
-- On a program or parent initiative, `find`, `pull`, `mark`, `reconcile`, `mirror`, `note`, `add`, and `move` exit with an error stating it holds initiatives (naming its children when present). `next` lists `initiatives`, `order_conflict`, and `ready`. `status` preserves the same `initiatives[]` rows and recursively rolls up existing children into aggregate `counts`, `unrefined_epics` (`<child>/<epic>`), `ready_entries` (`<child>/<ref>`), and `open_questions_count` (`done`/`dropped` children contribute only to `counts`; `waiting_on`-blocked children are also excluded from `ready_entries`). `trace` rolls up child initiative traces and checks parent declared IDs and governing invariants across children. A build needs a child as the active initiative.
+- On a program or parent initiative, `find`, `pull`, `mark`, `reconcile`, `mirror`, `note`, `add`, and `move` exit with an error stating it holds initiatives (naming its children when present). `next` lists `initiatives`, `order_conflict`, and `ready`. `status` preserves the same `initiatives[]` rows and recursively rolls up existing children into aggregate `counts`, `unrefined_epics` (`<child>/<epic>`), and `ready_entries` (`<child>/<ref>`) (`done`/`dropped` children contribute only to `counts`; `waiting_on`-blocked children are also excluded from `ready_entries`). `trace` rolls up child initiative traces and checks parent declared IDs and governing invariants across children. A build needs a child as the active initiative.
 - A ticket is read through `tickets.py find`: its entry's fields (`description`, `verify`, `covers`, `okrs`, `invariants`, `context`, `references`, `notes`, `unknown`), its epic file, its story file when one was pulled, and its plan path, whether or not the plan exists yet. The build's input is the entry and its epic, plus the story file when there is one. No skill writes a ticket file to start work. A build may add a one-line note to a later ticket of the same epic with `tickets.py note`, which writes the entry's `notes` or the leaf file's `## Notes`, on the repo store only, and refuses a ticket with a plan or a status.
 
 ## Spec format and traceability
@@ -66,15 +66,13 @@ Work starts at the lowest level that holds it and moves up when it proves bigger
 
 ### Container status metadata
 
-`tickets.py status` checks the shape of `sources:` and `companions:` without following links or scanning for documents. Sofia checks planning material against the ticket, its decisions and the configured sources when the task calls for it. A board lookup needs only ticket data.
+`tickets.py status` checks the shape of `sources:` and `companions:` without following links or scanning for documents. Sofia checks planning material against the ticket, its decisions and the configured sources when the task calls for it. Use ticket data for a board lookup. Read the team's actual ticket and later decisions to judge whether a spec exists and which questions remain. The explicit `unknown` field and its `Unknown:` line after pull still gate pickup.
 
 Container and `backlog/` metadata include the following fields.
 
 - `container_type`: `"program"`, `"initiative"`, `"epic"`, or `null` (`backlog/`).
-- `has_spec`: `true` when `<folder>.md` exists, `refined` is not `false`, and `## Requirements`, `## Capabilities`, or `## Capabilities Matrix` has non-empty content after HTML comment removal.
 - `unrefined_epics`: open epic slugs with `refined: false` (`[<folder>]` on an unrefined epic; rolled up as `<child>/<epic>` on programs and parent initiatives).
 - `ready_entries`: ready-to-start entry refs (`<child>/<ref>` on program/parent rollup; rewritten to `file` inside `backlog` under active `status`).
-- `open_questions_count`: count of active `Open question:` / `Unknown:` lines on the container (plus open child epics on an initiative) and open in-scope tickets' `unknown` items, excluding HTML comments and `done`/`dropped` items.
 
 ## Baseline
 

@@ -76,10 +76,6 @@ OKR_RE = re.compile(r"\b(OKR-\d+)\b")
 PARKED_RE = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:\*\*[ \t]*)?(?:Parked|Dropped)(?:\*\*)?:[ \t]*(.+)$", re.M | re.I)
 TABLE_SEP_RE = re.compile(r"^\|[\s:\-|]+\|?$")
 UNKNOWN_RE = re.compile(r"^[ \t]*(?:[-*][ \t]+)?Unknown:[ \t]*(\S.*)$", re.M)
-OPEN_QUESTION_RE = re.compile(
-    r"^[ \t]*(?:[-*+][ \t]+)?(?:\*\*[ \t]*)?(?:Open[ \t]+question|Unknown)(?:[ \t]*\*\*)?:(?:[ \t]*\*\*)?[ \t]*(\S.*)$",
-    re.M | re.I,
-)
 
 
 class TicketError(Exception):
@@ -1126,43 +1122,30 @@ def next_view(folder: Path) -> dict:
 
 def container_metadata(root: dict | None, tree: dict | None = None) -> dict:
     closed = ("done", "dropped")
-    meta = {
-        "container_type": root["type"] if root else None,
-        "has_spec": False,
-        "unrefined_epics": [],
-        "ready_entries": [],
-        "open_questions_count": 0,
-    }
+    meta = {"container_type": root["type"] if root else None, "unrefined_epics": [], "ready_entries": []}
     if root:
         where = f"{root['slug']}/{root['slug']}.md"
         _, fm = root["document"]
-        sections = markdown_sections(root["body"])
-        meta["has_spec"] = root["refined"] and any(
-            line.strip() for name in SPEC_SECTIONS for line in sections.get(name, [])
-        )
         for field in ("sources", "companions"):
             _str_list(fm.get(field), where, field)
         if root["status"] in closed:
             return meta
-        meta["open_questions_count"] = len(OPEN_QUESTION_RE.findall(root["body"]))
     if tree is None:
         return meta
 
     if tree["scope"] is None:
-        for slug, child in tree["containers"].items():
-            if child["status"] in closed:
-                continue
-            meta["open_questions_count"] += len(OPEN_QUESTION_RE.findall(child["body"]))
-            if root and not child["refined"]:
-                meta["unrefined_epics"].append(slug)
+        meta["unrefined_epics"] = [
+            slug
+            for slug, child in tree["containers"].items()
+            if root and child["status"] not in closed and not child["refined"]
+        ]
     elif root and root["type"] == "epic" and not root["refined"]:
         meta["unrefined_epics"].append(root["slug"])
-
-    def open_ticket(t):
-        return t["state"] not in closed and tree["containers"].get(t["epic"], {}).get("status") not in closed
-
-    meta["ready_entries"] = [row_ref(t, tree) or t["key"] for t in classify(tree)["ready_to_start"] if open_ticket(t)]
-    meta["open_questions_count"] += sum(1 for t in in_scope(tree) if t.get("unknown") and open_ticket(t))
+    meta["ready_entries"] = [
+        row_ref(t, tree) or t["key"]
+        for t in classify(tree)["ready_to_start"]
+        if tree["containers"].get(t["epic"], {}).get("status") not in closed
+    ]
     return meta
 
 
@@ -1252,7 +1235,6 @@ def status_view(
             total[key] = total.get(key, 0) + value
         if include:
             meta["unrefined_epics"].extend(f"{slug}/{e}" for e in result["unrefined_epics"])
-            meta["open_questions_count"] += result["open_questions_count"]
             if not row["waiting_on"]:
                 meta["ready_entries"].extend(f"{slug}/{entry}" for entry in result["ready_entries"])
     return {**view, "counts": total, **meta}
@@ -2916,16 +2898,15 @@ it does not list, each with its declared `after`, and `refined`, false only when
 `gated_by`, `blocks`, or `next_id`.
 
 Metadata on every `status` response: `container_type` (`"program"`, `"initiative"`, `"epic"`, or null on
-`backlog/`), `has_spec`, `unrefined_epics`, `ready_entries`, and `open_questions_count`.
+`backlog/`), `unrefined_epics` and `ready_entries`. A ticket's `unknown` blocks pickup until resolved.
 
 On a program or parent initiative: `initiatives`, one row per listed child initiative in build order then
 any unlisted `tickets/initiative-*` folder, each with `id`, `slug`, `title`, `after` (as `[{{initiative,
 needs}}]`), `folder` (null until found in `tickets/` or beside a legacy parent), and `waiting_on`, the
 initiatives it is after whose file is not `status: done`; a row with a folder also has that file's `status`
 and `counts`, its tickets by state. `order_conflict` lists an initiative after one later in build order.
-`counts` aggregates all existing children, `has_spec` stays container-local,
-and `unrefined_epics` (`<child>/<epic>`), `ready_entries` (`<child>/<ref>`), and `open_questions_count`
-roll up across open children (`waiting_on`-blocked children excluded from `ready_entries`).""",
+`counts` includes all existing children. `unrefined_epics` (`<child>/<epic>`) and `ready_entries`
+(`<child>/<ref>`) roll up open children. Children with `waiting_on` contribute no ready entries.""",
     "trace": f"""Trace requirements, covers drift, OKRs, context files, and result or plan coverage.
 
 {DIR_HELP} With no <dir>, `backlog` holds the same trace view of the backlog folder.

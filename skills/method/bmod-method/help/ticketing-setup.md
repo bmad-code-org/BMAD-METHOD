@@ -21,7 +21,7 @@ Setup checks the destination, hierarchy, transitions and both ends of a dependen
 | `"Refine the <name> epic"` | Checks open discovery (fresh-chat John `prd-epic` if open, else fills SOT) and offers Sally (`ux-epic`) / Winston (`arch-epic`). |
 | `"Plan the first epic's stories"` | Slices chunky stories in `tickets.toml` + drafts Refined Stories (`story-*.md`) by default. |
 | `"Refine story 1.2"` / `"File a bug: ..."` | Authors/updates `story-*.md` ACs or creates a `backlog/` leaf. |
-| `"What's ready?"` / `"What's next?"` | Reports `ready_to_refine`, `ready_to_start`, `in_progress`, `blocked` (with recursive program rollup). |
+| `"What's ready?"` / `"What's next?"` | Uses board state, prerequisites and explicit blockers for readiness. For open questions, Sofia checks the tickets and later decisions. |
 | `"Audit the tracker against the tree"` | Uses `tickets.py reconcile` to compare a tracker listing with published tickets without changing either side. Sofia verifies ID-only references against custom sources before publishing. Sync asks before importing, moving or resolving conflicts. |
 | `"Mark story 1.2 done"` | Records acceptance in the repo result or transitions the tracker and mirrors its verified state. |
 

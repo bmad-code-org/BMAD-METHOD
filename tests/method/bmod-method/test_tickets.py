@@ -1008,9 +1008,7 @@ covers = ["R2", "R3"]
                     "Totals show tax.", "Totais com imposto."
                 )
                 (self.epic / "epic-cart.md").write_text(parent, encoding="utf-8")
-                status = run("status", str(self.epic))
-                self.assertEqual(status.returncode, 0, status.stderr)
-                self.assertTrue(json.loads(status.stdout)["has_spec"])
+
                 body = self.body(str(self.epic), "1")["body"]
                 self.assertIn("Adicione um item.", body)
                 self.assertIn("Totais com imposto.", body)
@@ -2904,7 +2902,6 @@ class FractalStoreAndMetadataTests(TreeCase):
 
         st = self.ok(run("status", str(prog)))
         self.assertEqual(st["container_type"], "program")
-        self.assertTrue(st["has_spec"])
         self.assertEqual(
             [(r["id"], r["slug"], r["folder"]) for r in st["initiatives"]],
             [
@@ -2926,8 +2923,6 @@ class FractalStoreAndMetadataTests(TreeCase):
             st["ready_entries"],
             ["initiative-a/1.1", "initiative-group/initiative-leaf/1.1"],
         )
-        # Program Q1 (1) + Init A Q (1) + Epic A1 Q (1) + A1 entry 2 unknown (1) + Group Q (1) = 5
-        self.assertEqual(st["open_questions_count"], 5)
 
         nxt = self.ok(run("next", str(prog)))
         self.assertEqual(nxt["initiatives"], st["initiatives"])
@@ -2935,10 +2930,8 @@ class FractalStoreAndMetadataTests(TreeCase):
         for forbidden in (
             "counts",
             "container_type",
-            "has_spec",
             "unrefined_epics",
             "ready_entries",
-            "open_questions_count",
         ):
             self.assertNotIn(forbidden, nxt)
 
@@ -3022,12 +3015,11 @@ class FractalStoreAndMetadataTests(TreeCase):
         st = self.ok(run("status", str(prog)))
         # All 4 existing children contribute to aggregate counts
         self.assertEqual(st["counts"], {"total": 4, "planned": 4})
-        # done/dropped excluded from unrefined_epics & open_questions_count; waiting_on-blocked stays in both
+        # Only open children contribute unrefined epics, even when waiting on another child
         self.assertEqual(
             st["unrefined_epics"],
             ["initiative-open/epic-initiative-open", "initiative-blocked/epic-initiative-blocked"],
         )
-        self.assertEqual(st["open_questions_count"], 2)
         # waiting_on-blocked excluded from ready_entries
         self.assertEqual(st["ready_entries"], ["initiative-open/1.1"])
 
@@ -3038,10 +3030,8 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(st["container_type"], "program")
         self.assertEqual(st["initiatives"], [])
         self.assertEqual(st["counts"], {"total": 0})
-        self.assertFalse(st["has_spec"])
         self.assertEqual(st["unrefined_epics"], [])
         self.assertEqual(st["ready_entries"], [])
-        self.assertEqual(st["open_questions_count"], 0)
 
         nxt = self.ok(run("next", str(prog)))
         self.assertEqual(nxt["initiatives"], [])
@@ -3138,11 +3128,10 @@ class FractalStoreAndMetadataTests(TreeCase):
             self.assertEqual(st["container_type"], "epic")
             self.assertEqual(st["unrefined_epics"], ["epic-auth"])
             self.assertEqual(st["ready_entries"], ["1"])
-            self.assertEqual(st["open_questions_count"], 1)
         self.assertEqual(self.ok(run("next", cwd=self.root))["ready_to_start"][0]["id"], 1)
         self.assertEqual(self.ok(run("find", "1", cwd=self.root))["title"], "Login")
 
-        # Nested epic-pricing beside sibling epic-cart must not leak sibling's unrefined/open questions
+        # Nested epic-pricing beside sibling epic-cart must not leak the sibling's refinement state
         pricing = self.pricing()
         (self.epic / "epic-cart.md").write_text(
             "---\ntype: epic\nrefined: false\n---\n# Cart\n\n## Notes\n\n- Open question: Sibling Cart Q\n"
@@ -3154,7 +3143,6 @@ class FractalStoreAndMetadataTests(TreeCase):
         pricing_st = self.ok(run("status", str(pricing)))
         self.assertEqual(pricing_st["container_type"], "epic")
         self.assertEqual(pricing_st["unrefined_epics"], [])
-        self.assertEqual(pricing_st["open_questions_count"], 0)
 
         # Invalid root type or status exits 1 on status, and on program-* for all commands
         bad = self.make_container(self.root / "out" / "epic-bad", "story")
@@ -3218,73 +3206,23 @@ class FractalStoreAndMetadataTests(TreeCase):
             (epic / "epic-cart.md").write_text(f"---\ntype: epic\n{bad_fm}\n---\n")
             self.fails(run("--project-root", str(self.root), "status", str(epic)), field)
 
-    def test_has_spec_and_open_questions_count(self):
-        # 1. Frontmatter-only stub -> has_spec false
-        stub = self.make_container(self.root / "out" / "epic-stub", "epic")
-        self.assertFalse(self.ok(run("status", str(stub)))["has_spec"])
-
-        # 2. refined: false epic with Requirements -> has_spec false
-        unref = self.make_container(
-            self.root / "out" / "epic-unref", "epic", "# Unref\n\n## Requirements\n\nR1: Thing.\n", refined="false"
-        )
-        self.assertFalse(self.ok(run("status", str(unref)))["has_spec"])
-
-        # 3. Outcome only -> has_spec false
-        outcome = self.make_container(self.root / "out" / "initiative-outcome", "initiative", "## Outcome\n\nFast.\n")
-        self.assertFalse(self.ok(run("status", str(outcome)))["has_spec"])
-
-        # 4. Requirements with only HTML comment + CRLF -> has_spec false
-        commented = self.make_container(self.root / "out" / "epic-commented", "epic")
-        (commented / "epic-commented.md").write_bytes(
-            b"---\r\ntype: epic\r\n---\r\n# C\r\n\r\n## Requirements\r\n\r\n<!-- placeholder -->\r\n"
-        )
-        self.assertFalse(self.ok(run("status", str(commented)))["has_spec"])
-
-        # 5. Populated Requirements with CRLF -> has_spec true
-        (commented / "epic-commented.md").write_bytes(
-            b"---\r\ntype: epic\r\n---\r\n# C\r\n\r\n## Requirements\r\n\r\nR1: Real.\r\n"
-        )
-        self.assertTrue(self.ok(run("status", str(commented)))["has_spec"])
-
-        # Open questions count across container, open child epics, and open tickets (excluding comments & done/dropped)
-        (self.initiative / "initiative-checkout.md").write_text(
-            "---\ntype: initiative\n---\n# Checkout\n\n## Notes\n\n"
-            "- Open question: Init Q1\n"
-            "- **open question:** Init Q2\n"
-            "<!-- - Open question: commented out -->\n"
-            "**Unknown**: Init Q3\n"
-        )
-        (self.epic / "epic-cart.md").write_text(
-            "---\ntype: epic\n---\n# Cart\n\n## Notes\n\n* unknown: Epic Q1\n<!-- - Unknown: commented out -->\n"
-        )
+    def test_status_tracks_explicit_blockers_independently_of_container_prose(self):
         (tk(self.epic) / "tickets.toml").write_text(
-            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Open unknown"\nunknown = "Host?"\n\n'
-            '[[entry]]\nid = 2\ntype = "story"\ntitle = "Done unknown"\nunknown = "Old?"\n\n'
-            '[[entry]]\nid = 3\ntype = "story"\ntitle = "Dropped unknown"\nunknown = "Cut?"\n\n'
-            '[[entry]]\nid = 4\ntype = "story"\ntitle = "Pulled unknown"\n'
+            '[[entry]]\nid = 1\ntype = "story"\ntitle = "Reserve"\n\n'
+            '[[entry]]\nid = 2\ntype = "story"\ntitle = "Release"\nunknown = "Which depot?"\n'
         )
-        self.add(
-            "story-pulled-unknown.md",
-            ticket("draft", 4) + "\n## Notes\n\n- Unknown: Pulled gap\n<!-- - Unknown: comment -->\n",
-            self.epic,
+        ticket_file = self.epic / "epic-cart.md"
+        before = self.ok(run("status", str(self.epic)))
+        ticket_file.write_text(
+            "---\ntype: epic\n---\n# Cart\n\n## Requirements\n\n- R1: Reserve stock.\n\n"
+            "Open question: Which size?\nDecision: Use the size the customer selected.\n"
         )
-        self.add("story-done-unknown-plan.md", plan(2, "done"), self.epic)
-        self.add("story-dropped-unknown-plan.md", plan(3, "dropped"), self.epic)
-
-        done_epic = self.add_epic("epic-done", status="done")
-        (done_epic / "epic-done.md").write_text(
-            "---\ntype: epic\nstatus: done\n---\n# Done\n\n## Notes\n\n- Open question: Ignored\n"
-        )
-        (tk(done_epic) / "tickets.toml").write_text(
-            '[[entry]]\nid = 1\ntype = "story"\ntitle = "In done epic"\nunknown = "Ignored"\n'
-        )
-        (tk(self.initiative) / "tickets.toml").write_text(
-            '[[epic]]\nid = 1\nslug = "epic-cart"\n\n[[epic]]\nid = 2\nslug = "epic-done"\n'
-        )
-
-        st = self.ok(run("status", str(self.initiative)))
-        # Init (3) + Epic Cart (1) + Open ticket 1 (1) + Pulled ticket 4 (1) = 6
-        self.assertEqual(st["open_questions_count"], 6)
+        after = self.ok(run("status", str(self.epic)))
+        self.assertEqual(after, before)
+        self.assertEqual(after["ready_entries"], ["1"])
+        self.assertEqual(after["tickets"][1]["unknown"], "Which depot?")
+        self.assertNotIn("has_spec", after)
+        self.assertNotIn("open_questions_count", after)
 
     def test_backlog_status_direct_and_with_backlog(self):
         backlog = self.add_backlog()
@@ -3294,17 +3232,15 @@ class FractalStoreAndMetadataTests(TreeCase):
 
         direct = self.ok(run("status", str(backlog)))
         self.assertIsNone(direct["container_type"])
-        self.assertFalse(direct["has_spec"])
         self.assertEqual(direct["unrefined_epics"], [])
         self.assertEqual(direct["ready_entries"], ["3", "bug-b.md"])
-        self.assertEqual(direct["open_questions_count"], 0)
 
         with_active = self.ok(run("status", cwd=self.root))
         bl = with_active["backlog"]
         self.assertIsNone(bl["container_type"])
         self.assertEqual(bl["ready_entries"], ["bug-a.md", "bug-b.md"])
 
-    def test_closed_containers_clear_unrefined_ready_and_open_questions(self):
+    def test_closed_containers_clear_unresolved_and_ready_entries(self):
         # 1. Done epic run directly
         done_epic = self.make_container(
             self.root / "out" / "epic-closed",
@@ -3320,7 +3256,6 @@ class FractalStoreAndMetadataTests(TreeCase):
         epic_st = self.ok(run("status", str(done_epic)))
         self.assertEqual(epic_st["unrefined_epics"], [])
         self.assertEqual(epic_st["ready_entries"], [])
-        self.assertEqual(epic_st["open_questions_count"], 0)
 
         # 2. Dropped initiative run directly
         dropped_init = self.make_container(
@@ -3343,9 +3278,8 @@ class FractalStoreAndMetadataTests(TreeCase):
         init_st = self.ok(run("status", str(dropped_init)))
         self.assertEqual(init_st["unrefined_epics"], [])
         self.assertEqual(init_st["ready_entries"], [])
-        self.assertEqual(init_st["open_questions_count"], 0)
 
-        # 3. Done program run directly (keeps aggregate counts, clears rollup lists/open questions)
+        # 3. Done program run directly (keeps aggregate counts, clears rollup lists)
         done_prog = self.make_container(
             self.root / "out" / "program-closed",
             "program",
@@ -3365,7 +3299,6 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(prog_st["counts"], {"total": 1, "planned": 1})
         self.assertEqual(prog_st["unrefined_epics"], [])
         self.assertEqual(prog_st["ready_entries"], [])
-        self.assertEqual(prog_st["open_questions_count"], 0)
 
         # 4. Open initiative & program exclude done/dropped epic entries from ready_entries while keeping counts & next
         open_prog = self.make_container(self.root / "out" / "program-mixed-epics", "program")
@@ -3392,7 +3325,7 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(open_prog_st["counts"], {"total": 3, "planned": 3})
         self.assertEqual(open_prog_st["ready_entries"], ["initiative-mixed/3.1"])
 
-    def test_capabilities_sections_and_typed_ids_for_has_spec_and_body(self):
+    def test_capabilities_sections_and_typed_ids_for_body(self):
         init = self.make_container(
             self.root / "out" / "initiative-caps",
             "initiative",
@@ -3402,8 +3335,6 @@ class FractalStoreAndMetadataTests(TreeCase):
             "| CAP-01 | Cart Management | Shoppers manage carts cleanly | OKR-1 |\n"
             "| **CAP-02** | Checkout | Shoppers pay safely | OKR-1 |\n",
         )
-        st_init = self.ok(run("status", str(init)))
-        self.assertTrue(st_init["has_spec"])
 
         epic = self.make_container(
             init / "tickets" / "epic-cart-flow",
@@ -3415,8 +3346,6 @@ class FractalStoreAndMetadataTests(TreeCase):
             "- R3: Legacy fallback line.\n",
             covers="[CAP-01, CAP-02]",
         )
-        st_epic = self.ok(run("status", str(epic)))
-        self.assertTrue(st_epic["has_spec"])
 
         epic_body = self.ok(run("body", str(epic / "epic-cart-flow.md")))["body"]
         self.assertIn("- covers — CAP-01 | Cart Management | Shoppers manage carts cleanly | OKR-1", epic_body)
