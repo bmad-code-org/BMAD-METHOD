@@ -5,7 +5,7 @@
 Keep proof headings, clickable paths and commands exact.
 
 - **Result file (`<slug>-result.md`):** Write a compact result file whenever building against a ticket, `spec-*.md`, or user intent file, or when updating an existing live result file (skip only for ad-hoc unticketed changes without a spec, intent file, or live result file):
-  - **Path:** For BMad tickets use the `plan` path from `tickets.py find`. For other inputs, when the ticket or spec already sits inside `{{ initiative_folder }}` or the ticket tree, write `<stem>-result.md` beside it (updating an existing `-result.md` or `-plan.md` there if present). For a repo file outside `{{ initiative_folder }}` or a remote URL/issue, write `{{ initiative_folder }}/<slug>-result.md` so project directories stay clean.
+  - **Path:** For BMad tickets use the private worker path when assigned, otherwise `plan` from `tickets.py find`. For other inputs, when the ticket or spec already sits inside `{{ initiative_folder }}` or the ticket tree, write `<stem>-result.md` beside it (updating an existing `-result.md` or `-plan.md` there if present). For a repo file outside `{{ initiative_folder }}` or a remote URL/issue, write `{{ initiative_folder }}/<slug>-result.md` so project directories stay clean.
   - **Frontmatter:**
 
     ```yaml
@@ -13,7 +13,7 @@ Keep proof headings, clickable paths and commands exact.
     title: "<short title>"
     ticket: "<local entry id, file stem, or empty>"
     source: "<input spec/intent path or URL; omit when ticketed>"
-    status: built # or blocked (with blocked_reason)
+    status: in-progress # ticket awaiting proof check, built when unticketed, or blocked with blocked_reason
 {% if workflow.interactive %}
     interactive: true
 {% else %}
@@ -27,7 +27,7 @@ Keep proof headings, clickable paths and commands exact.
 
   - **Verification & AC Proof:** Write `## Verification & AC Proof` (`| ID | Implementation (file:line) | Executed Test / Command | Observed Result |`) with one row per requirement, invariant, OKR, and acceptance criterion. Cite exact IDs verbatim when present (or a short verbatim handle if unnumbered — no collapsed ranges) with post-edit test or UI-state evidence, marking unrun items `NOT VERIFIED`.
   - **Review Record:** Unless review was `none`, write `## Review` recording the executed level, any reviewer target (and fallback if any), verdict, coverage gaps, and any rejected findings with 1-line reasons (include those rejected findings in the closing reply too).
-- **BMad ticket:** Check the saved result and record progress per `{{ rendered("references/ticket-progress.md") }}`.
+- **BMad ticket:** Keep the result `in-progress` until you check the saved proof. Complete the handoff per `{{ rendered("references/ticket-progress.md") }}`.
 {% if not workflow.interactive %}
   If `done_checkpoint = true`, keep ticket status at `built`, note the sign-off checkpoint per `{{ rendered("references/factory-contract.md") }}`, and complete the remaining finalization steps and closing JSON summary below before stopping.
 {% endif %}

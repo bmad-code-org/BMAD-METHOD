@@ -53,10 +53,11 @@ Tell workers to return any incidental finding with evidence to the parent. Worke
 {% else %}
   Let child workers run without nested subagent reviews where possible, keeping review gates in this parent at depth 1.
 {% endif %}
-  - Instruct each child worker to return its compact fenced `json` summary plus at most 10 lines of summary prose.
+  - When workers share a ticket store, give each a private proof path in its own worktree. Keep the shared result in progress until integration passes per `ticket-progress.md`.
+  - Require a compact fenced `json` summary and at most 10 lines of prose from each worker.
   - Run tightly coupled items sequentially on the integration branch.
 {% if workflow.commit == "local" %}
-  - Run independent frontier items concurrently in isolated VCS worktrees (passing `workflow.commit=local`, with each worker operating strictly inside its own worktree root so its commit and `built` status land on the integration branch only when merged; when `baseline_revision` is `NO_VCS`, run items sequentially without worktrees). Require each worker to confirm its worktree `HEAD` includes the local integration branch tip (resetting or fast-forwarding if branched from stale `main`), merge the latest integration tip in, and re-verify tests on the merged state before reporting.
+  - Run independent items in isolated worktrees with `workflow.commit=local`. Start each from the local integration tip. Have workers merge the latest integration tip and retest before reporting. With `NO_VCS` work sequentially.
   - Use a dedicated merger subagent to merge each completed worktree onto the integration branch and confirm the merged integration state passes checks before unlocking the next frontier wave.
 {% else %}
   - Because `workflow.commit` is `none`, run items sequentially without committing — or pass `workflow.commit=local` inside isolated worktrees, merge onto the integration branch, and soft-reset the merged changes back to uncommitted before finishing.
@@ -102,7 +103,7 @@ Tell workers to return any incidental finding with evidence to the parent. Worke
 - **Single item:** Read `{{ rendered("references/finalize.md") }}` fully and follow it, finalizing the same `<stem>-result.md` result file in place (it owns the closing summary and `on_complete` hook; stop there without running the multi-item closeout below).
 - **Multi-item sequence or epic:**
   - Before removing any temporary worker worktree, verify its branch is merged and confirm no uncommitted, ignored, or uncopied child result files remain (copy result files out first; never force-remove a dirty worktree). Keep the parent `<stem>-result.md` result file on disk (`bmad-retrospective` reads it alongside child story result files).
-  - For a ticket tree, check `tickets.py status` and `tickets.py trace` for missing links or ID drift. Verify custom requirements and external links directly. Confirm each completed ticket has a `built` result and passing evidence for its claims.
+  - For a ticket tree, check `tickets.py status [<folder>]` and `tickets.py trace [<folder>]` in the requested scope for missing links or ID drift. Verify custom requirements and external links directly. Confirm each completed ticket has a `built` result and passing evidence for its claims.
   - {{ document_language_guidance }}
   - Finalize the parent `<stem>-result.md` result file with frontmatter (`status: built` or `blocked` with `blocked_reason`, `interactive`, `review`, optional `review_model`, `baseline_revision`), integration branch, per-item result file links, and `## Review`. Include a roll-up `## Verification & AC Proof` table mapping every parent/epic requirement, invariant, OKR, and `Done when` criterion to a verified child result file row or an executed integration check (mark unrun items `NOT VERIFIED`; drop zero criteria).
 {% if workflow.commit == "local" %}

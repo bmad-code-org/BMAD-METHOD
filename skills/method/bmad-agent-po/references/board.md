@@ -1,6 +1,6 @@
 # Board
 
-Read a ticket, and its remote state if published, before changing it. Commit changed files on the current branch when `output_folder` is in a git repo; never push.
+Read the ticket before changing it. For published work, match the saved `remote` or equivalent identity to the destination and queried item before updating either side. Pause mismatches for the user. Commit changed files on the current branch when `output_folder` is in a git repo. Never push.
 
 `tickets.py --help` on a command gives its arguments and output keys.
 
@@ -66,14 +66,16 @@ The local result or legacy plan records build progress. On a tracker, mirrored `
 
 ## Tracker sync
 
-Compare before writing. For an audit or folder sync, `query` the agreed scope including published containers, closed items and all pages. Check absent IDs directly. Pipe the listing per `tickets.py reconcile --help` to `tickets.py reconcile [<folder>]`. For `unchecked_covers`, verify the IDs as in Publish. Separate confirmed differences from unavailable fields and unresolved coverage.
+For an audit or folder sync, `query` the agreed scope, including published containers, closed items and all pages. Check absent IDs directly. Compare each initiative, epic or backlog with its own listing via `tickets.py reconcile <folder>` (see `--help`).
+
+For a program or parent initiative, compare the published parent directly, then reconcile its children separately. Verify `unchecked_covers` as in Publish. Distinguish differences from inaccessible or unchecked fields.
 
 For an audit, report differences and stop without changing the tree or tracker. For sync:
 
 - Show title, body, parent and prerequisite differences. Ignore only verified formatting changes. Group decisions and ask before resolving conflicts, moving tickets or importing unmatched items. Settle identity before proposing dependent changes. Leave unresolved items untouched, including in headless runs.
 - On approval, move per Close, drop, move. To adopt, use `tickets.py add <parent folder>` with type, title, a short description and prerequisites, then mirror its new `ref` and put the full body in the pulled file. Adopt prerequisites first.
 - Refresh verified status and assignee on matched leaves. Query back each authorized `write`. Pipe verified changes to `tickets.py mirror [<folder>]` as a JSON array of `ref` or `tracker_id` plus changed fields (`tracker_id`, `remote`, `tracker_status`, `assignee`, `after` as tracker ID strings). Omitted fields stay unchanged.
-- Map `tracker_status` back to a BMad state. Where a column is shared, keep the verified intent or matching current state. Report container differences separately and respect the closure check.
+- Map `tracker_status` back to a BMad state. For a shared column, mirror verified review only for the current build. Treat reopened work as active. Report container differences separately and respect the closure check.
 - If a call fails, report what remains unsynced and offer to check access or adjust the configured verb per `store-setup.md`.
 
 {{ workflow.board_after }}

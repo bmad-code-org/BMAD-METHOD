@@ -205,7 +205,7 @@ On completed builds, `bmad-agent-dev` writes `## Verification & AC Proof` and (u
 
 On tracker stores, `tickets.py mark --receipt-only` records the build under the local entry ID or file stem. It sends nothing to the tracker. Amelia updates the published issue through the configured connection, verifies the change and runs `tickets.py mirror`. A `built` result remains local after acceptance.
 
-The mirrored `tracker_status` drives readiness. If review shares the in-progress column, mirroring that column for a built story preserves `review`, so dependent stories can start. A distinct tracker state takes precedence. A blocked result still places an open story in Blocked.
+On a tracker, mirrored status and assignment take precedence over an older local result. If review shares the active column, mirror `review` at the verified handoff. Later refreshes preserve it while that build is complete. Reopening a closed ticket holds dependents until a new handoff. Switching to `repo` restores local status and assignment without erasing the binding.
 
 ## What Is Ready
 
@@ -255,11 +255,11 @@ For document links, read `sources:` and `companions:` from the container ticket.
 
 A clean trace confirms that the recognized links and citations line up. Read the test outcomes before accepting work. A result can cite an ID even when its test failed.
 
-A `draft` or `ready-for-dev` plan with a body must carry the story’s `context`, even when it occupies the eventual result path. A `built` or `done` result with no body fails the check. Look for `empty_result` in `plan_coverage`. Starting or blocking work can leave a status stub.
+A `draft` or `ready-for-dev` plan with a body must carry the story’s `context`, even when it occupies the eventual result path. A `built` or `done` result with an empty or comment-only body fails the check, including at a legacy `-plan.md` path. Look for `empty_result` in `plan_coverage`. An unlinked result or invalid plan status appears in `problems` and prevents a clean trace. Starting or blocking work can leave a status stub.
 
 If `trace` finds no declarations in a container that needs them, it flags `unchecked_spec`. Check the team's actual requirements against the children, including promises with no story. The command checks local paths and lists external links under `unchecked_context` for you or your configured tools to verify. Either condition prevents a clean trace.
 
-For a ticket folder outside the repository, run from the project or pass `--project-root <project>` before the subcommand. The CLI keeps that project's tracker settings when resolving a folder under `output_folder`.
+For a ticket folder outside the repository, run from the project or pass `--project-root <project>` before the subcommand. That project’s connection applies to paths under its configured `output_folder`, even when a surrounding workspace has its own settings.
 
 Commands that rewrite a file keep its line endings (CRLF when most of its lines use CRLF) and its UTF-8 byte-order mark; files they create use LF on every platform.
 

@@ -25,7 +25,7 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
    - Generate 2–4 ranked, falsifiable hypotheses (`if X causes this, changing Y changes the signal`) rather than anchoring on the first guess; compare against working sibling code, trace bad values backward to their origin, and probe one variable at a time.
    - Instrument component boundaries with a unique removable tag (such as `[DEBUG-<id>]`) when needed; for performance regressions, profile or measure first instead of log-spamming. After two failed hypotheses, challenge your shared assumption.
 3. **Prepare, fix & clean up:**
-   - Capture `baseline_revision` (full `HEAD` SHA or `NO_VCS`, keeping any prior value on resume) and mark ticketed work `in-progress` with `--baseline <sha>`.
+   - Capture `baseline_revision` (full `HEAD` SHA or `NO_VCS`, keeping any prior value on resume) and follow `ticket-progress.md` for ticket updates.
 {% if workflow.interactive %}
    - Pause before editing only if a material behavior choice would require guessing.
 {% endif %}

@@ -35,7 +35,7 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
 {% else %}
 - Check working-tree status and current branch (even before an initial commit) before editing: if unexpected uncommitted changes touch target files, or if the current branch is `main` or `master` without explicit caller consent, stop, report `status: blocked` with `blocked_reason`, and emit the closing `json` summary from `factory-contract.md`.
 {% endif %}
-- For a BMad ticket, mark it `in-progress` with `--baseline <sha>` before editing.
+- Before ticketed edits, follow `ticket-progress.md` for the baseline and progress update.
 - Follow existing codebase patterns and interfaces, leave unrelated code untouched, and keep workflow notes or ticket metadata out of source code.
 {% if workflow.interactive %}
 - Keep ticket content, `spec-*.md`, and user-supplied intent files immutable; if the code proves a spec wrong or impossible, pause and flag the contradiction to the user instead of silently editing the spec (if the user approves amending the spec, update affected requirements and verification items together). Record any minor local judgment call in `<slug>-result.md` (when written) and the closing reply as `Ruling: <decision> - <why> - <cost if wrong>`.

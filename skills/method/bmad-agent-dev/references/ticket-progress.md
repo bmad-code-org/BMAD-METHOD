@@ -1,21 +1,23 @@
 # Ticket progress
 
-Run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"` for the commands below. Use `find <ref>` for a ticket, `status` for an epic. Check `store`, the current `state` and any `problems`. Respect closed tickets even when their last build says `built`.
+Run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"`. Pass the requested folder (including `backlog`) after each subcommand. Omit it only for the active initiative. Use `find [<folder>] <ref>` for a ticket and `status [<folder>]` for an epic. Check `store`, `state` and `problems`. Respect closed tickets.
+
+## Shared work
+
+The parent owns tracker updates in parallel runs. When workers share the result path, the parent also owns `mark` and the shared file. Workers with an assigned private path save proof there and return it to the parent. Skip the updates below in those workers.
 
 ## Local result
 
-For a tracker store **add `--receipt-only`** to each `mark`. Before edits, run `mark <ref> in-progress --baseline <sha>`. It creates or updates the result at `plan`. Edit that file in place, preserving the original baseline and local `ticket` (entry ID or file stem).
+Before edits run `mark [<folder>] <ref> in-progress --baseline <sha>`. On tracker stores add `--receipt-only` to every `mark`. Preserve the original baseline and local `ticket` at the returned `plan` path.
 
-After verification, read back the saved proof before `mark <ref> built`. On a block use `mark <ref> blocked --blocked "<reason>"`. Confirm the status with `find`.
-
-On the repo store that's the update. For a handoff to an unstarted sibling use `note <ref> "<text>"`.
+Keep the result in progress while saving proof. For shared work, wait for integration to pass first. Read back and check the saved proof before `mark [<folder>] <ref> built`. On a block use `mark [<folder>] <ref> blocked --blocked "<reason>"`. Confirm the saved status with `find`. For a repo handoff to an unstarted sibling use `note [<folder>] <ref> "<text>"`.
 
 ## Tracker
 
-Read the team's operations with `uv run "{project-root}/_bmad/method/scripts/read_store.py" --project-root "{project-root}" -k tickets -k verbs.query -k verbs.write`. Query the bound item before starting. Leave publication, planning changes and acceptance to Sofia. Report an unpublished ticket or unavailable connection explicitly.
+Read the team's operations with `uv run "{project-root}/_bmad/method/scripts/read_store.py" --project-root "{project-root}" -k tickets -k verbs.query -k verbs.write`. Before starting, match the queried item and destination to the saved `remote` in `story_file` or the team's equivalent binding. A number alone cannot identify a repository. If unpublished, unavailable or mismatched, leave tracker updates pending.
 
-For authorized progress on a published ticket, use `write` for the mapped board state (`in-progress` when starting, `review` when built). For blockers and handoffs use the team's comment or flag convention. Keep the result file local. Only the user or orchestrator accepts work as done.
+For authorized progress use `write` for `in-progress` at start and `review` after the build. Use the team's comment or flag for blockers and handoffs. Keep results local. Leave publication, planning and acceptance to Sofia.
 
-Query back and pipe only changed fields to `mirror`, e.g. `[{"tracker_id":"SHOP-8","tracker_status":"review"}]`. Omit `after` when the same tickets still block the work. If both states share a column, verify it and mirror the intended state without rewriting the board. Report unconfirmed updates as pending.
+Query the same bound item again. Pipe only verified status and assignment changes to `mirror [<folder>]`, e.g. `[{"tracker_id":"SHOP-8","tracker_status":"review"}]`. For a shared column, verify it and mirror this build's intended state without rewriting the column. A reopen starts active. Report unconfirmed updates as pending.
 
-Before choosing the next story, refresh the relevant tracker states and dependencies, then run `next --synced`. In parallel builds the parent owns tracker updates and reports review only after integration checks. Tell workers to record local results only.
+Refresh relevant tickets and prerequisites before `next [<folder>] --synced`. Leave `after` untouched. Hold affected work and send dependency differences to Sofia for approval.

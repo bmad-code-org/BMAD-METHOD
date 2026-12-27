@@ -1,6 +1,6 @@
 # Validation checks
 
-`validate.md` assigns sections to agents. For Set, Tree and Closure run `tickets.py trace <folder>` and investigate any gaps or drift. It checks links and ID mentions. Read the criteria and evidence to judge coverage.
+`validate.md` assigns sections to agents. For Set, Tree and Closure run `tickets.py trace <folder>` and investigate any gaps or drift. It checks local paths and ID mentions. Verify `unchecked_context` links through the configured connection and report anything inaccessible. Read the criteria and evidence to judge coverage.
 
 For custom formats or `unchecked_spec`, compare the parent's promises with the children in both directions, preserving the team's wording and IDs. Flag missing work and unsupported claims. Report an unchecked trace as incomplete even if you can verify the claims directly.
 

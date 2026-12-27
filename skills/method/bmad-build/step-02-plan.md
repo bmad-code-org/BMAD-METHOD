@@ -4,7 +4,7 @@
 
 {{ conversation_language_guidance }}
 
-Keep plan headings and contract markers exact. Copy the ticket's `context:` to the plan and add only governing material the implementer must consult directly, in any format.
+Keep plan headings and contract markers exact. Copy the ticket’s paths into the plan’s frontmatter `context:` list. Add only governing material the implementer must read. It can use any format.
 
 - No intermediate approvals.
 - **EARLY EXIT** means: stop this step immediately — do not read or execute anything further here. Read and fully follow the target file instead. Return here ONLY if a later step explicitly says to loop back.

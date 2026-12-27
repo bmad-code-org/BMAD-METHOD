@@ -26,7 +26,7 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
    If the baseline is red, mark `blocked` with the failure details and stop.
 {% endif %}
 3. **Cover and refactor:**
-   - Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`), preserving any existing value on resume, and mark any BMad ticket `in-progress` with `--baseline <sha>`.
+   - Record full `HEAD` SHA as `baseline_revision` (or `NO_VCS`), preserving any existing value on resume, and follow `ticket-progress.md` for ticket updates.
    - Add characterization tests where coverage is missing, then apply small behavior-preserving steps keeping public contracts intact; after two failed fixes on the same check, challenge your root assumption.
    - For wide signature or schema changes, use expand–contract steps (add the new path alongside the old, migrate callers, then remove the old path) so checks stay green at every step.
    - When behavior tests become obsolete during cleanup, update or replace them in place rather than stacking duplicate test suites.

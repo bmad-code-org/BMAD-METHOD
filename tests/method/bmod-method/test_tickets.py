@@ -202,6 +202,40 @@ class ReconcileTests(TreeCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(json.loads(result.stdout)["clean"], result.stdout)
 
+    def test_child_initiative_blockers_need_a_published_sibling(self):
+        parent = self.root / "out/program-shop"
+        parent.mkdir()
+        (parent / "program-shop.md").write_text("---\ntype: program\n---\n")
+        self.initiative = self.initiative.rename(tk(parent) / self.initiative.name)
+        (self.initiative / "initiative-checkout.md").write_text(
+            "---\ntype: initiative\ntracker_id: A-0\ntitle: Checkout\nafter: [initiative-accounts]\n---\n# Checkout\n"
+        )
+        self.items[0]["parent"] = "A-0"
+        initiative = dict(self.items[0], tracker_id="A-0", parent="", title="Checkout", body="")
+        items = [initiative, *self.items]
+        report = self.compare(items)
+        self.assertFalse(report["clean"], report)
+        self.assertIn("after", report["unknown"]["A-0"])
+        sibling = tk(parent) / "initiative-accounts"
+        sibling.mkdir()
+        (sibling / "initiative-accounts.md").write_text("---\ntype: initiative\ntracker_id: A-9\n---\n")
+        self.assertEqual(self.compare(items)["changed"], {"A-0": ["after"]})
+        initiative["after"] = ["A-9"]
+        self.assertTrue(self.compare(items)["clean"])
+
+    def test_malformed_status_map_returns_json_without_writing(self):
+        (self.root / "_bmad/custom/ticketing-store-config.toml").write_text(
+            '[tickets]\nstore = "linear"\nstatus = "Started"\n'
+        )
+        leaf = tk(self.epic) / "story-items.md"
+        before = leaf.read_bytes()
+        progress = [{"tracker_id": "A-2", "tracker_status": "in-progress"}]
+        for command, data in (("mirror", progress), ("reconcile", {"items": self.items})):
+            result = run(command, str(self.epic), stdin=json.dumps(data))
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("tickets.status", json.loads(result.stderr)["error"])
+            self.assertEqual(leaf.read_bytes(), before)
+
     def test_drift_including_partial_body_is_reported_without_writing(self):
         def snapshot():
             return {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
@@ -330,17 +364,18 @@ class TicketsTests(TreeCase):
         self.assertEqual([r["state"] for r in out["blocked"]], ["backlog", "backlog", "in-progress", "backlog"])
 
     def test_tracker_status_wins_over_the_build_status_for_state(self):
+        self.write_store("linear")
         self.seed(s1="in-progress", s2="ready-for-dev")
         self.add("story-scaffold.md", ticket("in-progress", 1, tracker_status="done"))
         self.add("story-ui-shell.md", ticket("", 2, tracker_status="in-progress"))
-        out = self.next()
+        out = self.next("--synced")
         self.assertEqual(self.files(out["in_progress"]), ["story-ui-shell.md"])
         self.assertEqual(out["in_progress"][0]["status"], "")
         self.assertEqual(self.files(out["blocked"]), ["story-tracer.md", "story-codes.md", "spike-tax.md"])
         self.add("story-ui-shell.md", ticket("", 2, tracker_status="done"))
-        self.assertEqual(self.files(self.next()["ready_to_refine"]), ["story-tracer.md"])
+        self.assertEqual(self.files(self.next("--synced")["ready_to_refine"]), ["story-tracer.md"])
         self.add("story-ui-shell.md", ticket("", 2, tracker_status="todo"))
-        self.assertIn("tracker_status", run("next", str(self.epic)).stderr)
+        self.assertIn("tracker_status", run("next", str(self.epic), "--synced").stderr)
 
     def test_status_counts_order_and_chain(self):
         self.seed(s1="done")
@@ -1837,7 +1872,25 @@ covers = ["R2", "R3"]
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(Path(row["plan"]).read_text(encoding="utf-8"), plan("OPS-8", "built"))
 
-    def test_readback_of_shared_review_status_preserves_readiness_only_for_a_built_receipt(self):
+    def test_store_switch_keeps_assignment_and_readiness_with_the_active_store(self):
+        self.breakdown_epic()
+        self.mark(str(self.epic), "1", "in-progress", "--assignee", "ann")
+        self.write_store("linear")
+        for assignee in ("jo", ""):
+            item = dict(ref="1", tracker_id="OPS-8", assignee=assignee, tracker_status="in-progress")
+            result = self.mirror([item])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            row = json.loads(run("find", str(self.epic), "1").stdout)
+            self.assertEqual(row["assignee"], assignee)
+            report = run("reconcile", str(self.epic), stdin=json.dumps({"items": [item]}))
+            self.assertEqual(json.loads(report.stdout)["changed"], {})
+        self.write_store("repo")
+        self.mark(str(self.epic), "1", "done")
+        row = self.status_rows(self.epic)[0]
+        self.assertEqual((row["state"], row["assignee"], row["tracker_id"]), ("done", "ann", "OPS-8"))
+        self.assertEqual([r["id"] for r in self.next()["ready_to_start"]], [2, 3])
+
+    def test_shared_column_preserves_verified_review_until_reopened(self):
         self.write_store("linear")
         self.breakdown_epic()
         self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="in-progress"))
@@ -1848,6 +1901,8 @@ covers = ["R2", "R3"]
         (self.root / "_bmad/custom/ticketing-store-config.toml").write_text(
             '[tickets]\nstore = "linear"\n[tickets.status]\nreview = "In Progress"\n'
         )
+        review = [{"tracker_id": "OPS-8", "tracker_status": "review"}]
+        self.assertEqual(self.mirror(review).returncode, 0)
         for _ in range(2):
             self.assertEqual(self.mirror(progress).returncode, 0)
             self.assertEqual(self.status_rows(self.epic)[0]["state"], "review")
@@ -1855,6 +1910,11 @@ covers = ["R2", "R3"]
         self.assertEqual(self.mirror([{"tracker_id": "OPS-8", "tracker_status": "done"}]).returncode, 0)
         row = self.status_rows(self.epic)[0]
         self.assertEqual((row["status"], row["state"]), ("built", "done"))
+        # The same column after a reopen cannot certify the previous build again.
+        for _ in range(2):
+            self.assertEqual(self.mirror(progress).returncode, 0)
+            self.assertEqual(self.next("--synced")["ready_to_start"], [])
+        self.assertEqual(self.mirror(review).returncode, 0)
         self.add("story-scaffold-result.md", plan(1, "in-progress"))
         self.assertEqual(self.mirror(progress).returncode, 0)
         self.assertEqual(self.next("--synced")["ready_to_start"], [])
@@ -1915,6 +1975,7 @@ covers = ["R2", "R3"]
             self.add("story-ui-shell.md", ticket("draft", 2, after="[1]", refined="true", assignee='"bob"'))
         self.assertEqual(out["in_progress"][0]["file"], "story-ui-shell.md")
         self.assertEqual(out["in_progress"][0]["status"], "in-review")
+        self.write_store("linear")
         self.add("story-ui-shell.md", ticket("draft", 2, after="[1]", tracker_status="done"))
         self.assertEqual(json.loads(run("status", str(self.epic)).stdout)["tickets"][1]["state"], "done")
 
@@ -1982,13 +2043,22 @@ covers = ["R2", "R3"]
         self.breakdown_epic()
         for ref in (9, "story-nothing"):
             self.add("story-a-plan.md", plan(ref))
-            for command in ("next", "status"):
+            for command in ("next", "status", "trace"):
                 r = run(command, str(self.epic))
                 self.assertEqual(r.returncode, 0, r.stderr)
                 out = json.loads(r.stdout)
                 self.assertEqual(len(out["problems"]), 1)
                 self.assertIn("story-a-plan.md", out["problems"][0])
             self.assertEqual(self.files(self.next()["ready_to_start"]), [None])
+
+    def test_unlinked_checkpoint_fails_only_its_own_epic_trace(self):
+        other = self.add_epic("epic-pricing")
+        for folder in (self.epic, other):
+            (folder / f"{folder.name}.md").write_text("---\ntype: epic\n---\n## Requirements\n- R1: Show prices.\n")
+            self.add("story-price.md", ticket("", 1), folder)
+        self.add("story-price-result.md", plan("epic-cart/1", "ready-for-dev"))
+        self.assertFalse(json.loads(run("trace", str(self.epic)).stdout)["clean"])
+        self.assertTrue(json.loads(run("trace", str(other)).stdout)["clean"])
 
     def test_an_orphan_plans_id_is_never_given_out_again(self):
         # Entry 12 was deleted by hand; its plan stayed. A new entry 12 would read `done` from the old plan.
@@ -2566,6 +2636,8 @@ class ActiveInitiativeTests(TreeCase):
     def test_a_given_folder_never_reads_the_config(self):
         (self.root / "_bmad" / "config.toml").write_text("not toml [")
         self.assertEqual(self.ok(run("next", str(self.epic), cwd=self.root))["folder"], "epic-cart")
+        (self.root / "_bmad/custom/ticketing-store-config.toml").unlink()
+        self.assertEqual(self.ok(run("next", str(self.epic), cwd=self.root))["store"], "repo")
         self.fails(run("next", cwd=self.root), "config.toml")
 
     def test_unset_active_initiative_uses_sole_top_level_container(self):
@@ -2656,6 +2728,37 @@ class ActiveInitiativeTests(TreeCase):
         self.assertEqual(run("next", str(external), cwd=self.root).returncode, 2)
         self.assertEqual(run("mark", self.epic.name, "1", "done", cwd=self.root).returncode, 2)
         self.assertEqual(list(external.rglob("*-result.md")), [])
+
+    def test_shared_output_inside_a_workspace_respects_the_invoking_project(self):
+        # The workspace is local, the app on a tracker. Both paths must use the app's connection.
+        app = self.root / "app"
+        (app / "_bmad/custom").mkdir(parents=True)
+        (app / "_bmad/config.toml").write_text(
+            '[core]\noutput_folder = "../out"\nactive_initiative = "initiative-checkout"\n'
+        )
+        (app / "_bmad/custom/ticketing-store-config.toml").write_text('[tickets]\nstore = "linear"\n')
+        for folder in (str(self.epic), self.epic.name):
+            result = run("mark", folder, "1", "done", cwd=app)
+            self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertFalse(list(self.epic.rglob("*-result.md")))
+        self.assertEqual(self.ok(run("status", str(self.epic), cwd=app))["store"], "linear")
+        self.assertEqual(
+            self.ok(run("--project-root", str(self.root), "status", str(self.epic), cwd=app))["store"], "repo"
+        )
+
+    def test_external_parent_path_survives_pull_and_move(self):
+        project = Path(self.elsewhere())
+        (project / "_bmad").mkdir()
+        dest = self.pricing()
+        for command, folder in (
+            (["pull", str(dest), "1"], dest),
+            (["move", str(dest), "1", str(self.epic)], self.epic),
+        ):
+            self.ok(run("--project-root", str(project), *command))
+            leaf = next(tk(folder).glob("story-pricing-contract*.md"))
+            self.assertIn(
+                f"- parent — {(folder.resolve() / (folder.name + '.md')).as_posix()}", leaf.read_text(encoding="utf-8")
+            )
 
     def test_store_is_read_from_the_project_found_when_root_lies_outside_it(self):
         outside = Path(self.elsewhere())
@@ -3822,6 +3925,7 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertTrue(tr["plan_coverage"][1]["legacy_done"])
 
         # Numeric cover still credits base when only base is declared, and REQ-01. satisfies plan check.
+        (tk(ep) / "story-commented-done-plan.md").unlink()  # The next breakdown omits ticket 2.
         (ep / "epic-round2.md").write_text(
             '---\ntype: epic\ntitle: "Round 2"\n---\n# Round 2\n\n'
             "## OKRs\n\n- OKR-1: Core.\n\n## Invariants\n\n- RULE-1: Keep ledger.\n\n"
@@ -4263,17 +4367,33 @@ class FractalStoreAndMetadataTests(TreeCase):
     def test_trace_flags_a_completed_result_with_no_body(self):
         (self.epic / "epic-cart.md").write_text("---\ntype: epic\n---\n## Requirements\n- R1: Show prices.\n")
         self.add("story-price.md", ticket("", 1))
-        for status in ("in-progress", "built", "done"):
-            with self.subTest(status=status):
-                self.add("story-price-result.md", f"---\nticket: 1\nstatus: {status}\n---\n<!-- R1 -->\n")
-                trace = self.ok(run("trace", str(self.epic)))
-                if status == "in-progress":
-                    self.assertTrue(trace["clean"], trace)
-                    self.assertEqual(trace["plan_coverage"], [])
-                else:
-                    self.assertFalse(trace["clean"], trace)
-                    self.assertTrue(trace["plan_coverage"][0]["empty_result"])
-                    self.assertEqual(trace["plan_coverage"][0]["missing_ids"], ["R1"])
+        for suffix in ("plan", "result"):
+            path = tk(self.epic) / f"story-price-{suffix}.md"
+            for status in ("in-progress", "built", "done"):
+                with self.subTest(status=status, suffix=suffix):
+                    path.write_text(f"---\nticket: 1\nstatus: {status}\ncovers: [R1]\n---\n<!-- R1 -->\n")
+                    trace = self.ok(run("trace", str(self.epic)))
+                    if status == "in-progress":
+                        self.assertTrue(trace["clean"], trace)
+                        self.assertEqual(trace["plan_coverage"], [])
+                    else:
+                        self.assertFalse(trace["clean"], trace)
+                        self.assertTrue(trace["plan_coverage"][0]["empty_result"])
+                        self.assertEqual(trace["plan_coverage"][0]["missing_ids"], ["R1"])
+            path.unlink()
+
+    def test_done_tracker_state_cannot_exempt_a_fresh_checkpoint(self):
+        self.write_store("linear")
+        (self.epic / "epic-cart.md").write_text("---\ntype: epic\n---\n## Requirements\n- R1: Show prices.\n")
+        (self.root / "pricing.md").write_text("Prices")
+        leaf = ticket("", 1, tracker_id="OPS-8", tracker_status="done")
+        self.add("story-price.md", leaf.replace("covers:", "context: [pricing.md]\ncovers:"))
+        self.add("story-price-result.md", "---\nticket: 1\nstatus: ready-for-dev\n---\n# Plan\n")
+        trace = self.ok(run("trace", str(self.epic)))
+        self.assertFalse(trace["clean"], trace)
+        row = trace["plan_coverage"][0]
+        self.assertNotIn("legacy_done", row)
+        self.assertEqual((row["missing_ids"], row["missing_context"]), (["R1"], ["pricing.md"]))
 
     def test_localized_proof_in_a_legacy_plan_still_requires_trace_ids(self):
         ep = self.root / "out/epic-prova"

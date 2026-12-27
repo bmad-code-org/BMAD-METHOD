@@ -60,17 +60,20 @@ Sofia and Amelia use the same store settings. Updates happen during the steps yo
 
 - By default, Sofia offers to publish the entire approved breakdown once validated (`publication = "at_inception"`). If you prefer publishing each ticket only when work starts, ask `bmad-customize` to set `bmad-agent-po` publication to `on_start` (which writes `publication = "on_start"` under `[workflow]` in `_bmad/custom/bmad-agent-po.toml`).
 - On sync, Sofia compares the requested scope before changing files. She refreshes verified board state and assignment on matched tickets, reports missing or inaccessible items, and asks before importing issues, changing parents or resolving differences in titles, descriptions or dependencies.
-- On published stories, Amelia records progress locally, updates the tracker and checks the result. A local prerequisite such as `after: [1]` keeps its form when the tracker names the same ticket by its remote ID. If review and active work share a column, a verified build can still unblock dependent stories. Acceptance stays separate.
+- Before writing, Amelia matches the saved ticket identity to the connected destination. If the repository changed, the same issue number could identify a different issue. She leaves uncertain updates pending.
+- Amelia mirrors confirmed progress. Sofia handles prerequisite changes with your approval. A shared column can preserve a verified review for the current build. Reopening the ticket requires a new review handoff.
 
 ## Audit a Tracker
 
-Ask Sofia to audit an initiative or epic against the tracker. She reports differences and leaves both sides untouched. To check a saved listing yourself, run
+Ask Sofia to audit an initiative or epic against the tracker. She reports differences and leaves both sides untouched. For a program, she checks the published parent directly and compares each child separately.
+
+For the standalone ticket example below, compare the saved listing with the backlog.
 
 ```bash
-uv run _bmad/method/scripts/tickets.py reconcile --tracker listing.json
+uv run _bmad/method/scripts/tickets.py reconcile backlog --tracker listing.json
 ```
 
-The listing covers the same folder, including published containers and closed tickets. Match by `tracker_id`. Use your connection's `query` to supply the full published text, the nearest published parent, blocking IDs in `after`, and the mapped BMad state. For example, a listing with one standalone ticket looks like this.
+For an epic or initiative, replace `backlog` with its folder. Include published containers and closed tickets in that scope. Match by `tracker_id`. Use your connection's `query` to supply the full published text, the nearest published parent, blocking IDs in `after`, and the mapped BMad state. For example, a listing with one standalone ticket looks like this.
 
 ```json
 {
@@ -117,7 +120,7 @@ site = "your-company.atlassian.net"
 initiative = "Initiative"
 ```
 
-Use the exact names from your tracker. Omitted keys keep their inherited values. To share a column, set both `in-progress` and `review` under `[tickets.status]` to that column's name.
+Use the exact names from your tracker. Omitted keys keep their inherited values. When switching destinations, check existing bindings first. Selecting `repo` returns status and assignment to local control. To share a column, set both `in-progress` and `review` under `[tickets.status]` to that column's name.
 
 For a different client or workflow, override individual `setup`, `query` or `write` instructions under `[verbs]`. A custom store can supply all three. Keep credentials in the client. To inspect the effective mapping and operations from your project root, run
 
