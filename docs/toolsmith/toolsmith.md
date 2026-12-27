@@ -69,7 +69,7 @@ npx skills add bmad-code-org/BMAD-METHOD/skills/toolsmith --skill '*'
 
 Open your AI tool in that folder and ask `bmad` to run `bmad setup`. If you already have a configured project, use `bmad setup toolsmith`.
 
-**Upgrading from the two-skill release?** Update Core Tools and Toolsmith together. An update limited to existing folders can miss `bmad-optimize`. Run the Toolsmith install command above to add missing skills, rerun `bmad setup toolsmith` and [check your Eval defaults](bmad-eval.md).
+**Upgrading from the two-skill release?** Copy any old `.eval-results` to a private folder outside the installation before replacing skills. Update Core Tools and Toolsmith together. An update limited to existing folders can miss `bmad-optimize`. Run the Toolsmith install command above to add missing skills, rerun `bmad setup toolsmith` and [check your Eval defaults](bmad-eval.md).
 
 ## Start with one skill
 

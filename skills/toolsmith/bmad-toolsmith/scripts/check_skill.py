@@ -566,54 +566,56 @@ def _decode_toml_string(literal: str) -> str:
     return literal
 
 
-def _iter_toml_strings(content: str) -> list[tuple[int, str]]:
-    """Extract (start_line, decoded_value) for every TOML string literal, skipping real # comments."""
-    spans: list[tuple[int, str]] = []
-    n = len(content)
+def _toml_spans(text: str):
+    """Yield the offsets of comments and string literals for both TOML scans."""
     i = 0
-    while i < n:
-        ch = content[i]
+    while i < len(text):
+        start = i
+        ch = text[i]
         if ch == "#":
-            while i < n and content[i] != "\n":
+            while i < len(text) and text[i] not in "\r\n":
                 i += 1
-            continue
-        if ch in ('"', "'"):
-            start = i
-            start_line = line_of(content, start)
-            triple = content[i : i + 3] == ch * 3
-            delim = ch * 3 if triple else ch
+        elif ch in ('"', "'"):
+            delim = ch * 3 if text.startswith(ch * 3, i) else ch
             i += len(delim)
-            if triple:
-                # Per TOML spec, a newline immediately following the opening triple quote is trimmed.
-                if i < n and content[i] == "\n":
-                    start_line += 1
-                elif i + 1 < n and content[i : i + 2] == "\r\n":
-                    start_line += 1
-                while i < n:
-                    if ch == '"' and content[i] == "\\" and i + 1 < n:
-                        i += 2
-                        continue
-                    if content[i : i + 3] == delim:
-                        # TOML allows up to 2 extra quote chars inside a multiline string right before the closing triple.
-                        j = i + 3
-                        while j < n and content[j] == ch and j - i < 5:
-                            j += 1
-                        i = j
-                        break
+            while i < len(text):
+                if ch == '"' and text[i] == "\\" and i + 1 < len(text):
+                    i += 2
+                elif text.startswith(delim, i):
+                    i += len(delim)
+                    if len(delim) == 3:
+                        # Up to two literal quotes can precede a multiline closing delimiter.
+                        for _ in range(2):
+                            if text.startswith(ch, i):
+                                i += 1
+                    break
+                elif len(delim) == 1 and text[i] in "\r\n":
+                    break
+                else:
                     i += 1
-            else:
-                while i < n and content[i] not in "\r\n":
-                    if ch == '"' and content[i] == "\\" and i + 1 < n:
-                        i += 2
-                        continue
-                    if content[i] == ch:
-                        i += 1
-                        break
-                    i += 1
-            spans.append((start_line, _decode_toml_string(content[start:i])))
+        else:
+            i += 1
             continue
-        i += 1
-    return spans
+        yield start, i
+
+
+def _iter_toml_strings(content: str):
+    for start, end in _toml_spans(content):
+        if content[start] != "#":
+            literal = content[start:end]
+            line = line_of(content, start)
+            if literal.startswith(literal[0] * 3) and literal[3:].startswith(("\n", "\r\n")):
+                line += 1
+            yield line, _decode_toml_string(literal)
+
+
+def _strip_toml_comments(raw: str) -> str:
+    """Mask comments without moving line numbers or offsets."""
+    chars = list(raw)
+    for start, end in _toml_spans(raw):
+        if raw[start] == "#":
+            chars[start:end] = " " * (end - start)
+    return "".join(chars)
 
 
 def iter_md_files(skill_root: Path) -> list[Path]:
@@ -633,57 +635,43 @@ def is_example(rel: Path) -> bool:
     return EXAMPLE_DIR in rel.parts[:-1] or rel.name.startswith(EXAMPLE_PREFIX)
 
 
-def _tokenize_command(cmd: str, start: int = 0) -> list[tuple[int, int, str]]:
-    """Tokenize a shell command slice into (start, end, token) tuples until a shell separator or backtick."""
-    tokens: list[tuple[int, int, str]] = []
-    n = len(cmd)
+def _shell_tokens(cmd: str, start: int = 0, *, whole_script: bool = False):
+    """Yield raw shell words with offsets, stopping at the first command unless scanning a script."""
+    separators = " \t\r\n|;&()<>" + ("[]" if whole_script else "`#")
     i = start
-    while i < n:
-        ch = cmd[i]
-        if ch in " \t":
+    while i < len(cmd):
+        if cmd[i] in " \t":
             i += 1
-            continue
-        if ch == "\\" and i + 1 < n and cmd[i + 1] in "\r\n":
-            i += 2
-            if i < n and cmd[i - 1] == "\r" and cmd[i] == "\n":
-                i += 1
-            continue
-        if ch in "\r\n|;&()<>`#":
-            break
-        tok_start = i
-        in_double = False
-        in_single = False
-        while i < n:
-            c = cmd[i]
-            if in_double:
-                if c == "\\" and i + 1 < n:
-                    i += 2
-                elif c == '"':
-                    in_double = False
-                    i += 1
-                else:
-                    i += 1
-            elif in_single:
-                if c == "'":
-                    in_single = False
-                i += 1
-            else:
-                if c == '"':
-                    in_double = True
-                    i += 1
-                elif c == "'":
-                    in_single = True
-                    i += 1
-                elif c == "\\" and i + 1 < n:
-                    if cmd[i + 1] in "\r\n":
+        elif cmd[i] == "\\" and cmd.startswith(("\r", "\n"), i + 1):
+            i += 3 if cmd.startswith("\r\n", i + 1) else 2
+        elif whole_script and cmd[i] == "#":
+            newline = cmd.find("\n", i)
+            if newline < 0:
+                return
+            i = newline + 1
+        elif cmd[i] in separators:
+            if not whole_script:
+                return
+            i += 1
+        else:
+            begin = i
+            quote = None
+            while i < len(cmd):
+                ch = cmd[i]
+                if ch == "\\" and quote != "'" and i + 1 < len(cmd):
+                    if not quote and cmd[i + 1] in "\r\n":
                         break
                     i += 2
-                elif c in " \t\r\n|;&()<>`#":
+                    continue
+                if quote:
+                    if ch == quote:
+                        quote = None
+                elif ch in ("'", '"'):
+                    quote = ch
+                elif ch in separators:
                     break
-                else:
-                    i += 1
-        tokens.append((tok_start, i, cmd[tok_start:i]))
-    return tokens
+                i += 1
+            yield begin, i, cmd[begin:i]
 
 
 def _unquote_shell_token(token: str) -> str:
@@ -697,21 +685,16 @@ def scan_bare_script_calls(content: str, rel: str) -> list[dict]:
     findings: list[dict] = []
     fix = 'write `uv run "{skill-root}/scripts/<name>.py"`'
     for match in UV_RUN_RE.finditer(content):
-        tokens = _tokenize_command(content, match.end())
-        idx = 0
+        tokens = _shell_tokens(content, match.end())
         end_opts = False
-        while idx < len(tokens):
-            _t_start, t_end, tok = tokens[idx]
+        for _, t_end, tok in tokens:
             unquoted = _unquote_shell_token(tok)
             if not end_opts and unquoted == "--":
                 end_opts = True
-                idx += 1
                 continue
             if not end_opts and unquoted.startswith("-"):
-                if unquoted in UV_VALUE_OPTS and idx + 1 < len(tokens):
-                    idx += 2
-                else:
-                    idx += 1
+                if unquoted in UV_VALUE_OPTS:
+                    next(tokens, None)
                 continue
             if BARE_SCRIPT_TARGET_RE.match(unquoted):
                 snippet = re.sub(r"\\\r?\n\s*", " ", content[match.start() : t_end])
@@ -766,60 +749,10 @@ def _is_quoted_root_arg(token: str) -> bool:
     return False
 
 
-def _unquoted_root_tokens(cmd: str) -> list[tuple[int, str]]:
-    bad: list[tuple[int, str]] = []
-    n = len(cmd)
-    i = 0
-    while i < n:
-        ch = cmd[i]
-        if ch in " \t\r\n|;&()[]<>":
-            i += 1
-            continue
-        if ch == "\\" and i + 1 < n and cmd[i + 1] in "\r\n":
-            i += 2
-            if i < n and cmd[i - 1] == "\r" and cmd[i] == "\n":
-                i += 1
-            continue
-        if ch == "#":
-            while i < n and cmd[i] != "\n":
-                i += 1
-            continue
-        start = i
-        in_double = False
-        in_single = False
-        while i < n:
-            c = cmd[i]
-            if in_double:
-                if c == "\\" and i + 1 < n:
-                    i += 2
-                elif c == '"':
-                    in_double = False
-                    i += 1
-                else:
-                    i += 1
-            elif in_single:
-                if c == "'":
-                    in_single = False
-                i += 1
-            else:
-                if c == '"':
-                    in_double = True
-                    i += 1
-                elif c == "'":
-                    in_single = True
-                    i += 1
-                elif c == "\\" and i + 1 < n:
-                    if cmd[i + 1] in "\r\n":
-                        break
-                    i += 2
-                elif c in " \t\r\n|;&()[]<>":
-                    break
-                else:
-                    i += 1
-        tok = cmd[start:i]
-        if ROOT_ANCHOR_RE.search(tok) and not _is_quoted_root_arg(tok):
-            bad.append((start, tok))
-    return bad
+def _unquoted_root_tokens(cmd: str):
+    for start, _, token in _shell_tokens(cmd, whole_script=True):
+        if ROOT_ANCHOR_RE.search(token) and not _is_quoted_root_arg(token):
+            yield start, token
 
 
 def scan_unquoted_root_paths(content: str, rel: str) -> list[dict]:
@@ -1983,52 +1916,6 @@ def _blank_jinja_raw_and_comments(text: str) -> str:
     """Replace Jinja {% raw %} blocks and {# ... #} comments with spaces preserving offsets and newlines."""
     cleaned = JINJA_RAW_RE.sub(_mask_match, text)
     return JINJA_COMMENT_RE.sub(_mask_match, cleaned)
-
-
-def _strip_toml_comments(raw: str) -> str:
-    """Replace TOML `#` comments outside string literals with spaces, preserving offsets and newlines."""
-    out: list[str] = []
-    n = len(raw)
-    i = 0
-    while i < n:
-        ch = raw[i]
-        if ch == "#":
-            start = i
-            while i < n and raw[i] not in "\r\n":
-                i += 1
-            out.append(" " * (i - start))
-            continue
-        if ch in ('"', "'"):
-            start = i
-            triple = raw[i : i + 3] == ch * 3
-            delim = ch * 3 if triple else ch
-            i += len(delim)
-            if triple:
-                while i < n:
-                    if ch == '"' and raw[i] == "\\" and i + 1 < n:
-                        i += 2
-                        continue
-                    if raw[i : i + 3] == delim:
-                        j = i + 3
-                        while j < n and raw[j] == ch and j - i < 5:
-                            j += 1
-                        i = j
-                        break
-                    i += 1
-            else:
-                while i < n and raw[i] not in "\r\n":
-                    if ch == '"' and raw[i] == "\\" and i + 1 < n:
-                        i += 2
-                        continue
-                    if raw[i] == ch:
-                        i += 1
-                        break
-                    i += 1
-            out.append(raw[start:i])
-            continue
-        out.append(ch)
-        i += 1
-    return "".join(out)
 
 
 def _iter_jinja_constructs(text: str) -> list[tuple[int, int, str]]:

@@ -1,6 +1,6 @@
 ---
 name: bmad-toolsmith
-description: 'Smithy is the Toolsmith entry point for building, editing, reviewing and packaging reusable skills, agents and modules. Use when asked for Smithy, to turn a prompt or session logs into a skill, scaffold an agent, design a new coached template, cut or convert skill source, validate or migrate a module, or choose a Toolsmith workflow. Use bmad-eval for tests, bmad-optimize for measured iterations, bmad-customize for settings or existing templates and bmad-facilitate to fill a template.'
+description: 'Smithy is the Toolsmith entry point for building, editing, reviewing and packaging reusable skills, agents and modules. Use when asked for Smithy, to turn a prompt or session logs into a skill, scaffold an agent, design a new coached template, shorten or cut down a skill, convert existing skills, validate or migrate a module, or choose a Toolsmith workflow. Use bmad-eval for tests, bmad-optimize for measured iterations, bmad-customize for settings or existing templates and bmad-facilitate to fill a template.'
 ---
 # Smithy — Toolsmith
 
@@ -14,7 +14,7 @@ Everything you build follows `canon.md`; load it in full the first time you draf
 
 ## Conventions
 
-- `{project-root}` is the nearest folder containing `_bmad/` walking upward from the working directory (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). Outside BMad use the working folder and default `{output_folder}` to `_bmad-output`. `{skill-root}` is this skill's folder.
+- `{project-root}` is the nearest folder containing `_bmad/` walking upward from the working directory (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). If still missing, check the trusted workspace linked by `git config --local --path --get bmad.workspace` for `_bmad/`. Outside BMad use the working folder and default `{output_folder}` to `_bmad-output`. `{skill-root}` is this skill's folder.
 - `{target}` is the skill folder being built or changed, set once its name or path is known.
 - `{evals}` and `{tests}` come from `evals_dir` and `tests_dir` returned by `prepass.py` or `check_skill.py` or, if unset, from `evals/<name>/` and `tests/<name>/` under `{project-root}`. Keep both outside `{target}`.
 - Bare paths such as `shapes/agent/shape.md` resolve from `{skill-root}`.
@@ -68,4 +68,4 @@ Use document language for new prose. Keep examples, commands and schemas intact.
 
 For new skills and substantial improvements, read relevant sources before drafting. Follow `{workflow.testing}` for all live trials, including installed invocations and standalone templates. “Offer only” waits for a request. The user’s current instructions take precedence. Carry the audience, examples and preferences across handoffs.
 
-Use `bmad-eval` for reusable behavior tests in `{evals}` and `{tests}` for deterministic code. Use `bmad-customize` for installed defaults.
+Use `bmad-eval` for reusable behavior tests in `{evals}` and `{tests}` for deterministic code. Invoke the `bmad-customize` skill to change `workflow.skills_folder`, `workflow.reports_folder`, `workflow.review`, `workflow.review_model`, coaching, research or testing preferences.

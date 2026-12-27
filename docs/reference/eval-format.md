@@ -18,7 +18,7 @@ The installed `bmad-eval` folder includes JSON Schema Draft 2020-12 files in `sc
 | Schema | Document |
 | --- | --- |
 | `suite.schema.json` | Named selections across test definitions |
-| `access.schema.json` | Allowed tools, connectors, context and network for each role |
+| `access.schema.json` | Optional restrictions for scenarios that need them |
 | `cases.schema.json` | Fixed requests, fixtures and criteria |
 | `gauntlet.schema.json` | Ghosts, scenarios, builds and selected combinations |
 | `triggers.schema.json` | Isolated queries |
@@ -45,7 +45,7 @@ Use the request first, then suite entry overrides, the selected definition, pers
 | `concurrency` | Parallelism preference for this environment |
 | `isolation` | How to preserve intended project context or set up a cleanroom on this host |
 | `selection`, `reporting`, `retention` | Suggested subset, report style and private evidence lifecycle |
-| `reports_folder` | Private run location, defaulting to `{output_folder}/eval-reports`. Outside BMad agree on a private folder in the permitted workspace |
+| `reports_folder` | Run location, defaulting to `{output_folder}/eval-reports`. Choose a private override if that folder is tracked or shared |
 | `icon` | Chat prefix, empty to hide |
 
 ```toml
@@ -53,6 +53,10 @@ Use the request first, then suite entry overrides, the selected definition, pers
 driver = "default"
 evaluator = "reviewer"
 concurrency = "Two subject sessions at a time"
+
+[workflow.profiles.default]
+harness = "Interactive session"
+model = "Team driver model"
 
 [workflow.profiles.reviewer]
 harness = "Fresh review session"
@@ -72,18 +76,20 @@ Point a `suite.json` at existing files. Choose entries by ID or tag. Use `select
   "entries": [
     {"id": "find", "technique": "trigger", "file": "triggers.json", "tags": ["smoke"]},
     {"id": "memo", "technique": "single", "file": "cases.json", "select": ["brief"]},
-    {"id": "coach", "technique": "ghost", "file": "gauntlet.json", "select": ["beginners"]}
+    {"id": "coach", "technique": "ghost", "file": "gauntlet.json", "select": ["comparison"]}
   ]
 }
 ```
 
 Resolve each file relative to its owner. The installed Trigger Eval scope uses `matrix`. Keep a separate manifest and results per entry and link them from a common report. `suite_file` and `entry` in the manifest connect the run to the selection.
 
-### Access by role
+### Optional access restrictions
 
-Declare `access` on a suite, an entry, a standalone gauntlet or a case collection. A plain case list can inherit the plan from its suite or run. Each role lists `tools`, `connectors`, `context` and `network` as arrays. Empty means none. An entry replaces the suite declaration within the user's limits. Define `subject`, plus `driver` and `evaluator` when used. For a full example see `assets/access.json` in the installed skill.
+For a normal run, omit `access`. Describe the environment in the manifest’s `setup`. A cleanroom keeps the complete installation and normal host capabilities. Exclude unrelated rules, history, skills and inherited connectors. Include external connectors only when explicitly in scope.
 
-Every manifest requires the effective access plan. Ghost runs include all three roles. A declaration describes what is needed. The host must enforce it. Link the verified controls and synthetic checks in the trial’s `isolation.evidence`. Name the target, expected result and observed result for each check. A permitted read in the fixture and a denied read of a synthetic sibling test different boundaries. Block an unverified attempt. If unexpected capabilities appear later mark isolation `compromised`, give the trial a non-completed status with a reason and keep the verdict unknown. A completed trial requires isolation evidence. Treat older records missing these fields as unverified archives. Preserve them for inspection and never backfill proof from a later run.
+For a constrained scenario such as an offline exercise, see `assets/access.json`. Declare `access` on a suite, entry, gauntlet or case collection. An entry replaces the inherited declaration. Specify `subject` and any other roles used. Ghost Evals use all three. Each role lists `tools`, `connectors`, `context` and `network`. Empty arrays mean none.
+
+Record explicit restrictions in the manifest. Check them on the host using capability names or synthetic data. Record the check in `isolation.evidence`. Exclude compromised trials and dependent judgments. If a required boundary cannot be verified, record the gap and leave the verdict unknown. An omitted isolation record makes no claim of verified isolation.
 
 ## Cases
 
@@ -101,9 +107,9 @@ A single eval supplies one natural request. Use a list or an object with a `case
 ]
 ```
 
-Use a fixture path or an object with `from` and `to`. Look in the approved project root first, then beside the case file. Keep distinct destinations inside the trial. Mark a source `judge_source: true` when the judge needs the original. List companion skills in `skills` and put any starting state in `state_prefix`. A `bare` trial gets the same inputs without the skill or its companions.
+Use a fixture path or an object with `from` and `to`. Look in the approved project root first, then beside the case file. Keep distinct destinations inside the trial. Give the judge only frozen originals marked `judge_source: true` as source material, separately from deliverables. List companion skills in `skills` and put any starting state in `state_prefix`. A `bare` trial gets the same inputs without the skill or its companions.
 
-Run trusted `command` checks in isolation. Pass `cmd` as an argument array without a shell, substituting `{project_root}` for the trusted checkout and `{cwd}` for the trial workspace. Run from that workspace with `../transcript.jsonl` available for checks that read it. The defaults are `expect_exit: 0` and `timeout: 60` seconds. Apply `stdout_contains` and `stdout_not_contains` when supplied. Separate a broken or skipped check from a failed expectation.
+Freeze the completed workspace and transcript before grading. Run each trusted `command` from its own disposable copy of the workspace with a copy of `../transcript.jsonl` beside it. Pass `cmd` as arguments without a shell. Substitute the read-only trusted checkout for `{project_root}` and the disposable workspace for `{cwd}`. The defaults are `expect_exit: 0` and `timeout: 60` seconds. Apply `stdout_contains` and `stdout_not_contains` when supplied. Separate a broken or skipped check from a failed expectation.
 
 For a scripted replay, Eval sends each saved `turns[].input` after the previous reply. The session continues by default. Set `session` to `fresh` to start a new conversation in the same workspace. List generated skill paths in `install` to stage them before that turn. Use a gauntlet for adaptive follow-ups.
 
@@ -115,7 +121,7 @@ The scenario describes the situation, opening, finish and optional fixtures and 
 {
   "schema_version": "1.0",
   "id": "intake",
-  "subject": "acme-interview",
+  "subject": "interview-coach",
   "ghosts": {
     "rushed": {"brief": "You have $600. Mention it only if asked. Leave if the interviewer repeatedly asks the same thing."}
   },
@@ -185,7 +191,7 @@ Use `also_ok` for acceptable alternatives. A null expectation permits no load or
 
 Use `regrade_of` to refer to earlier results when reassessing saved evidence. Keep the original ratings. A Single or Ghost pass needs at least one non-null rating. Check all required criteria, evidence, bounds, thresholds, reference IDs and matched coverage against the frozen inputs. For a required 1–3 score with a minimum passing grade of 2, a supported 3 passes. A pass without ratings fails schema validation. A 5 is structurally valid but outside the agreed scale. Treat both unsupported verdicts as unknown.
 
-Join the two JSON files on `run_id` and trial `id`. Retain blocked and failed trials. Give a retry its own ID and `retry_of`. A changed definition starts a new run. Never overwrite a prior assessment when regrading.
+Join on `run_id` and planned trial `id`. A retry has a fresh ID and `retry_of` pointing to the previous attempt. Follow that chain to the original planned ID. Retain every outcome, including blocked and failed trials, and count the planned trial once. A changed definition starts a new run. Never overwrite a prior assessment when regrading.
 
 ## Customization plans
 

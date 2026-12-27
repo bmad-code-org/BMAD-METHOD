@@ -16,9 +16,9 @@ Use `--run-tests` only for trusted tests in a disposable environment isolated fr
 
 For registered work read `installation.md` in full. For builds and substantial changes follow `{workflow.testing}` and user instructions. Exercise memory agents only in private disposable projects with synthetic history. Check consent, denial, correction, erasure and a fresh wake.
 
-Give `bmad-eval` the full draft, intended environment and a realistic task. For a **Ghost Eval**, play the person through delivery in a fresh session. Use a Single Eval for fixed inputs. Inspect the result and which references were used. A fallback trial only tests the fallback.
+Invoke the `bmad-eval` skill with the full draft, intended environment and a realistic task. For a **Ghost Eval**, play the person through delivery in a fresh session. Use a Single Eval for fixed inputs. Inspect the result and which references were used. A fallback trial only tests the fallback.
 
-Trace misses, make the smallest useful fix and retry in a fresh session. Stop at success, stalled progress or the user's limit. Use `bmad-optimize` for broader comparisons.
+Trace misses, make the smallest useful fix and retry in a fresh session. Stop at success, stalled progress or the user's limit. Invoke the `bmad-optimize` skill for broader comparisons.
 
 Reuse evidence for identical work. After a change recheck the delivered files and rerun affected behavior or name the remaining gap.
 

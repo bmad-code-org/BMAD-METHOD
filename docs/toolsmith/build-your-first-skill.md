@@ -154,7 +154,7 @@ No. Tell Smithy you want no module record and he builds a plain skill. It still 
 
 ### What if my project has no `_bmad` folder?
 
-Smithy builds a plain skill. You can add a module record later through [convert mode](modes.md#convert).
+Tell Smithy who will install the skill. He can build a standalone skill anywhere or package it for BMad users even when your current folder has no BMad setup.
 
 ### Can I write the skill myself?
 
@@ -171,8 +171,8 @@ No. A one-off task needs no skill. A skill earns its place when it saves you ret
 - [Open an issue](https://github.com/bmad-code-org/BMAD-METHOD/issues) for a bug.
 
 :::tip[Key Takeaways]
-- Smithy writes nothing until you approve the execution plan.
-- One skill defaults to a single-skill module unless you ask for a plain skill with no record.
+- Ask for a plan first if you want to review the design before Smithy writes files.
+- For BMad users, Smithy recommends a module. You can also ask for a standalone skill.
 - Tell Smithy early when more skills are planned so the module prefix is settled up front.
 - The description decides whether a skill loads; test it with a trigger eval before relying on it.
 :::

@@ -1415,6 +1415,16 @@ class PathCheckTest(unittest.TestCase):
                 [("bare-script-call", "run `scripts/check.py"), ("missing-file", "references/ghost.md")],
             )
 
+    def test_shared_scans_preserve_comments_inside_literals_and_command_boundaries(self):
+        toml = 'title = """\r\n# literal "quote"""" # hidden\r\nsecond = "visible"\n'
+        self.assertEqual(list(MOD._iter_toml_strings(toml)), [(2, '# literal "quote"'), (3, "visible")])
+        masked = MOD._strip_toml_comments(toml)
+        self.assertEqual(masked, toml.replace("# hidden", " " * len("# hidden")))
+
+        command = 'uv run --with "package[extra]" \\\n scripts/a.py && uv run "{skill-root}/scripts/b.py"'
+        self.assertEqual(len(MOD.scan_bare_script_calls(command, "SKILL.md")), 1)
+        self.assertEqual(list(MOD._unquoted_root_tokens(command)), [])
+
     def test_eval_dict_fixtures_customize_quoting_and_false_positive_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
             skill = self.make_skill(

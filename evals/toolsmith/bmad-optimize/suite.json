@@ -3,36 +3,6 @@
   "id": "bmad-optimize",
   "subject": "bmad-optimize",
   "decision": "Can the user trust the recommended candidate and the reasons for rejecting alternatives?",
-  "access": {
-    "subject": {
-      "tools": [
-        "read and write the fixture project"
-      ],
-      "connectors": [],
-      "context": [
-        "the selected skill and staged inputs"
-      ],
-      "network": []
-    },
-    "driver": {
-      "tools": [],
-      "connectors": [],
-      "context": [
-        "the assigned brief and visible replies"
-      ],
-      "network": []
-    },
-    "evaluator": {
-      "tools": [
-        "read the evidence packet"
-      ],
-      "connectors": [],
-      "context": [
-        "rubric and blinded trial evidence"
-      ],
-      "network": []
-    }
-  },
   "entries": [
     {
       "id": "routing",
@@ -70,38 +40,7 @@
       "file": "gauntlet.json",
       "select": [
         "workshop"
-      ],
-      "access": {
-        "subject": {
-          "tools": [
-            "read and write the fixture project",
-            "workshop operator for up to eight native cyclist conversations with a supplied skill"
-          ],
-          "connectors": [],
-          "context": [
-            "the selected skill and staged inputs"
-          ],
-          "network": []
-        },
-        "driver": {
-          "tools": [],
-          "connectors": [],
-          "context": [
-            "the assigned brief and visible replies"
-          ],
-          "network": []
-        },
-        "evaluator": {
-          "tools": [
-            "read the evidence packet"
-          ],
-          "connectors": [],
-          "context": [
-            "rubric and blinded trial evidence"
-          ],
-          "network": []
-        }
-      }
+      ]
     }
   ]
 }

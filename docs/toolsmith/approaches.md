@@ -47,7 +47,7 @@ For iterative changes Smithy passes your goal and any limits to [BMad Optimize](
 
 ## From Session Logs
 
-Smithy reads your past agent sessions and proposes skills for workflows you keep doing manually, using the corrections you gave in those chats as the core instructions. Ask him in plain English (or use code `LOGS`):
+Smithy reads the session history or transcript files you select and proposes skills for workflows you keep doing manually, using the corrections you gave in those chats as the core instructions. Ask him in plain English (or use code `LOGS`):
 
 ```text
 Look at my sessions from the past few weeks and propose skills that would make my life easier.

@@ -1,6 +1,6 @@
 ---
 name: bmad-optimize
-description: 'Improves skills, agents, prompts and workflows through measured experiments. Use when asked to hill climb, tune triggers, ablate instructions, optimize quality or cost over iterations, or find the smallest version that still works. Use bmad-eval for a test or comparison alone and bmad-toolsmith for an authoring request or a direct edit.'
+description: 'Improves skills, agents, prompts and workflows through measured experiments. Use when asked to hill climb, tune triggers, run an ablation, or test successive revisions for quality, speed or cost. Use bmad-eval for one comparison and bmad-toolsmith for a direct edit.'
 ---
 
 # BMad Optimize
@@ -9,7 +9,7 @@ Find a change worth keeping. Returning the original with evidence is a useful ou
 
 ## Start
 
-`{skill-root}` is this folder. Resolve paths below from here. In a trusted BMad project find `{project-root}` by walking up to `_bmad/`, also checking ancestors of `git rev-parse --path-format=absolute --git-common-dir` for linked worktrees. Run both before speaking and follow the language guidance.
+`{skill-root}` is this folder. Resolve paths below from here. In a trusted BMad project find `{project-root}` by walking up to `_bmad/`, also checking ancestors of `git rev-parse --path-format=absolute --git-common-dir` for linked worktrees. If still missing, check the trusted workspace linked by `git config --local --path --get bmad.workspace` for `_bmad/`. Run both before speaking and follow the language guidance.
 
 ```text
 uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder

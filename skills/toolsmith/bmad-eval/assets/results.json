@@ -40,13 +40,7 @@
             "turns 4 and 6"
           ]
         }
-      ],
-      "isolation": {
-        "status": "verified",
-        "evidence": [
-          "trials/pilot-1/access.json"
-        ]
-      }
+      ]
     }
   ]
 }

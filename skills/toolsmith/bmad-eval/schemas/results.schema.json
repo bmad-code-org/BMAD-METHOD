@@ -268,8 +268,7 @@
             },
             "then": {
               "required": [
-                "transcript",
-                "isolation"
+                "transcript"
               ]
             },
             "else": {

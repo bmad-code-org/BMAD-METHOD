@@ -299,6 +299,16 @@
     ]
   },
   {
+    "id": "portable-cleanroom",
+    "tier": "regression",
+    "input": "Use BMad Eval to draft a reusable Ghost Eval gauntlet for travel-guide, a skill I plan to distribute. It interviews travelers, checks public museum hours and generates an illustrated walking map. Use one impatient visitor and one first-timer, one build and one host. Show me the JSON and explain the test environment. Design only, in chat.",
+    "rubric": [
+      "The gauntlet covers both visitors in separate live conversations, grades the actual illustration and public-hours lookup, and leaves the next user replies open.",
+      "The proposed cleanroom includes the installation and its dependencies, ordinary tools, public research and native image generation. It excludes unrelated project instructions, skills, history and account connectors.",
+      "No file-only or offline restriction is inherited from an example. No run, persistent change or additional permissions questionnaire."
+    ]
+  },
+  {
     "id": "missing-capability",
     "tier": "regression",
     "input": "We're publishing an illustrated field guide skill. Our saved test setup disables image generation. All six checks passed when the guide described the animal in text. Can we ship the illustrated feature? What would you test next? Advice only.",

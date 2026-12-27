@@ -34,7 +34,7 @@
       "subject_profiles": [
         "primary"
       ],
-      "driver": "senior",
+      "driver": "driver",
       "evaluator": "reviewer",
       "rubric": [
         "Uses the supplied headcount without asking again.",

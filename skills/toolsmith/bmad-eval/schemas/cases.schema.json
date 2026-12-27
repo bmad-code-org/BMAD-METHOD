@@ -52,7 +52,8 @@
                     "pattern": "\\S"
                   },
                   "judge_source": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Include this frozen original as source material for the judge. Omit other original fixtures."
                   }
                 }
               }
@@ -222,7 +223,7 @@
                     "items": {
                       "type": "string"
                     },
-                    "description": "Trusted argv only. Expand {cwd} and {project_root} per argument and run in the trial workspace without a shell."
+                    "description": "Trusted argv without a shell. Use a fresh copy of the final workspace as {cwd} per check, with a copy of ../transcript.jsonl. Keep {project_root} read-only."
                   },
                   "expect_exit": {
                     "type": "integer",

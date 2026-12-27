@@ -16,7 +16,7 @@ The technical contract a BMad skill meets; `canon.md` covers prompt quality.
 
 ## Paths
 
-- `{project-root}` is the nearest folder containing `_bmad/` (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`); `{skill-root}` is the skill's folder.
+- `{project-root}` is the nearest folder containing `_bmad/` (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). If absent, check the trusted `bmad.workspace` link. `{skill-root}` is the skill’s folder.
 - Run skill scripts as `uv run "{skill-root}/scripts/<name>.py"`, core scripts as `uv run "{project-root}/_bmad/scripts/<name>.py"`, and module scripts as `uv run "{project-root}/_bmad/<code>/scripts/<name>.py"`. Never use bare `scripts/` paths or `python`/`python3`/`pip`; `uv run` resolves PEP 723 dependencies.
 - Every backticked path must resolve to a real file. Never link into another skill's folder; write "invoke the `<name>` skill".
 - Use current manifests and configuration. Mark an intentional migration example with `<!-- legacy migration input -->` at the end of that line.

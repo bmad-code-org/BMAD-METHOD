@@ -1,6 +1,6 @@
 # Tune discovery
 
-Start with actual misses, false activations and the names of competing skills. Ask Eval to measure isolated Trigger Evals and the installed matrix on the same requests. If selection is correct but execution fails, investigate the loaded instructions instead.
+Start with actual misses, false activations and the names of competing skills. Invoke the `bmad-eval` skill to measure isolated Trigger Evals and the installed matrix on the same requests. If selection is correct but execution fails, investigate the loaded instructions instead.
 
 Check whether the host exposes descriptions at selection time. If it only lists names, test explicit invocation and actual routing before tuning descriptions.
 

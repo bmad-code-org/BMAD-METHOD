@@ -19,7 +19,7 @@ To design a new quarterly review template, start with Smithy. To add an owner se
 |---|---|---|
 | **Lean** | Research the job, build the smallest useful skill and try a realistic task. Scaffolds get a draft check only. | Build a working skill or a starter. |
 | **Eval loop** | Ask Eval for one measurement or Optimize for bounded, matched experiments on copies. | Use when the decision needs evidence. |
-| **From session logs** | Mines recent CLI session logs for repeated asks/corrections; proposes new skills, `bmad-customize` overrides, or `bmad-project-context` pitfalls. | Turning real session history into skills or fixes. |
+| **From session logs** | Reviews the sessions you select for repeated requests and corrections, then proposes new skills, `bmad-customize` overrides, or `bmad-project-context` pitfalls. | Turning real session history into skills or fixes. |
 
 ## Modes for existing skills & modules
 
@@ -28,7 +28,7 @@ To design a new quarterly review template, start with Smithy. To add an owner se
 | **Edit** | "change", "fix", "extend", "improve" | Keep narrow fixes local. For optimization, reconsider the design and check consumers before proposing removal. Use `bmad-customize` for installed settings. |
 | **Convert** | "convert my Cursor rule / GPT / slash command / prompt" | Build beside the source by default. Before in-place replacement, validate the copy, isolate trusted tests from live data, replay a success and failure, show the results and get approval. Preserve the original on missing or failed checks. Reuse evidence for the identical final copy. |
 | **Review** | "review this skill", "is this any good", "how could it be leaner" | Review a skill, module or diff at `low` (inline), `medium` (two lenses) or `high` (up to five lenses and a gap sweep). If removal is viable, distinguish that choice from repairs needed only if retained. For deleted skills check the base revision and current callers. Write only the report. Test trusted code in a disposable copy. |
-| **Cut** | "cut this skill down", "tighten this skill" | Protect rules, voice and examples that teach decisions. Check the diff with `cut_check.py` and replay a typical case and a boundary. |
+| **Cut** | "cut this skill down", "tighten this skill" | Protect rules, voice and examples that teach decisions. Verify protected text verbatim and compare a typical case and a boundary. |
 | **Package** | "package these", "make this a module" | Wraps one skill as a single-skill module or groups related skills under a module record with help and roster metadata. |
 | **Validate** | "validate", "check my skill" | Check drafts, source and installs. Deprecated and explicit-only skills can omit the trigger phrase. Run trusted tests in disposable copies. |
 | **Migrate** | "migrate my v6 module", "old YAML module" | Stage the conversion with a recovery copy. Verify setup and retained assets before applying the approved changes. |

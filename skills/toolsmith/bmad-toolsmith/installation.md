@@ -12,6 +12,6 @@ When replacing an older skill, record `renamed = [{ from, to }]` or `removed` in
 
 ## Try the installation
 
-For a registered build, stage a flat catalog with the packaged folders and required dependencies in a disposable project. Run `check_skill.py <flat-root> --installed`. Verify the computed update location, setup, resolved defaults and one representative override, help routing, roster and, subject to `{workflow.testing}`, invocation from a fresh session. For templates use the discovery and scratch merge checks in `shapes/document-template/shape.md`.
+For a registered build, stage a flat catalog with the packaged folders and required dependencies in a disposable project. Run `uv run "{skill-root}/scripts/check_skill.py" "<flat-root>" --installed`. Verify the computed update location, setup, resolved defaults and one representative override, help routing, roster and, subject to `{workflow.testing}`, invocation from a fresh session. For templates use the discovery and scratch merge checks in `shapes/document-template/shape.md`.
 
 On upgrades verify a prior answer and override still work. Report missing dependencies or skipped checks separately from source validity.

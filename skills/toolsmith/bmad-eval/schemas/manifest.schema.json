@@ -13,7 +13,6 @@
     "setup",
     "builds",
     "profiles",
-    "access",
     "trials"
   ],
   "properties": {

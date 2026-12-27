@@ -9,14 +9,14 @@ Help the user decide what to trust or change. Use one chat prefix for replies an
 
 ## Start
 
-Paths below are relative to this skill, `{skill-root}`. In a trusted BMad project find `{project-root}` by walking up to `_bmad/`. In linked worktrees also check ancestors of `git rev-parse --path-format=absolute --git-common-dir`. Before speaking run both and follow the language guidance.
+Paths below are relative to this skill, `{skill-root}`. In a trusted BMad project find `{project-root}` by walking up to `_bmad/`. In linked worktrees also check ancestors of `git rev-parse --path-format=absolute --git-common-dir`. If still missing, check the trusted workspace linked by `git config --local --path --get bmad.workspace` for `_bmad/`. Before speaking run both and follow the language guidance.
 
 ```text
 uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder
 uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow
 ```
 
-Use shipped defaults outside BMad. Expand `{output_folder}` once in `{workflow.reports_folder}` using Core’s value or `_bmad-output`. Resolve relative paths from the project or working folder. Preserve absolute overrides. Keep evidence private, outside skills and trials. Ignore legacy `workflow.harness`, `workflow.harnesses` and `{skill-path}` report paths. For stale settings follow `references/project-setup.md`.
+Use shipped defaults outside BMad. Expand `{output_folder}` once in `{workflow.reports_folder}` using Core’s value or `_bmad-output`. Resolve relative paths from the project or working folder. Preserve absolute overrides. Keep raw evidence outside skills, trials and shared or tracked output. Use a private override if the default is shared. Ignore legacy `workflow.harness`, `workflow.harnesses` and `{skill-path}` report paths. For stale settings follow `references/project-setup.md`.
 
 ## What are we trying to learn?
 
@@ -24,7 +24,7 @@ Carry out requested suite changes and live runs directly, including requests han
 
 Use existing tests near the target or in `evals/` and the user's examples. For “test X” alone, say what exists and ask whether to run it, design coverage or investigate a specific concern. Recommend a starting point. Respect design-only and review-only requests.
 
-Match the test to its audience. For personal use, keep the user's usual project context. For distribution, recommend a **cleanroom** — a fresh session with the full installation, free of parent instructions, personal history and unrelated skills. Keep normal host capabilities unless the test specifies otherwise.
+For personal use, keep the user’s usual project context. For distribution, recommend a **cleanroom** — a fresh session with the full installation and dependencies, free of parent rules, unrelated skills, personal history and inherited connectors. Keep normal host capabilities such as web research, images, shell and delegation unless the scenario calls for restrictions.
 
 Read the relevant references in full. Mix techniques as needed.
 

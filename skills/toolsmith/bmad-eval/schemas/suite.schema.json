@@ -145,6 +145,26 @@
                 ]
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "technique": {
+                  "const": "ghost"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "access": {
+                  "type": "object",
+                  "required": [
+                    "driver",
+                    "evaluator"
+                  ]
+                }
+              }
+            }
           }
         ]
       }

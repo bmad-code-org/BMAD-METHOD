@@ -60,7 +60,7 @@ A ghost might withhold the budget until asked, reject a suggestion or quit. To t
 
 For a personal workflow, keep the project rules and companion skills you use every day. For a skill you plan to share, Eval recommends a **cleanroom**. It tests the complete installation as a new user would receive it, without your parent `AGENTS.md`, private history or unrelated skills.
 
-Normal host tools stay available unless you specify otherwise. An illustrated guide needs a trial that delivers an image. A session without image generation can test the text fallback, but the illustration remains untested. Eval tries another suitable setup or explains how to verify what’s missing. If you can’t run sessions yet, you still get an opening and a private brief for the driver.
+Keep native research, image generation, file tools and delegation available unless a scenario calls for restrictions. An illustrated guide needs a trial that delivers an image. A session without image generation can test the text fallback, but the illustration remains untested. Eval tries another suitable setup or explains how to verify what’s missing. If you can’t run sessions yet, you still get an opening and a private brief for the driver.
 
 Include external connectors only when you explicitly choose them for the test. Eval checks effective access without reading unrelated live data and excludes contaminated results.
 
@@ -98,4 +98,4 @@ The original run remains available. You can also ask Eval to regrade the same ev
 
 Point Eval at your cases, trigger queries or saved results. Include any choices you used to pass as command flags, such as the baseline and the number of repeats. Eval can [replay fixed follow-ups](../reference/eval-format.md#cases) from an existing suite.
 
-If your project used the old CLI, replace `[workflow.harness]` and `[workflow.harnesses.*]` in your overrides with [named profiles](../reference/eval-format.md#project-settings). Describe how to open a session and which model to use. Eval ignores old commands and `{skill-path}` report paths. Ask `bmad-customize` to update just those settings and keep your other preferences.
+Before reinstalling, preserve any old `.eval-results` privately outside the skill. If your project used the old CLI, replace `[workflow.harness]` and `[workflow.harnesses.*]` in your overrides with [named profiles](../reference/eval-format.md#project-settings). Describe how to open a session and which model to use. Eval ignores old commands and `{skill-path}` report paths. Ask `bmad-customize` to update just those settings and keep your other preferences.

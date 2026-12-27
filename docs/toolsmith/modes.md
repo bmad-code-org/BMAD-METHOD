@@ -83,7 +83,7 @@ Use Edit to reconsider the design. Cut shortens prose while protecting decisions
 Cut this skill down. Keep the safety section word for word.
 ```
 
-The trigger description, an agent's persona, and any passage you mark as protected stay verbatim. When a skill has been underperforming in real runs, Smithy also asks briefly what broke so the rewrite preserves the rules that address it. A checker compares each shortened file against the original, and Smithy restores anything whose removal would change what the model does. Nothing is committed automatically: you receive a table of tokens saved per file, inspect the diff, optionally run a BMad Eval comparison of the `<before>` copy against the rewritten skill, and commit what you accept.
+Smithy keeps the trigger description, persona and protected passages verbatim. After you approve the plan, he saves a private before-copy, compares the files and checks for lost decisions. You get the diff, per-file token estimates and an offer to compare behavior with BMad Eval. The changes stay uncommitted.
 
 ## Package
 

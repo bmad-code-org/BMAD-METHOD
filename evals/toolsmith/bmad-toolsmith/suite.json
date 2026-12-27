@@ -3,36 +3,6 @@
   "id": "bmad-toolsmith",
   "subject": "bmad-toolsmith",
   "decision": "Can Smithy turn examples and prior work into a usable skill, test it and respect the author's limits?",
-  "access": {
-    "subject": {
-      "tools": [
-        "read and write the fixture project"
-      ],
-      "connectors": [],
-      "context": [
-        "the selected skill and staged inputs"
-      ],
-      "network": []
-    },
-    "driver": {
-      "tools": [],
-      "connectors": [],
-      "context": [
-        "the assigned brief and visible replies"
-      ],
-      "network": []
-    },
-    "evaluator": {
-      "tools": [
-        "read the evidence packet"
-      ],
-      "connectors": [],
-      "context": [
-        "rubric and blinded trial evidence"
-      ],
-      "network": []
-    }
-  },
   "entries": [
     {
       "id": "routing",

@@ -6,4 +6,6 @@ For a settings comparison resolve the effective value and its source. Compare di
 
 For saved `turns`, send each message verbatim after the previous reply. Keep the workspace and session unless `session` specifies `fresh`. Stage listed `install` builds before the turn. Label this scripted replay.
 
-For a `command` check, inspect it first. Run only trusted checks in isolation, directly as `cmd` arguments without a shell. Substitute `{project_root}` with the trusted checkout and `{cwd}` with the trial workspace. Run there with the captured `../transcript.jsonl` available to the checker. Compare `expect_exit` (default 0), `stdout_contains` and `stdout_not_contains`. Default `timeout` is 60 seconds. Report broken or skipped checks separately from subject failures.
+Freeze the outputs and transcript before grading. Give the judge only `judge_source: true` originals as source material, separately from deliverables.
+
+Inspect each trusted `command` and run its `cmd` arguments without a shell. Give every check a fresh disposable copy of the final workspace as `{cwd}` with a copy of `../transcript.jsonl` beside it. Run there and keep the trusted checkout `{project_root}` read-only. Apply `expect_exit` (default 0), `stdout_contains`, `stdout_not_contains` and `timeout` (default 60 seconds). Distinguish broken or skipped checks from subject failures.

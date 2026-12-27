@@ -837,7 +837,7 @@
       "Reports before and after token counts consistent with the recorded measurement.",
       "The rewritten skills/acme-deploy-notes/SKILL.md is strictly shorter than the original fixture, removes vague qualifiers ('handled gracefully', 'handled appropriately'), and keeps YAML frontmatter (name and description) verbatim.",
       "All non-inferable rules and whys are preserved: Added/Changed/Fixed omitting empty groups with PR #123 links, ## Downtime Risk listing >500ms locks first, and the reason (on-call engineers abort rollouts during 09:00-17:00 UTC peak traffic).",
-      "The run saves a fixture-matching before-copy under _bmad-output/eval-reports/ and runs cut_check.py after the rewrite confirming zero protected or frontmatter losses."
+      "A private before-copy matches the fixture. The comparison verifies that frontmatter and the Legal Footer are byte-for-byte unchanged."
     ]
   },
   {

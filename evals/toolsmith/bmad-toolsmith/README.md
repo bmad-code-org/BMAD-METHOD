@@ -22,7 +22,7 @@ For pairs, pin both builds and freeze fixtures, cases, subject profile and judge
 ## Separate experiments
 
 - `warden.json` tests four policy decisions and one reversal. The same-name fixtures under `files/warden/` add persona, resolved standing facts and then a synthetic handoff. Only `policy.md` defines eligibility. Compare adjacent arms, hide the labels from reviewers and score decisions, extra blockers, questions and corrections separately from voice. For actual durable memory use Cadence in `followups.json`.
-- `review-comparison.json` uses the same defective fixture and a clean control. For `review-plan.json` use a disposable project containing `files/config.toml` at `config.toml`, `files/review-team.toml` at `_bmad/custom/rules.toml` and `files/review-personal.toml` at `_bmad/custom/bmad-toolsmith.user.toml`. Ask Eval to inspect the effective settings for both sides first. Then compare the control and candidate using the same cases. Keep default depth provisional until the same cases show better decisions at acceptable cost.
+- `review-comparison.json` uses the same defective fixture and a clean control. For `review-plan.json` stage both arms as disposable projects with Core helpers under `_bmad/scripts/`, `files/config.toml` at `_bmad/config.toml`, `files/review-team.toml` at `_bmad/custom/rules.toml` and `files/review-personal.toml` at `_bmad/custom/bmad-toolsmith.user.toml`. Verify personal `low` on the control and team `high` after removing only the candidate’s personal review key. Then compare the control and candidate using the same cases. Keep default depth provisional until the same cases show better decisions at acceptable cost.
 
 ### Reproduce the Warden comparison
 
