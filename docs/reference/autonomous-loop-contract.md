@@ -94,7 +94,7 @@ For `ready-for-dev` and `in-progress` plans with a nonempty `ticket`, step 1 loa
 | `in-progress` | Step 3 (implement) |
 | `in-review` | Step 4 (review) |
 | `built` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4 for a fresh review pass (finishes `built`) |
-| `done` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4 for a fresh review pass (preserves `done`) |
+| `done` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4 for a fresh review pass. Keeps the accepted plan at `done` without calling `mark` |
 | `blocked` | Halts immediately with `blocked plan supplied` (writes nothing, preserving original `blocked_reason`) |
 | `dropped` | Halts immediately with `dropped plan supplied` (writes nothing, preserving `dropped`) |
 

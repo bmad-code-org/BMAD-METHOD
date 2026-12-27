@@ -100,8 +100,8 @@ For each group:
 
 Update `{plan_file}`:
 
-1. Check the saved verification and set `status: built` (`mark --receipt-only` for tracker tickets).
-2. If review found anything, add `## Review Triage Log` with one line per finding: verdict and evidence. For `false`, the disproof. For `maybe-false`, what would settle it. For rejected `low`, why it was not worth fixing.
+1. If review found anything, add `## Review Triage Log` with one line per finding: verdict and evidence. For `false`, the disproof. For `maybe-false`, what would settle it. For rejected `low`, why it was not worth fixing.
+2. Save final command outcomes or manual check results under `## Verification`. Read them back before setting `status: built` (`mark --receipt-only` for tracker tickets).
 
 ### Commit
 

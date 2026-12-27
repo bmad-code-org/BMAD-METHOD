@@ -18,6 +18,6 @@ Read the team's operations with `uv run "{project-root}/_bmad/method/scripts/rea
 
 For authorized progress, use `write` at start (`in-progress`) and after the build (`review`). Query the same item and mirror each confirmed change, including the start before edits. Use the team’s comment or flag for blockers. Leave publication and acceptance to Sofia.
 
-Pipe verified changes to `mirror [<folder>]` as a JSON array keyed by `tracker_id`. Capture the build’s `handoff_id` from `mark built` or `find` before verifying review. Include it with `tracker_status: review` when present. A shared column requires it. Leave `after` untouched and send dependency differences to Sofia.
+Pipe verified changes to `mirror [<folder>]` as a JSON array keyed by `tracker_id`. Capture the build’s `handoff_id` from `mark built` or `find` before verifying review. Send it with `tracker_status: review` only after the verified transition, linked revision or team’s equivalent confirms this build. Shared columns require the ID. An unchanged column alone cannot confirm a replacement. Leave `after` untouched and send dependency differences to Sofia.
 
 Refresh tickets and prerequisites before `next [<folder>] --synced`. On every shared-column refresh check activity or the team’s equivalent. Send `reopened` for a return to work since the latest handoff. Requery after pauses or retries. Hold affected work when evidence is missing or conflicts. Review satisfies ticket prerequisites. Epic gates require completion.

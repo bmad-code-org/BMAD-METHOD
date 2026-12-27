@@ -14,7 +14,7 @@
 
 ### Mark Plan Built
 
-In `{plan_file}`, tick `- [x]` every completed execution task (keep existing `[x]` ticks); leave only unfinished tasks `[ ]` and name them in the summary. Check the saved verification and set `status: built` (`mark --receipt-only` for tracker tickets).
+In `{plan_file}`, tick `- [x]` every completed execution task (keep existing `[x]` ticks); leave only unfinished tasks `[ ]` and name them in the summary. Save final command outcomes or manual check results under `## Verification`. Read them back before setting `status: built` (`mark --receipt-only` for tracker tickets).
 
 ### Commit and Complete
 

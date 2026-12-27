@@ -14,7 +14,7 @@
 
 ## INSTRUCTIONS
 
-Set `{plan_file}` to `in-review` before continuing (`mark --receipt-only` for tracker tickets).
+Leave a `done` plan at `done` during follow-up review. Otherwise set `{plan_file}` to `in-review` (`mark --receipt-only` for tracker tickets).
 
 {% if workflow.review == "none" %}
 Write `review: none`, `review_source: pinned`, and `lenses_ran: []` to `{plan_file}` frontmatter.
@@ -171,7 +171,7 @@ Set `{plan_file}` frontmatter `followup_review_recommended` from the computation
 Set `{plan_file}` frontmatter `followup_review_recommended: false`.
 {% endif %}
 
-Read back the saved verification. Set the final status (`mark --receipt-only` for a tracker build) and verify it matches `Status:` in the saved `## Auto Run Result`.
+Read back the saved verification. For `built`, set the plan status with `mark --receipt-only` on tracker tickets or directly otherwise. Preserve an existing `done` in the plan without calling `mark`. Verify the frontmatter matches `Status:` in the saved `## Auto Run Result`.
 
 If version control is unavailable, proceed to HALT.
 
