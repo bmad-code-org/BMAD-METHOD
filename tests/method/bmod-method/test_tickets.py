@@ -682,6 +682,21 @@ covers = ["R2", "R3"]
         self.assertNotIn("assignee", text)
         self.assertIn('\ntracker_id: "41"\n', text)
 
+    def test_mirror_leaves_unchanged_tracker_fields_and_their_comments_alone(self):
+        self.write_store("github")
+        original = ticket("", 1, tracker_id='"41"', assignee="ann  # on call", tracker_status="review")
+        self.add("story-scaffold.md", original)
+        path = tk(self.epic) / "story-scaffold.md"
+        before = path.stat()
+        item = {"tracker_id": "41", "assignee": "ann", "tracker_status": "review"}
+        self.assertEqual(self.mirror([item]).returncode, 0)
+        self.assertEqual(path.read_text(encoding="utf-8"), original)
+        self.assertEqual(path.stat().st_ino, before.st_ino)
+        self.assertEqual(self.mirror([{**item, "tracker_status": "done"}]).returncode, 0)
+        self.assertEqual(
+            path.read_text(encoding="utf-8"), original.replace("tracker_status: review", "tracker_status: done")
+        )
+
     def test_a_tracker_id_alone_matches_only_the_ticket_that_carries_it(self):
         self.write_store("github")
         self.breakdown_epic(self.BREAKDOWN.replace('title = "Codes"', 'title = "Port SHOP-12 codes"'))
@@ -1106,7 +1121,7 @@ covers = ["R2", "R3"]
     def test_tracker_ids_resolve_across_epics_and_duplicates_collapse(self):
         pricing = self.pricing()
         self.add("story-contract.md", ticket("done", 1, tracker_id='"PRICE-1"'), pricing)
-        self.add("story-scaffold.md", ticket("draft", 1, after="[PRICE-1, 1.1, 1.01]"))
+        self.add("story-scaffold.md", ticket("draft", 1, after="[PRICE-1, price-1, 1.1, 1.01]"))
         out = self.next()
         self.assertEqual(out["ready_to_refine"][0]["after"], ["1.1"])
 
@@ -3726,7 +3741,7 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(init_tr["declared_ids"], ["CAP-1"])
         self.assertFalse(init_tr["clean"])
 
-        # 3. Program trace (`parent_trace_view`): unions child fm okrs + body okrs and catches unmapped child OKR.
+        # 3. Program trace combines child frontmatter and body OKRs and catches an unmapped child OKR.
         prog = self.make_container(
             self.root / "out" / "program-hardened",
             "program",
@@ -4342,6 +4357,16 @@ class FractalStoreAndMetadataTests(TreeCase):
         bad_row = next(x for x in tr_bad["plan_coverage"] if x["ref"] == "2")
         self.assertEqual(bad_row["missing_ids"], ["INV-1"])
         self.assertEqual(bad_row["missing_context"], ["docs/spec.md"])
+
+    def test_result_metadata_alone_cannot_cover_a_requirement(self):
+        (self.epic / "epic-cart.md").write_text(
+            "---\ntype: epic\n---\n# Cart\n\n## Requirements\n\n- REQ-01: Show prices.\n"
+        )
+        self.add("story-price.md", ticket("", 1).replace("[R1]", "[REQ-01]"))
+        self.add("story-price-result.md", "---\nticket: 1\nstatus: built\ncovers: [REQ-01]\n---\n# Verified\n")
+        trace = self.ok(run("trace", str(self.epic)))
+        self.assertEqual(trace["plan_coverage"][0]["missing_ids"], ["REQ-01"])
+        self.assertFalse(trace["clean"])
 
     def test_localized_proof_in_a_legacy_plan_still_requires_trace_ids(self):
         ep = self.root / "out/epic-prova"

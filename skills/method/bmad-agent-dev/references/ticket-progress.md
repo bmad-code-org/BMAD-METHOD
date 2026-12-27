@@ -14,6 +14,6 @@ Read the team's operations with `uv run "{project-root}/_bmad/method/scripts/rea
 
 For authorized progress on a published ticket, use `write` for the mapped board state (`in-progress` when starting, `review` when built). For blockers and handoffs use the team's comment or flag convention. Keep the result file local. Only the user or orchestrator accepts work as done.
 
-Query back and pipe verified changes to `mirror` as a JSON array, e.g. `[{"tracker_id":"SHOP-8","tracker_status":"review"}]`. When both states share a column, verify it and mirror the intended state. Skip redundant writes. Report any unconfirmed update as pending.
+Query back and pipe only changed fields to `mirror`, e.g. `[{"tracker_id":"SHOP-8","tracker_status":"review"}]`. Omit `after` when the same tickets still block the work. If both states share a column, verify it and mirror the intended state without rewriting the board. Report unconfirmed updates as pending.
 
 Before choosing the next story, refresh the relevant tracker states and dependencies, then run `next --synced`. In parallel builds the parent owns tracker updates and reports review only after integration checks. Tell workers to record local results only.

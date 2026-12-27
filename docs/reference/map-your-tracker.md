@@ -60,7 +60,7 @@ Sofia and Amelia use the same store settings. Updates happen during the steps yo
 
 - By default, Sofia offers to publish the entire approved breakdown once validated (`publication = "at_inception"`). If you prefer publishing each ticket only when work starts, ask `bmad-customize` to set `bmad-agent-po` publication to `on_start` (which writes `publication = "on_start"` under `[workflow]` in `_bmad/custom/bmad-agent-po.toml`).
 - On sync, Sofia compares the requested scope before changing files. She refreshes verified board state and assignment on matched tickets, reports missing or inaccessible items, and asks before importing issues, changing parents or resolving differences in titles, descriptions or dependencies.
-- On published stories, Amelia records progress locally, updates the tracker and checks the result. If review and active work share a column, a verified build can still unblock dependent stories. Acceptance stays separate.
+- On published stories, Amelia records progress locally, updates the tracker and checks the result. A local prerequisite such as `after: [1]` keeps its form when the tracker names the same ticket by its remote ID. If review and active work share a column, a verified build can still unblock dependent stories. Acceptance stays separate.
 
 ## Audit a Tracker
 

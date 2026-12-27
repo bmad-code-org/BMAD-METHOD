@@ -22,7 +22,7 @@ Amelia tests and reviews changes at your chosen depth. Builds from a ticket, spe
 - **Ticket `context:` & repo-native standards:** Reads the input, linked `context:`/`references:`/`companions:`/`sources:` docs, and relevant repo guides (`TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/`) if present (plus `AGENTS.md`, `REVIEW.md`, `CODE_REVIEW_GUIDELINES.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `.github/copilot-instructions.md`, and `.github/agents/` on `high`, reading modified rule files at `baseline_revision`). Keeps ticket content, `spec-*.md`, and intent files immutable (flagging contradictions interactively or halting `blocked` in `auto`).
 - **Local results** go beside the ticket or spec, or under `{initiative_folder}/` for outside inputs. Reuse the existing result or legacy plan. An orchestrated epic has a parent `epic-<slug>-result.md` beside its epic file.
 - **Verification** uses `workflow.verify_commands` or the relevant suite plus live checks for user-visible or cross-layer changes. Record `## Verification & AC Proof`, `## Review`, rulings and any checks left `NOT VERIFIED`.
-- **Tracker progress** uses `mark --receipt-only` for local build status. Amelia updates the published issue and mirrors its verified state. Acceptance stays separate.
+- **Tracker progress** uses `mark --receipt-only` for local build status. Amelia mirrors verified changes and preserves local references to unchanged prerequisites. Acceptance stays separate.
 
 ## Review, orchestration & knobs
 
