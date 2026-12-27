@@ -86,6 +86,7 @@ class BmodUtilsTests(unittest.TestCase):
             )
             agent = skills / "demo-agent"
             agent.mkdir()
+            (agent / "SKILL.md").touch()
             (agent / "bmod.toml").write_text(
                 '[skill]\nbmod = "bmod-demo"\nsource = "github:acme/demo/skills"\n',
                 encoding="utf-8",

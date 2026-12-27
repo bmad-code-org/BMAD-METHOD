@@ -172,14 +172,19 @@ class TestRoster(unittest.TestCase):
         col, idx, installed = rp.build_collective(AGENTS, [], self.GUESTS)
         self.assertEqual(installed, ["bmad-agent-analyst", "bmad-agent-pm"])
         self.assertEqual(col["pip"]["source"], "roster")
-        self.assertEqual(idx["amelia"], "bmad-agent-dev")
-        self.assertIs(col["bmad-agent-dev"]["installed"], False)
+        self.assertNotIn("amelia", idx)
+        self.assertNotIn("bmad-agent-dev", col)
 
-    def test_a_group_can_seat_a_guest_and_an_agent_whose_skill_is_absent(self):
+    def test_a_group_seats_the_guest_and_reports_the_missing_agent(self):
         col, idx, _ = rp.build_collective(AGENTS, [], self.GUESTS)
         detail = rp.group_detail({"id": "room", "members": ["analyst", "pip", "dev"]}, col, idx)
-        self.assertEqual([m["name"] for m in detail["members"]], ["Mary", "Pip", "Amelia"])
-        self.assertEqual(detail["unresolved"], [])
+        self.assertEqual([m["name"] for m in detail["members"]], ["Mary", "Pip"])
+        self.assertEqual(detail["unresolved"], ["dev"])
+
+    def test_failed_discovery_does_not_promote_configured_profiles_to_agents(self):
+        with mock.patch.object(rp, "_run_json", side_effect=[None, {"agents": AGENTS}]) as run:
+            self.assertEqual(rp.load_roster(Path("project"), Path("skill")), ({}, {}, [], False, []))
+        run.assert_called_once()
 
     def test_a_short_alias_two_codes_claim_resolves_to_neither(self):
         agents = {"bmad-agent-dev": {"name": "Amelia"}, "bmad-cis-agent-dev": {"name": "Devi"}}

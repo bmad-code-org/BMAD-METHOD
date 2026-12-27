@@ -2,18 +2,11 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Report the people and groups the installed modules offer.
+"""Discover installed agents, recurring characters and groups without running skills.
 
-A module's roster is `roster.toml` beside its `bmod.toml`, in the module
-record's folder. It lists members and the groups they form. Nothing is
-recorded under `_bmad`: the roster is whatever the installed modules offer
-right now, so adding or removing a skill changes it with no setup step.
-
-A member with `skill` is an agent, present only while that skill is installed;
-its name, title and icon follow the skill's customization. A member without
-`skill` is a guest, available to groups and never part of the default room.
-`[agents.<code>]` tables in the central config still apply on top, so a user's
-own agents and overrides keep working.
+An agent owns its persona in customize.toml. A skill or module record can
+also supply workflow.party_members and workflow.party_groups. Older modules
+may still provide roster.toml during an upgrade.
 
 Usage:
   uv run roster.py --skill <any installed skill> [--project-root P] [--root R ...]
@@ -34,10 +27,17 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
 from bmod_utils import ROSTER_NAME, Module, install_command, read_document, scan  # noqa: E402
-from config_utils import ConfigError, find_project_root, load_central_config, load_customization  # noqa: E402
+from config_utils import (  # noqa: E402
+    ConfigError,
+    find_bmad_roots,
+    find_project_root,
+    load_central_config,
+    load_customization_for_roots,
+)
 
 MEMBER_FIELDS = ("name", "icon", "title", "intro", "persona", "capabilities", "model")
 AGENT_FIELDS = ("name", "icon", "title")
+PERSONA_FIELDS = ("role", "identity", "communication_style")
 
 
 def _brief_intro(entry: dict[str, object]) -> str:
@@ -85,12 +85,14 @@ def brief_report(report: dict[str, object]) -> dict[str, object]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Report the members and groups the installed skills offer.")
     parser.add_argument("--skill", type=Path, help="an installed skill; the skills beside it are scanned")
-    parser.add_argument("--root", type=Path, action="append", default=[], help="a further skills root to scan")
+    parser.add_argument(
+        "--root", type=Path, action="append", default=[], help="active skills root, repeat in project-first order"
+    )
     parser.add_argument("--project-root", type=Path, help="project root holding _bmad/, for customization")
     parser.add_argument("--brief", action="store_true", help="emit a compact summary of live agents and groups")
     args = parser.parse_args(argv)
     try:
-        roots = ([args.skill.resolve().parent] if args.skill else []) + args.root
+        roots = args.root or ([args.skill.absolute().parent] if args.skill else [])
         if not roots:
             parser.error("give --skill or --root")
         project_root = args.project_root.resolve() if args.project_root else find_project_root()
@@ -113,16 +115,70 @@ def collect(roots: list[Path], project_root: Path | None = None) -> dict[str, ob
     skills = found.folders
     files: dict[tuple[str, str], dict[str, object]] = {}
 
-    for module in found.modules:
-        if (module.folder / ROSTER_NAME).exists():
-            record_file(files, problems, module)
-
     members: dict[str, dict[str, object]] = {}
     groups: dict[str, dict[str, object]] = {}
+    owners = {entry["skill"]: entry["module"] for entry in found.skills}
+    records = {module.folder.name: module.code for module in found.modules}
+    layers = (find_bmad_roots(project_root) or (project_root,)) if project_root else ()
+    contributions = []
+    for code, folder in skills.items():
+        path = folder / "customize.toml"
+        if not path.is_file() or not (folder / "SKILL.md").is_file():
+            continue
+        module = owners.get(code) or records.get(code, "")
+        try:
+            defaults = tomllib.loads(read_document(path, folder).decode("utf-8-sig"))
+            agent = defaults.get("agent")
+            workflow = defaults.get("workflow", {})
+            # Only the installed definition can declare an agent. An override cannot promote a utility.
+            specialist = (
+                isinstance(agent, dict)
+                and (code not in records or code in owners)
+                and any(field in agent for field in (*PERSONA_FIELDS, "principles", "dominion"))
+            )
+            # Party Mode applies its own scoped overrides after assembling the installed pool.
+            offers = (
+                code != "bmad-party-mode"
+                and isinstance(workflow, dict)
+                and ("party_members" in workflow or "party_groups" in workflow)
+            )
+            if not specialist and not offers:
+                continue
+            settings = load_customization_for_roots(layers, folder, defaults=defaults)
+            if specialist:
+                members[code] = agent_profile(code, module, settings["agent"])
+            if offers:
+                contributions.append((code, module, settings["workflow"]))
+        except (ConfigError, OSError, ValueError, RuntimeError) as error:
+            problems.append({"kind": "customization", "skill": code, "problem": f"{code}: {error}"})
+
+    # Reserve real agent IDs before considering any skill's characters.
+    for code, module, workflow in contributions:
+        path = f"{code}/customize.toml"
+        if not isinstance(workflow, dict):
+            problems.append({"kind": "customization", "problem": f"{path}: workflow must be a table"})
+            continue
+        for member in listed(workflow, "party_members", problems, module, path):
+            add_member(members, problems, member, module, path)
+        for group in listed(workflow, "party_groups", problems, module, path):
+            add_group(groups, problems, group, module, path)
+
+    # A migrated module can still have a leftover roster on disk after an upgrade.
+    migrated = {code for code, _, _ in contributions}
+    for module in found.modules:
+        if module.folder.name not in migrated and (module.folder / ROSTER_NAME).exists():
+            record_file(files, problems, module)
+
     for (code, path), file in sorted(files.items()):
         source = file["module"].table.get("update_source")
         for member in listed(file["data"], "members", problems, code, path):
-            add_member(members, problems, member, code, path, source, skills, project_root)
+            if (
+                isinstance(member, dict)
+                and isinstance(member.get("skill"), str)
+                and members.get(member["skill"], {}).get("source") == "skill"
+            ):
+                continue
+            add_member(members, problems, member, code, path, source, skills, layers)
         for group in listed(file["data"], "groups", problems, code, path):
             add_group(groups, problems, group, code, path)
 
@@ -168,9 +224,9 @@ def add_member(
     member: object,
     module: str,
     path: str,
-    source: object,
-    skills: dict[str, Path],
-    project_root: Path | None,
+    source: object = None,
+    skills: dict[str, Path] | None = None,
+    layers: tuple[Path, ...] = (),
 ) -> None:
     code = member.get("code") if isinstance(member, dict) else None
     if not isinstance(code, str) or not code:
@@ -189,11 +245,17 @@ def add_member(
         if isinstance(member.get(field), str):
             entry[field] = member[field]
     skill = member.get("skill")
-    if isinstance(skill, str) and skill:
+    if skills is not None and isinstance(skill, str) and skill:
         entry["skill"] = skill
-        entry["installed"] = skill in skills
+        entry["installed"] = skill in skills and (skills[skill] / "SKILL.md").is_file()
         if entry["installed"]:
-            entry.update(agent_identity(skills[skill], project_root))
+            if (skills[skill] / "customize.toml").is_file():
+                try:
+                    agent = load_customization_for_roots(layers, skills[skill]).get("agent", {})
+                    if isinstance(agent, dict):
+                        entry.update(identity_fields(agent))
+                except (ConfigError, OSError) as error:
+                    problems.append({"kind": "customization", "skill": skill, "problem": str(error)})
         else:
             command = install_command(source, skill)
             if command:
@@ -202,19 +264,36 @@ def add_member(
     members[code] = entry
 
 
-def agent_identity(skill_dir: Path, project_root: Path | None) -> dict[str, str]:
-    """The name, title and icon the agent actually answers to, after any customization."""
-    try:
-        agent = load_customization(project_root, skill_dir).get("agent", {})
-    except (ConfigError, OSError):
-        return {}
-    if not isinstance(agent, dict):
-        return {}
-    # An explicit empty icon disables the roster default.
+def identity_fields(agent: dict) -> dict[str, str]:
     return {
         field: agent[field]
         for field in AGENT_FIELDS
         if isinstance(agent.get(field), str) and (field == "icon" or agent[field])
+    }
+
+
+def agent_profile(code: str, module: str, agent: dict) -> dict[str, object]:
+    """Project only the fields a speaker can use. Startup instructions and facts stay with the skill."""
+    if not isinstance(agent, dict) or not isinstance(agent.get("name"), str) or not agent["name"].strip():
+        raise ValueError("expected [agent] with a name")
+    fields = identity_fields(agent)
+    role = agent.get("role")
+    specialty = role.strip().split(". ", 1)[0].rstrip(".") if isinstance(role, str) else ""
+    title = fields.get("title", code)
+    parts = [agent.get(field) for field in PERSONA_FIELDS]
+    principles = agent.get("principles", [])
+    if isinstance(principles, list):
+        parts.extend(principles)
+    persona = "\n".join(part.strip() for part in parts if isinstance(part, str) and part.strip())
+    return {
+        "code": code,
+        "skill": code,
+        "module": module,
+        "source": "skill",
+        "installed": True,
+        **fields,
+        "intro": f"{title}. {specialty}." if specialty else title,
+        "persona": persona,
     }
 
 
@@ -233,7 +312,12 @@ def add_group(
             }
         )
         return
-    groups[group_id] = {**group, "module": module}
+    cast = group.get("members", [])
+    if not isinstance(cast, list) or any(not isinstance(item, str) or not item.strip() for item in cast):
+        problems.append({"kind": "group", "problem": f"{path}: group {group_id!r} needs a list of member codes"})
+        return
+    fields = ("id", "name", "scene", "members", "memory")
+    groups[group_id] = {**{key: group[key] for key in fields if key in group}, "module": module}
 
 
 def apply_central_agents(
@@ -242,15 +326,7 @@ def apply_central_agents(
     problems: list[dict[str, object]],
     project_root: Path | None,
 ) -> None:
-    """Lay the central config's [agents.<code>] tables over the scan.
-
-    This is how a user adds an agent of their own or describes one further, and
-    how an install made before rosters existed keeps the agents it recorded.
-    An entry for a roster agent whose skill is gone is skipped: the old
-    installer recorded it and nothing removed it when the skill went. For a
-    roster agent the roster and the skill's customization decide name, title,
-    icon and module, so a recorded default never undoes a customized name.
-    """
+    """Preserve earlier custom characters without treating config as evidence of installation."""
     if project_root is None:
         return
     try:
@@ -270,16 +346,17 @@ def apply_central_agents(
     for code, info in configured.items():
         if not isinstance(info, dict) or members.get(code, {}).get("installed") is False:
             continue
-        entry = agents.setdefault(code, {"code": code, "source": "config"})
-        settled = (
-            {"module", *(field for field in AGENT_FIELDS if field in entry)} if entry["source"] == "roster" else set()
-        )
-        for field, value in info.items():
-            if field in settled:
+        entry = agents.get(code)
+        if entry is None:
+            if code in members or info.get("skill") or info.get("module"):
                 continue
-            # Older installs recorded the persona paragraph as `description`.
-            target = "persona" if field == "description" and "persona" not in info else field
-            entry[target] = value
+            entry = members[code] = {"code": code, "source": "config"}
+        for field in (*MEMBER_FIELDS, "team"):
+            value = info.get(field)
+            if field == "persona" and value is None:
+                value = info.get("description")
+            if isinstance(value, str):
+                entry.setdefault(field, value)
         entry.setdefault("name", code)
 
 

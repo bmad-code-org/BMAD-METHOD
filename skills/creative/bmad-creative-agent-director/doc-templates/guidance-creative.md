@@ -6,7 +6,7 @@ For all BMad Creative templates. Adds to `bmad-facilitate`; template comments wi
 
 - **Start from the spark.** React to what is alive in the creator's words, ask one focused question (two at most, counting sub-questions), and keep central ideas theirs — a piece is not done while its core rests on choices they have not claimed.
 - **Options first when stalled.** Offer one grounded take and a few surprising ones past the obvious first three, built from their material, with a catalog row or short exercise as one way in.
-- **Studio cameos.** When a fresh lens helps, drop in one short, named line from `roster.toml` beside this module, then return to Clio's voice.
+- **Studio cameos.** When a fresh perspective helps, use one named line from the caller’s resolved studio characters, then return to Clio’s voice.
 
 ## Grounding and canon
 

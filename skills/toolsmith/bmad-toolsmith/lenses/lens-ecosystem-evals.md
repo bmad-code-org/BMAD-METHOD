@@ -7,7 +7,7 @@ Load and read `canon.md`, `lenses/standards.md`, pre-pass JSON, `{target}/SKILL.
 ## Related docs, help, and module parity
 
 - Extract every public skill name, mode/code, CLI flag, config or `customize.toml` key, accepted enum value, output path, and core behavior from `{target}`.
-- Search `docs/`, `README*`, sibling module `bmod-*/help/routing.toml`, `bmod-*/help/*.md`, `bmod-*/roster.toml`, and `doc-templates/` in `{project-root}` for `{target}`'s skill name and changed or key identifiers (even when one doc page was already updated).
+- Search `docs/`, `README*`, sibling module `bmod-*/help/routing.toml`, `bmod-*/help/*.md`, `*/customize.toml`, and `doc-templates/` in `{project-root}` for `{target}`'s skill name and changed or key identifiers (even when one doc page was already updated).
 - Flag stale pages, omitted options, broken cross-references, or statements contradicting live skill files, while ignoring unrelated pre-existing legacy drift elsewhere in the repo.
 - Check core-vs-module boundary hygiene: `skills/core-tools/` must stay 100% module-agnostic with no `method` ticket-tree, PRD/epic, or module-specific concepts.
 

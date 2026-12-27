@@ -570,6 +570,12 @@ class PathRuleTests(ValidatorCase):
         (self.skills / "bmod-method" / "roster.toml").unlink()
         self.assertEqual(self.problems(), "")
 
+    def test_party_group_members_must_be_a_list(self):
+        write(
+            self.skills / "bmad-fixture-a" / "customize.toml", '[[workflow.party_groups]]\nid="lab"\nmembers="guest"\n'
+        )
+        self.assertIn("group 'lab' needs a list of member codes", self.problems())
+
     def test_roster_symlink(self):
         target = self.skills / "bmod-method" / "roster.toml"
         target.unlink()

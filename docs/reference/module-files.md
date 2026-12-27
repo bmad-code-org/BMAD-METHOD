@@ -1,6 +1,6 @@
 ---
 title: Module Files
-description: 'The files that make a BMad module: bmod.toml, roster.toml, retired.toml, migration files, and help, with every key and rule.'
+description: 'The files that make a BMad module: bmod.toml, customize.toml, retired.toml, migration files, and help, with every key and rule.'
 sidebar:
   order: 4
 ---
@@ -16,7 +16,7 @@ Use this page for the exact keys in a module's files. For what a module is and h
 | `help/routing.toml` | In the record folder | In the skill's folder |
 | `help/<topic>.md` | Record folder (cross-cutting) or skill folder (skill-specific) | In the skill's folder |
 | `SKILL.md` | The record has a stub redirecting to `bmad setup <code>` | The skill's own |
-| `roster.toml`, `retired.toml`, `migration-<n>.toml` | In the record folder | Beside `bmod.toml` |
+| `retired.toml`, `migration-<n>.toml` | In the record folder | Beside `bmod.toml` |
 
 `bmad` finds a module by its `[bmod]` table. Validation requires a multi-skill record folder to be named `bmod-<code>`, while a single-skill module keeps the skill's name.
 
@@ -177,27 +177,30 @@ post_install_message = ""
 
 Skills read saved setup answers through BMad's config resolver using dotted keys such as `modules.acme.release_folder`, so you do not have to parse TOML files manually. Smithy wires those lookups in for you when building a module, and you can inspect the script under `_bmad/scripts/resolve_config.py` if you need exact flags.
 
-## `roster.toml`
+## Agents and recurring characters
 
-Required whenever a module includes an agent so `bmad`, `bmad-party-mode`, `bmad-forge-idea`, and `bmad-advanced-elicitation` know who is available. A member with `skill` is an installed agent; a member without `skill` is a guest available only inside groups. `intro` is the line the agent says in the tour:
+BMad discovers an agent from its installed skill’s `[agent]` definition in `customize.toml`. The agent’s name, icon, title, role, identity, communication style and principles reflect team and personal overrides. Joining a discussion runs no startup actions and loads no fact files.
+
+Any skill can offer a recurring character, even if the skill has no agent. Put the following in the skill’s `customize.toml`. The skill can use its own characters directly. Party Mode discovers them when installed.
 
 ```toml
-[[members]]
-code = "acme-agent-scout"
-skill = "acme-agent-scout"
-name = "Scout"
-icon = "🔭"
-title = "Release Scout"
-intro = "I'm Scout. Ask me what is ready to release."
-persona = "Two sentences describing how this agent thinks and speaks."
+[[workflow.party_members]]
+code = "release-critic"
+name = "Reese"
+title = "Release critic"
+persona = "Asks what could fail after an upgrade and how to recover."
 
-[[groups]]
+[[workflow.party_groups]]
 id = "release-team"
 name = "Release Team"
 scene = "A release readiness meeting."
-members = ["acme-agent-scout"]
+members = ["acme-agent-scout", "release-critic"]
 memory = false
 ```
+
+Use skill IDs for agents and unique codes for characters. A module can put a shared party in its record folder’s `customize.toml`. Use an invitation or named group to include a character. The default room contains installed agents. A personal or team Party Mode override can change someone’s voice for a discussion.
+
+When migrating from `roster.toml`, keep agent settings on their skills. Move guests to `[[workflow.party_members]]` and groups to `[[workflow.party_groups]]`, retaining codes and IDs so existing parties and their memories still resolve.
 
 ## `retired.toml`
 
@@ -240,7 +243,7 @@ Help has two structured pieces read by the `bmad` skill via `knowledge.py`:
 
 ## Validate
 
-Ask Smithy (`bmad-toolsmith`) to validate your module before releasing it. Manifest validation supports both flat repositories (`skills/<skill>/bmod.toml`) and multi-module grouped repositories (`skills/<module>/<skill>/bmod.toml`, where each module's skills sit one level down under `skills/` and install flat under their skill names), checking manifest schemas, module membership, SemVer rules (rejecting `-dev` prereleases and `+build` metadata), retired names, help topics, and `roster.toml`. If you are wiring validation into CI, inspect `skills/core-tools/bmad/scripts/validate_manifests.py` in the repository for its CLI arguments.
+Ask Smithy (`bmad-toolsmith`) to validate your module before releasing it. Manifest validation supports both flat repositories (`skills/<skill>/bmod.toml`) and multi-module grouped repositories (`skills/<module>/<skill>/bmod.toml`, where each module's skills sit one level down under `skills/` and install flat under their skill names), checking manifest schemas, module membership, SemVer rules (rejecting `-dev` prereleases and `+build` metadata), retired names, help topics and party definitions. If you are wiring validation into CI, inspect `skills/core-tools/bmad/scripts/validate_manifests.py` in the repository for its CLI arguments.
 
 ## Check an Installed Catalog
 

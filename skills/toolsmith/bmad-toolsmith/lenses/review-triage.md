@@ -8,7 +8,7 @@ Check coverage per member. Check record-only folders separately under `structure
 
 - `cold-consumer`: each member’s `SKILL.md` plus every reachable skill file it loads (excluding intentionally withheld review-standard files when reviewing `bmad-toolsmith`; note unreachable prompt files as findings rather than lens failures).
 - `craft`: every `entry`, `prompt`, and model-read asset in `prepass.py`'s `files[]`, plus `customize.toml` for agents.
-- `structure`: every `entry`, `prompt`, and model-read asset in `prepass.py`'s `files[]`, plus `customize.toml`, `bmod.toml`, `help/routing.toml`, `roster.toml` and files in `doc-templates/` wherever present in the skill or record.
+- `structure`: every `entry`, `prompt`, and model-read asset in `prepass.py`'s `files[]`, plus `customize.toml`, `bmod.toml`, `help/routing.toml` and files in `doc-templates/` wherever present in the skill or record.
 - `scripts-and-tests`: every file under `{target}/scripts/` and matching files in `tests_dir`.
 - `ecosystem-and-evals`: `{target}/SKILL.md`, matching `evals_dir` files (when present), and searched doc/help/sibling paths.
 

@@ -22,8 +22,7 @@ What it returns (JSON, stdout):
 
 Discovery is best-effort and never blocks the forge. The installed roster
 comes from `_bmad/scripts/roster.py`, the same source `bmad-party-mode` uses,
-so both skills see the same room; the `[agents]` table of the central config
-is the fallback for a project set up before rosters existed. Custom personas/parties come from
+so both skills see the same room. Custom personas/parties come from
 `bmad-party-mode`'s resolved customization when that skill is found beside
 this one, else from the user's override TOMLs read directly. Anything that
 can't be resolved is simply omitted and flagged, never fatal.
@@ -92,16 +91,17 @@ def _scripts_dir(project_root: Path, skill_root: Path) -> Path:
     return project_root / "_bmad" / "scripts"
 
 
-def load_roster(project_root: Path, skill_root: Path):
+def load_roster(project_root: Path, skill_root: Path, roots=()):
     """(agents, guests, groups, resolved_ok) from the skills installed beside this one.
 
     agents are {code: entry} for the default room. guests are the other
     roster members, available by name or through a group, as in party mode.
     """
     scripts = _scripts_dir(project_root, skill_root)
-    data = _run_json(
-        [sys.executable, str(scripts / "roster.py"), "--skill", str(skill_root), "--project-root", str(project_root)]
-    )
+    cmd = [sys.executable, str(scripts / "roster.py"), "--skill", str(skill_root), "--project-root", str(project_root)]
+    for root in roots:
+        cmd.extend(["--root", str(root)])
+    data = _run_json(cmd)
     if data is not None:
         agents = data.get("agents", {})
         members = data.get("members", {})
@@ -113,26 +113,7 @@ def load_roster(project_root: Path, skill_root: Path):
             if code not in agents and isinstance(member, dict)
         }
         return agents, guests, groups if isinstance(groups, list) else [], True
-    agents, resolved = load_config_agents(project_root)
-    return agents, {}, [], resolved
-
-
-def load_config_agents(project_root: Path):
-    """The central config's [agents] table as {code: entry}. (dict, resolved_ok).
-
-    The core resolver may emit agents as a dict keyed by code or as an array
-    of tables (depending on how the layers merged); normalize both to a dict.
-    """
-    script = project_root / "_bmad" / "scripts" / "resolve_config.py"
-    data = _run_json([sys.executable, str(script), "--project-root", str(project_root), "--key", "agents"])
-    if data is None:
-        return {}, False
-    agents = data.get("agents", {}) or {}
-    if isinstance(agents, list):
-        agents = {a["code"]: a for a in agents if isinstance(a, dict) and a.get("code")}
-    elif not isinstance(agents, dict):
-        agents = {}
-    return agents, True
+    return {}, {}, [], False
 
 
 def merge_groups(roster_groups: list, custom_groups: list) -> list:
@@ -144,13 +125,13 @@ def merge_groups(roster_groups: list, custom_groups: list) -> list:
     return list(merged.values())
 
 
-def find_party_skill(project_root: Path, skill_root: Path):
+def find_party_skill(project_root: Path, skill_root: Path, roots=()):
     """Locate the installed bmad-party-mode skill dir, or None.
 
     Skills install as siblings, so the party skill is almost always next to
     this one. A couple of common install roots cover the rest.
     """
-    candidates = [
+    candidates = [root / PARTY_SKILL for root in roots] or [
         skill_root.parent / PARTY_SKILL,
         project_root / ".claude" / "skills" / PARTY_SKILL,
         project_root / "_bmad" / "skills" / PARTY_SKILL,
@@ -265,7 +246,7 @@ def build_pool(agents: dict, party_members: list, guests: dict | None = None):
         installed_codes.append(code)
 
     for code, info in (guests or {}).items():
-        if _bad_member(code, info.get("name")):
+        if info.get("installed") is False or _bad_member(code, info.get("name")):
             continue
         entry = {"code": code, "source": "roster"}
         for field in ("name", "icon", "title", "persona", "capabilities", "model"):
@@ -330,16 +311,17 @@ def resolve_parties(groups, pool, index):
 
 def main():
     ap = argparse.ArgumentParser(description="Resolve forge personas and parties.")
+    ap.add_argument("--root", action="append", type=Path, default=[], help="Active skills folder, project first")
     ap.add_argument("--project-root", required=True)
     ap.add_argument("--skill", required=True, help="Path to the bmad-forge-idea skill dir")
     args = ap.parse_args()
 
     project_root = Path(args.project_root).resolve()
-    skill_root = Path(args.skill).resolve()
+    skill_root = Path(args.skill).absolute()
 
-    agents, guests, roster_groups, agents_ok = load_roster(project_root, skill_root)
+    agents, guests, roster_groups, agents_ok = load_roster(project_root, skill_root, args.root)
 
-    party_skill = find_party_skill(project_root, skill_root)
+    party_skill = find_party_skill(project_root, skill_root, args.root)
     if party_skill is not None:
         workflow = load_party_workflow(project_root, party_skill)
     else:

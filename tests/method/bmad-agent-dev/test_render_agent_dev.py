@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -115,11 +116,13 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertFalse((snap / "references" / "review.md").exists())
         self.assertFalse((snap / "references" / "review-low.md").exists())
 
-        # workflow.md links to compiled snapshot references (never raw source paths) and omits empty persona fields.
+        # Interactive work and discussions share the developer's defaults.
         self.assertIn("# Amelia — Developer", wf_text)
         self.assertIn("👩🏻‍💻", wf_text)
-        for omitted in ("Role:", "Identity:", "Style:", "Principles:"):
-            self.assertNotIn(omitted, wf_text)
+        agent = tomllib.loads((DEV_SKILL / "customize.toml").read_text(encoding="utf-8"))["agent"]
+        for key in ("role", "identity", "communication_style"):
+            self.assertIn(agent[key], wf_text)
+        self.assertNotIn("Principles:", wf_text)
         for p in (build_path, orchestrated_path, refactor_path, simplify_path, debug_path, test_e2e_path):
             self.assertIn(p.as_posix(), wf_text)
             self.assertNotIn((DEV_SKILL / "references" / p.name).as_posix(), wf_text)

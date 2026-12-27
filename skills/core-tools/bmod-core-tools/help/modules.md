@@ -22,7 +22,7 @@ To switch active work, ask BMad to select a folder under the output root. The pr
 | Stub skill & `help/routing.toml` | Marks the record as installable and provides routing metadata, rules, and optional cross-module slots for `bmad` Help. |
 | `help/<topic>.md` | Cross-cutting frontmatter-indexed topic guides retrieved on demand via `knowledge.py`. |
 | `doc-templates/` | Optional `bmad-facilitate` templates owned by the module (`agents:` wires them to owning personas). |
-| `roster.toml` | Required whenever a module ships agents (optional otherwise); defines agent members, non-skill guests, and party groups. |
+| `customize.toml` | Agents contribute their resolved `[agent]` personality. Any skill can supply `workflow.party_members` and `workflow.party_groups`. |
 | `retired.toml` & `migration-<n>.toml` | Optional upgrade metadata for retiring/renaming old skills (`bmad setup`) and running version migrations (`bmad migrate`). |
 
 ## Composition shapes

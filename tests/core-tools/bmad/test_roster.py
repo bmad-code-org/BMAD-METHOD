@@ -38,6 +38,7 @@ members = ["demo-agent-ann", "demo-agent-bob", "guest"]
 def write_skill(root: Path, name: str, *, bmod: str = "bmod-demo") -> Path:
     folder = root / name
     folder.mkdir(parents=True)
+    (folder / "SKILL.md").touch()
     (folder / "bmod.toml").write_text(f'[skill]\nbmod = "{bmod}"\nsource = "{SOURCE}"\n', encoding="utf-8")
     return folder
 
@@ -133,6 +134,7 @@ class RosterTests(unittest.TestCase):
     def test_a_single_skill_module_is_its_own_member(self):
         folder = self.skills / "demo-agent-ann"
         folder.mkdir(parents=True)
+        (folder / "SKILL.md").touch()
         (folder / "bmod.toml").write_text(
             f'[bmod]\ncode = "solo"\nversion = "1.0.0"\nupdate_source = "{SOURCE}"\n\n[skill]\n',
             encoding="utf-8",
@@ -178,13 +180,15 @@ class RosterTests(unittest.TestCase):
             sorted(problem["kind"] for problem in report["problems"]), ["group", "member", "member", "member"]
         )
 
-    def test_central_config_agents_are_laid_over_the_scan(self):
+    def test_custom_config_without_an_installed_skill_remains_invitable(self):
         write_module(self.skills, ("demo-workflow",))
         (self.project / "_bmad").mkdir()
         (self.project / "_bmad" / "config.toml").write_text(
             '[agents.my-agent]\nname = "Mine"\ndescription = "From before rosters."\n', encoding="utf-8"
         )
-        agent = roster.collect([self.skills], self.project)["agents"]["my-agent"]
+        report = roster.collect([self.skills], self.project)
+        self.assertNotIn("my-agent", report["agents"])
+        agent = report["members"]["my-agent"]
         self.assertEqual((agent["name"], agent["persona"], agent["source"]), ("Mine", "From before rosters.", "config"))
 
     def test_a_recorded_agent_whose_skill_was_removed_stays_out_of_the_default_room(self):

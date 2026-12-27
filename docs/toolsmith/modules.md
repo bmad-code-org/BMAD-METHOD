@@ -26,7 +26,7 @@ Once installed, `bmad setup <code>` reads the record in place without merging in
 | `bmad setup` and `bmad status` check the source repository for newer versions | You track updates manually |
 | Other skills can declare required or recommended dependencies with minimum versions | Dependencies can only be named informally |
 | `retired.toml` lets setup clean up renamed or removed skills and migrate `_bmad/custom/` overrides | Old skill folders and custom overrides remain behind |
-| `roster.toml` exposes your agents to `bmad` and `bmad-party-mode` | Multi-agent party mode leaves your agent out |
+
 
 An unregistered plain skill still works in your AI tool and can still read BMad config and customization if BMad is set up in the project.
 
@@ -40,7 +40,7 @@ Tell Smithy who will use the skill. If your project or your audience uses BMad, 
 | Member of a module | A small `bmod.toml` points to a shared `bmod-<code>` record | You are building or extending a multi-skill module |
 | Unregistered skill | No `bmod.toml` | You prefer a standalone skill or nobody using it needs BMad integration |
 
-When you describe several skills that ship together, Smithy settles a module plan during discovery before he builds any member: the module code and folder, each member's shape, shared setup questions, agent roster, and build order. He writes the `bmod-<code>` record with the first member and attaches each subsequent skill as it is built.
+When you describe several skills that ship together, Smithy settles a module plan during discovery before he builds any member: the module code and folder, each member's shape, shared setup questions, named parties and build order. He writes the `bmod-<code>` record with the first member and attaches each subsequent skill as it is built.
 
 If you start with one skill and expect to add more later, Smithy builds it as a single-skill module using your planned module code and prefix so nothing has to be renamed later. When the second skill arrives (through a new build or [package mode](modes.md#package)), he moves the shared record into a `bmod-<code>` folder automatically.
 
@@ -58,7 +58,7 @@ A **multi-skill module** adds a sibling record folder named `bmod-<code>` beside
 | `bmod.toml` | Code, version, update source, member list, dependencies, setup questions, and install messages |
 | `help/routing.toml` | Compact module rules, entry/state routes, and optional cross-module `[[slots]]` for Turn-1 routing |
 | `help/<topic>.md` | Frontmatter-indexed deep topic guides retrieved on demand via `--search` or `--topic` |
-| `roster.toml` | Agent personas and multi-agent rooms available to `bmad` and `bmad-party-mode` |
+| `customize.toml` (optional) | Named parties shared by the module |
 | `retired.toml` | Renamed or removed skills so setup can clean up stale files safely |
 
 Each member skill keeps its own small `bmod.toml` naming the record and any skill-specific dependencies. A skill belongs to one module; any skill it calls from another module is listed as a dependency rather than a member.
@@ -77,7 +77,7 @@ Split into multiple agents when capabilities serve distinct roles or workflows, 
 
 Each memory agent keeps its own private memory, while multiple agents in the same module can share common artifacts through workspace folders. For example, in a content module with podcast, video, and blog agents, one agent can own a writable `brand/` folder while the other two read from that same folder. See [Shared Workspace Folders (Dominion)](agents-with-memory.md#shared-workspace-folders-dominion).
 
-A module can also declare named multi-agent groups in `roster.toml` for `bmad-party-mode`; setting `memory = true` on a group lets that room remember insights across sessions.
+Installed agents appear automatically in Party Mode. A skill can supply [recurring characters and named parties](../reference/module-files.md#agents-and-recurring-characters) in `customize.toml`. Set `memory = true` for a party that remembers insights across sessions.
 
 ### Modules That Extend Another
 

@@ -1790,7 +1790,9 @@ def has_matching_custom_rule(custom_dir: Path, skill_name: str, *, project_root:
     return False
 
 
-def load_customization_for_roots(project_roots: Iterable[Path], skill_dir: Path) -> dict[str, Any]:
+def load_customization_for_roots(
+    project_roots: Iterable[Path], skill_dir: Path, *, defaults: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Load effective customization across ordered `_bmad/` roots and project-local cross-skill rules.
 
     Precedence (lowest -> highest):
@@ -1800,7 +1802,8 @@ def load_customization_for_roots(project_roots: Iterable[Path], skill_dir: Path)
     """
     roots = tuple(project_roots)
     skill_name = skill_dir.name
-    defaults = load_toml(skill_dir / "customize.toml", required=True)
+    if defaults is None:
+        defaults = load_toml(skill_dir / "customize.toml", required=True)
     layers: list[dict[str, Any]] = [defaults]
     anchor_outer = len(roots) > 1
     inner_root = roots[-1] if roots else None

@@ -12,7 +12,7 @@ Use `{workflow.output_dir}/{workflow.output_folder_name}/`, dropping an unset in
 
 ### Independent readers
 
-When permitted, run the selected methods in parallel in separate fresh sessions, one reader per voice for panels. For a named installed persona use `uv run "{project-root}/_bmad/scripts/roster.py" --skill "{skill-root}" --project-root "{project-root}"`. If isolation is unavailable or declined, disclose that you are checking locally. Cover the selected challenges in up to two passes unless the user requests more. Offer a reusable brief if independent review still matters.
+When permitted, run the selected methods in parallel in separate fresh sessions, one reader per voice for panels. For a named installed persona use `uv run "{project-root}/_bmad/scripts/roster.py" --root "<each active skills folder, project first>" --skill "{skill-root}" --project-root "{project-root}"`. If isolation is unavailable or declined, disclose that you are checking locally. Cover the selected challenges in up to two passes unless the user requests more. Offer a reusable brief if independent review still matters.
 
 Give each reader only the target (quote short text or name the file and section), fixed structure, purpose, audience, constraints, settled choices and rejected alternatives, plus its method's name, gist and form. Omit your defense of the draft and the other critiques.
 

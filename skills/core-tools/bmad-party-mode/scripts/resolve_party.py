@@ -12,6 +12,7 @@ by `_bmad/scripts/roster.py`) with the user's custom `party_members` and
     `default_party` group if one is configured, else the whole collective.
     Other groups come back as names only, so nothing you aren't using is
     loaded into the party.
+  * --member NAME — resolve just the invited agent or recurring character.
   * --list-groups — just id + name + size for every configured group. The
     cheap menu for "which room?", with no member detail.
   * --party <id> — full member detail for one chosen group, on demand
@@ -25,9 +26,8 @@ resolves to any existing member's code, alias, or name overrides it), so the
 orchestrator consumes a resolved roster instead of re-deriving it every session.
 
 Stdlib only (Python 3.11+ for tomllib). Shells out to the project's roster.py
-and resolve_customization.py. An install whose `_bmad/scripts` predates
-roster.py falls back to the `[agents]` table resolve_config.py returns, and a
-missing customization resolver falls back to reading customize.toml directly.
+and resolve_customization.py. If the customization resolver is missing,
+read customize.toml directly. Only installed skills can fill the default room.
 
   resolve_party.py --project-root P --skill S
   resolve_party.py --project-root P --skill S --list-groups
@@ -82,7 +82,7 @@ def _scripts_dir(project_root: Path, skill_root: Path) -> Path:
     return project_root / "_bmad" / "scripts"
 
 
-def load_roster(project_root: Path, skill_root: Path):
+def load_roster(project_root: Path, skill_root: Path, roots=()):
     """(agents, guests, groups, resolved, problems) from the skills installed beside this one.
 
     agents are {code: entry} for the default room; guests are roster members
@@ -90,20 +90,18 @@ def load_roster(project_root: Path, skill_root: Path):
     roster.py could not use, so a missing agent or room is explained.
     """
     scripts = _scripts_dir(project_root, skill_root)
-    data = _run_json(
-        [sys.executable, str(scripts / "roster.py"), "--skill", str(skill_root), "--project-root", str(project_root)]
-    )
+    cmd = [sys.executable, str(scripts / "roster.py"), "--skill", str(skill_root), "--project-root", str(project_root)]
+    for root in roots:
+        cmd.extend(["--root", str(root)])
+    data = _run_json(cmd)
     if data is not None:
         agents = data.get("agents", {}) or {}
-        guests = {code: m for code, m in (data.get("members", {}) or {}).items() if code not in agents}
+        guests = {
+            code: m for code, m in (data.get("members", {}) or {}).items() if code not in agents and isinstance(m, dict)
+        }
         problems = [p.get("problem", "") for p in data.get("problems", []) or [] if isinstance(p, dict)]
         return agents, guests, data.get("groups", []) or [], True, [p for p in problems if p]
-    data = _run_json(
-        [sys.executable, str(scripts / "resolve_config.py"), "--project-root", str(project_root), "--key", "agents"]
-    )
-    if data is None:
-        return {}, {}, [], False, []
-    return data.get("agents", {}) or {}, {}, [], True, []
+    return {}, {}, [], False, []
 
 
 def merge_groups(roster_groups: list, custom_groups: list) -> list:
@@ -172,8 +170,8 @@ def _alias(code: str) -> str:
 def build_collective(agents: dict, party_members: list, guests: dict | None = None):
     """One pool keyed by code. Custom members override matching installed agents.
 
-    `guests` are roster members that are not installed agents: a module's extra
-    personas, or an agent whose skill is absent. They join the pool so a group
+    `guests` are roster members that are not installed agents: recurring
+    characters supplied by skills or user settings. They join the pool so a group
     can seat them, and never the default room.
 
     Returns (collective, index, installed_codes):
@@ -207,7 +205,7 @@ def build_collective(agents: dict, party_members: list, guests: dict | None = No
                 del index[alias]
         name = entry.get("name")
         if name:
-            index[name.lower()] = code
+            index.setdefault(name.lower(), code)
 
     for code, info in agents.items():
         if _bad_member(code, info.get("name")):
@@ -231,15 +229,13 @@ def build_collective(agents: dict, party_members: list, guests: dict | None = No
         installed_codes.append(code)
 
     for code, info in (guests or {}).items():
-        if _bad_member(code, info.get("name")):
+        if info.get("installed") is False or _bad_member(code, info.get("name")):
             continue
         entry = {"code": code, "source": "roster"}
-        for field in ("name", "icon", "title", "persona", "capabilities", "model", "module", "skill", "install"):
+        for field in ("name", "icon", "title", "persona", "capabilities", "model", "module"):
             if info.get(field):
                 entry[field] = info[field]
         entry.setdefault("name", code)
-        if info.get("installed") is False:
-            entry["installed"] = False
         register(code, entry)
 
     for m in party_members if isinstance(party_members, list) else []:
@@ -358,10 +354,12 @@ def check_codes(requested_codes, collective, index):
 
 def build_parser():
     ap = argparse.ArgumentParser(description="Resolve the party-mode roster, lazily.")
+    ap.add_argument("--root", action="append", type=Path, default=[], help="Active skills folder, project first")
     ap.add_argument("--project-root", required=True)
     ap.add_argument("--skill", required=True, help="Path to the bmad-party-mode skill dir")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--party", "--group", dest="party", help="Resolve full detail for this group id")
+    mode.add_argument("--member", help="Invite an installed agent or character by name or code")
     mode.add_argument("--list-groups", action="store_true", help="Group names only")
     mode.add_argument(
         "--check-codes",
@@ -389,10 +387,10 @@ def main():
         args.check_codes = deduped
 
     project_root = Path(args.project_root).resolve()
-    skill_root = Path(args.skill).resolve()
+    skill_root = Path(args.skill).absolute()
 
     workflow = load_workflow(project_root, skill_root, strict=args.check_codes is not None)
-    agents, guests, roster_groups, agents_ok, roster_problems = load_roster(project_root, skill_root)
+    agents, guests, roster_groups, agents_ok, roster_problems = load_roster(project_root, skill_root, args.root)
     groups = merge_groups(roster_groups, workflow.get("party_groups", []) or [])
     default_party = workflow.get("default_party", "") or ""
     party_mode = workflow.get("party_mode", "session") or "session"
@@ -417,6 +415,14 @@ def main():
             sys.stderr.write(f"error: could not resolve installed roster: {_last_error or 'roster unavailable'}\n")
             sys.exit(1)
         result = check_codes(args.check_codes, collective, index)
+        if roster_problems:
+            result["roster_problems"] = roster_problems
+        _emit(result)
+        return
+
+    if args.member:
+        members, unresolved = resolve_members([args.member], collective, index)
+        result = {"members": members, "unresolved": unresolved}
         if roster_problems:
             result["roster_problems"] = roster_problems
         _emit(result)

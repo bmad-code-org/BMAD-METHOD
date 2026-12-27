@@ -20,7 +20,7 @@ Smithy picks the shape from discovery (purpose, consumer, output) and names it i
 | **Memory agent** | One owner wants history that changes future decisions. Use a shared source for team policy. | Bootloader, identity templates, wake and setup scripts |
 | **Rendered skill / agent** | Explicitly requested for compile-time Jinja rendering via `render_skill.py` (`bmad-agent-dev` is one). Never used for memory agents. | `workflow.md`, step or capability templates, and `customize.toml` rendered at activation |
 | **Document template** | User talks through a structured document (`bmad-facilitate` authors it; Smithy decides fit and wires agents). | `template-<id>.md` in `doc-templates/` or `assets/` |
-| **Module (single- or multi-skill)** | Default registration in a BMad project: one skill folder (module metadata + skill help) or a shared `bmod-<code>/` record (`help/`, `roster.toml`, `retired.toml`) beside member folders. | `bmod.toml`, `help/routing.toml`, optional `roster.toml` and `retired.toml` |
+| **Module (single- or multi-skill)** | Default registration in a BMad project: one skill folder (module metadata + skill help) or a shared `bmod-<code>/` record (`help/`, `customize.toml`, `retired.toml`) beside member folders. | `bmod.toml`, `help/routing.toml`, optional `customize.toml` and `retired.toml` |
 
 ## Memory-agent specifics
 

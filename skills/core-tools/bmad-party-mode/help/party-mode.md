@@ -1,5 +1,5 @@
 ---
-title: "Party Mode, Rosters, and Memory"
+title: "Party Mode, Characters and Memory"
 when: "Parties, custom casts, memory, subagents, rosters"
 tags: [party-mode, personas, roster, focus-group, memory, subagents, custom-parties]
 related: [core-tools/modules, bmad-advanced-elicitation/advanced-elicitation]
@@ -13,7 +13,7 @@ Each turn names its speaker. 🎉 appears once per message after the first speak
 
 ## Room casts & custom parties
 
-- **Default cast:** Installed agents; falls back to shipped parties (`code-review-crew`, `anti-consensus-club`) or inline casts named in the prompt. Installed modules with `roster.toml` add guests and parties automatically.
+- **Default cast.** Installed agents bring their effective style and principles. Invite a recurring character by name or choose a party. A party-specific override applies only in that context.
 - **Custom parties:** Ask party mode to create a party or build a focus group from notes; it writes to `_bmad/custom/` (team-committed or personal `.user.toml`).
 - **Independent voices:** One model voicing all personas tends toward consensus; ask for `"party mode with subagents"` when genuine divergence matters (costs more tokens).
 
@@ -21,4 +21,4 @@ Each turn names its speaker. 🎉 appears once per message after the first speak
 
 - The default room remembers outcomes and key moments unless toggled off; shipped parties start fresh; saved custom parties remember only when `memory = true`.
 - Wipe memory by deleting the party's folder under `{output_folder}/party-mode/memories/`.
-- Distribute reusable casts across projects via a `roster.toml` module (`core-tools/modules`).
+- Skills can supply recurring characters in `workflow.party_members` and named parties in `workflow.party_groups` (`core-tools/modules`).

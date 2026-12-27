@@ -11,6 +11,10 @@ You can start [Party Mode at any time](../start/how-bmad-works.md#commands-you-c
 
 ## What a Party Is
 
+Installed agents bring their customized voice and principles into the discussion. If your team asks Sally to check keyboard access first, she uses that preference when reviewing a design with the group. Inviting her skips her usual startup actions.
+
+You can also ask for a character by name. A [recurring character](../reference/module-files.md#agents-and-recurring-characters) can join a named party without becoming a new skill. To change a voice just for discussions, customize the corresponding Party Mode member.
+
 Start a multi-agent discussion and the agents from your installed modules join the same room: the PM, Architect, Developer, UX Designer, Analyst, and others. They answer in character, agree, push back on each other, and build on earlier points. You steer the room by asking follow-ups, challenging one perspective, bringing another voice forward, or shifting the topic.
 
 Because each agent prioritizes a different angle (user experience, scope, technical tradeoffs, delivery cost), tensions surface early instead of midway through implementation.

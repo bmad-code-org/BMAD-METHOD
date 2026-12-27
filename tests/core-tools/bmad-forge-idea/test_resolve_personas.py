@@ -198,19 +198,18 @@ class TestLoadRoster(unittest.TestCase):
         self.assertEqual(groups[0]["id"], "product-team")
         self.assertEqual(calls, ["roster.py"])
 
-    def test_falls_back_to_the_config_agents_when_the_roster_script_is_absent(self):
+    def test_configured_profiles_do_not_prove_installation_when_discovery_fails(self):
         (agents, guests, groups, resolved), calls = self._load({"resolve_config.py": {"agents": AGENTS}})
-        self.assertEqual((sorted(agents), guests, groups, resolved), (sorted(AGENTS), {}, [], True))
-        self.assertEqual(calls, ["roster.py", "resolve_config.py"])
-
-    def test_nothing_resolves_when_both_scripts_fail(self):
-        (agents, _, _, resolved), _ = self._load({})
-        self.assertEqual((agents, resolved), ({}, False))
+        self.assertEqual((agents, guests, groups, resolved), ({}, {}, [], False))
+        self.assertEqual(calls, ["roster.py"])
 
 
 class TestRosterInThePool(unittest.TestCase):
     def test_a_guest_joins_the_pool_but_not_the_default_room_and_a_roster_group_resolves(self):
-        guests = {"skeptic": {"name": "The Skeptic", "persona": "Doubts everything."}}
+        guests = {
+            "skeptic": {"name": "The Skeptic", "persona": "Doubts everything."},
+            "missing": {"name": "Removed specialist", "installed": False},
+        }
         pool, index, installed, extra = rp.build_pool(AGENTS, [], guests)
         self.assertEqual((installed, extra), (list(AGENTS), ["skeptic"]))
         self.assertEqual(pool["skeptic"]["source"], "roster")

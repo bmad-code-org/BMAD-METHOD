@@ -33,7 +33,7 @@ A memory agent serves one owner. Name what must survive a fresh session and why 
 - Write `description` to the canon's agent rule (`"<Name> the <Title> <short summary>. Use when the user asks to talk to <Name> or says <phrases of each internal capability>."`); a shipped name goes into `PERSONA.md` when the sanctum is built.
 - For an agent that names itself, ship `name = ""` and omit the name from `description`. First Breath keeps the name in PERSONA.md. Give the folder command for invocation.
 - Write each built-in capability file to `canon.md` (outcome, consumer, bar, non-inferables); invoke installed skills by name instead of copying their rules, and wire a one-line `uv run "{project-root}/_bmad/scripts/knowledge.py" --skill "{skill-root}" --project-root "{project-root}" --search "<query>" --agent <self>` lookup for cross-module knowledge.
-- When joining a module, draft a `[[members]]` entry for the record's `roster.toml`: `code` and `skill` (the skill name), `name`, `icon`, `title`, and two-sentence `persona` (how it thinks, then how it speaks).
+- Discovery uses the installed agent’s public identity. Keep its sanctum private.
 - The mission in `SKILL.md` is the one every install shares: specific enough that neither a generic assistant nor another kind of agent could claim it.
 - Standing orders: proactive owner-value actions and capability self-improvement, each domain-adapted with a concrete trigger and action, plus any the domain demands; each testable from a session log.
 - Preserve storage consent, session-only use, correction and erasure across source and derived files. Learn name and language only from the owner. Keep small topic files, a generated map and tending.

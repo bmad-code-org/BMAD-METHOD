@@ -17,4 +17,4 @@ All guided through Clio (`bmad-creative-agent-director`):
 | Strip AI tells / package titles & hooks | `DESLOP` / `PACKAGE` |
 | Turn feedback into durable rules | `RETRO` (dated rules → `voice-bible.md`, `blacklist.md`, or `canon.md`) |
 | Fiction or spoken script templates | `story`, `character`, `world`, `talk-script` in `bmad-facilitate`; `INTAKE` for sparks/raw |
-| Authorship & anti-slop guardrails | Never invents first-person events/claims (uses `[GAP]` markers) and runs `creative_lint.py` before delivering woven prose/scripts; studio cameos pull voices from `roster.toml`. |
+| Authorship & anti-slop guardrails | Never invents first-person events/claims (uses `[GAP]` markers) and runs `creative_lint.py` before delivering woven prose/scripts; studio cameos use the same `workflow.party_members` characters as Party Mode. |

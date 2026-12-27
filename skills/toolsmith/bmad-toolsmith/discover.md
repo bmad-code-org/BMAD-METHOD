@@ -26,12 +26,12 @@ For BMad, recommend a single-skill module for one skill, a member when extending
 
 Plan both parts of Help together. Put each skill's purpose in `[skill.help]` in `bmod.toml` and module rules and disambiguation in `help/routing.toml`. Add a help topic only for deeper guidance.
 
-Offer extras where they solve a real need. Setup can ask once for a shared path, `customize.toml` lets teams or individuals adjust behavior, and a roster makes agents available for group discussions.
+Offer extras where they solve a real need. Setup can ask once for a shared path, `customize.toml` lets teams or individuals adjust behavior, and named parties can bring agents and recurring characters together.
 
 ## Plan only what needs deciding
 
 Use the approved brief. Resolve any open decisions together before writing. Prefer the requested path, then `{workflow.skills_folder}` or the repository source folder. Name skills in kebab-case with the module or owner prefix. Reserve `bmad-` for `bmad-code-org` modules.
 
-For a multi-skill module agree on code, location, members, shared settings, roster and build order. Save that plan in `{reports_folder}/bmod-<code>-build/plan.md`. Read `shapes/module/shape.md` in full when scaffolding. Keep single-skill plans in chat.
+For a multi-skill module agree on code, location, members, shared settings, named parties and build order. Save that plan in `{reports_folder}/bmod-<code>-build/plan.md`. Read `shapes/module/shape.md` in full when scaffolding. Keep single-skill plans in chat.
 
 Set `{target}`. Read `approaches/lean.md` in full for a build or scaffold, or `approaches/eval-loop.md` for a requested experiment.

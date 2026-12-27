@@ -29,7 +29,7 @@ Every setting you expose is a compatibility promise. Teams pin values to those k
 
 ## Steps
 
-For conversational skills, choose a recognizable person for `agent.icon` or an activity symbol for `workflow.icon`. Keep the agent’s roster default in sync. [Chat icons](../customize/customize-bmad.md#change-or-hide-chat-icons) accept labels and empty strings.
+For conversational skills, choose a recognizable person for `agent.icon` or an activity symbol for `workflow.icon`. [Chat icons](../customize/customize-bmad.md#change-or-hide-chat-icons) accept labels and empty strings.
 
 ### 1. Decide What Earns a Setting
 
