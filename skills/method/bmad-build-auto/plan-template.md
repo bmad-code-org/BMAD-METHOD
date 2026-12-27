@@ -13,7 +13,7 @@ review_source: '' # pinned | auto — set with review by step-04
 lenses_ran: [] # ids of the lenses launched, set by step-04
 review_loop_iteration: 0 # incremented by step-04 before each review loopback
 followup_review_recommended: false # set by step-04 at Finalize — true if the LLM decided another review pass is worthwhile
-context: [] # story context and governing contracts, project-relative inside the repo, absolute paths or links outside
+context: [] # implementers and reviewers load these directly: project-relative paths or external absolute paths and links
 warnings: [] # optional: machine-readable warnings for orchestration, e.g. oversized, multiple-goals
 deferred: [] # append-only machine-readable deferred review findings; each item carries summary/evidence and optional location/severity
 ---

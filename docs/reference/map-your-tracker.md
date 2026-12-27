@@ -61,7 +61,7 @@ Sofia and Amelia use the same store settings. Updates happen during the steps yo
 - By default, Sofia offers to publish the entire approved breakdown once validated (`publication = "at_inception"`). If you prefer publishing each ticket only when work starts, ask `bmad-customize` to set `bmad-agent-po` publication to `on_start` (which writes `publication = "on_start"` under `[workflow]` in `_bmad/custom/bmad-agent-po.toml`).
 - On sync, Sofia compares the requested scope before changing files. She refreshes verified board state and assignment on matched tickets, reports missing or inaccessible items, and asks before importing issues, changing parents or resolving differences in titles, descriptions or dependencies.
 - Before writing, Amelia matches the saved ticket identity to the connected destination. If the repository changed, the same issue number could identify a different issue. She leaves uncertain updates pending.
-- Amelia mirrors confirmed progress. Sofia handles prerequisite changes with your approval. On a shared column, a verified reopen (`tracker_status: reopened`) or a rebuild holds dependent work until a fresh review handoff. If a prerequisite cannot be checked, Sofia can still offer independent work.
+- Amelia mirrors confirmed progress. On a shared column she sends the build’s `handoff_id` with `review` so a delayed confirmation cannot approve a later build. Sofia handles prerequisite changes with your approval. On a shared column, a verified reopen (`tracker_status: reopened`) or a rebuild holds dependent work until a fresh review handoff. If a prerequisite cannot be checked, Sofia can still offer independent work.
 
 ## Audit a Tracker
 
@@ -94,7 +94,7 @@ For an epic or initiative, replace `backlog` with its folder. Include published 
 
 Use empty strings or arrays for confirmed empty values. Omit fields you couldn't read. If access to a ticket is uncertain, include just its ID. Set `complete` to true only after checking all pages and looking up absent IDs directly. For a partial listing, absent IDs remain unknown.
 
-If your parent ticket uses a custom format, you can keep it. When the tool recognizes no declarations, the preview cites only the IDs from `covers`. Sofia verifies `unchecked_covers` against the original before publishing. A missing ID in a recognized set blocks publication. The audit still compares the other fields and reports the body as unknown.
+If your parent ticket uses a custom format, you can keep it. When the tool recognizes no declarations, the preview cites only the IDs from `covers`. Sofia verifies `unchecked_covers` against the original before publishing. The audit still compares the generated body when coverage is unchecked. A missing ID in a recognized set blocks publication and makes the body unknown.
 
 The report groups changed and unknown fields by ID, lists missing, extra and duplicate IDs, and flags local problems. The comparison ignores line endings, trailing newlines and prerequisite order. Check any formatting changes made by your tracker before treating them as equivalent. Exit code 0 means the comparison ran. Look for `"clean": true` to confirm a complete match.
 

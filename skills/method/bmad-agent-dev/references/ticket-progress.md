@@ -16,8 +16,10 @@ Keep the result in progress while saving proof. After integration passes, copy t
 
 Read the team's operations with `uv run "{project-root}/_bmad/method/scripts/read_store.py" --project-root "{project-root}" -k tickets -k verbs.query -k verbs.write`. Before starting, match the queried item and destination to the saved `remote` in `story_file` or the team's equivalent binding. A number alone cannot identify a repository. If unpublished, unavailable or mismatched, leave tracker updates pending.
 
-For authorized progress use `write` for `in-progress` at start and `review` after the build. Use the team's comment or flag for blockers and handoffs. Keep results local. Leave publication, planning and acceptance to Sofia.
+For authorized progress, use `write` at start (`in-progress`) and after the build (`review`). Query the same item and mirror each confirmed change, including the start before edits. Use the team’s comment or flag for blockers. Leave publication and acceptance to Sofia.
 
-Query the same item again. Pipe only verified status and assignment changes to `mirror [<folder>]`, e.g. `[{"tracker_id":"SHOP-8","tracker_status":"review"}]`. For a shared column, verify it and mirror this build's intent locally. Report the unchanged column separately from local review. Send `reopened` for a confirmed return to active work. Report unconfirmed updates as pending.
+Pipe verified status and assignment changes to `mirror [<folder>]` as a JSON array keyed by `tracker_id`. For a shared column, capture `handoff_id` from `mark built` or `find` before verifying the handoff. Include it with `tracker_status: review`. Report local review separately from the unchanged column.
 
-Report readiness from a fresh `next [<folder>] --synced` after refreshing tickets and prerequisites. Review satisfies a ticket prerequisite. Epic gates require completion. Hold work with missing or conflicting updates. Leave `after` untouched and send dependency differences to Sofia for approval.
+On refresh, check activity or the team’s equivalent for a return to work. Send `reopened` when confirmed. Hold affected work if evidence is missing or conflicts. Leave `after` untouched and send dependency differences to Sofia.
+
+Refresh tickets and prerequisites before reporting readiness from `next [<folder>] --synced`. Review satisfies a ticket prerequisite. Epic gates require completion.

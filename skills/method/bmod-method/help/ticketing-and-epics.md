@@ -45,7 +45,7 @@ For a readiness check, Sofia uses the board. For planning, she follows the ticke
 - **Entries vs. Refined Stories vs. Result Files:** `tickets.toml` entries stay 1–2 outcome sentences (`verify`, `covers`, `okrs`, `invariants`, `context`). Sofia writes `story-<slug>.md` (atomic EARS requirements, binding `INV-N`, and verification; legacy `R<n>` / Given/When/Then trees stay valid) for immediate or parallel work and leaves later entries at `refine = true` for pickup. `story-<slug>-result.md` (and legacy `*-plan.md`) stays local (`built` → human/orchestrator `done`).
 - **Brownfield single-story flow:** A standalone bounded change goes straight to `bmad-agent-dev` or a single `backlog/story-<slug>.md` leaf (omitting `parent`) without an initiative or epic.
 - **Requirement IDs** can introduce text with a space or a period and a space, as in `REQ-01 Save the order` or `E01-REQ-01. Save the order`.
-- **Traceability** — `tickets.py trace [dir]` checks ID coverage, local context paths and citations. It flags missing plan links and empty completed results (`empty_result`). Sofia checks custom requirements and external links against the source. Verify actual test outcomes before accepting work.
+- **Traceability** — `tickets.py trace [dir]` checks ID coverage, local context paths and citations. It flags a plan whose `ticket` names no entry and empty completed results (`empty_result`). Plans without `ticket` are ignored. Sofia checks custom requirements and external links against the source. Verify actual test outcomes before accepting work.
 
 ## Concurrent ticket commands
 

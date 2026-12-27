@@ -75,7 +75,7 @@ For an audit, report differences and stop without changing the tree or tracker. 
 - Show title, body, parent and prerequisite differences. Ignore only verified formatting changes. Group decisions and ask before resolving conflicts, moving tickets or importing unmatched items. Settle identity before proposing dependent changes. Leave unresolved items untouched, including in headless runs.
 - On approval, move per Close, drop, move. To adopt, use `tickets.py add <parent folder>` with type, title, a short description and prerequisites, then mirror its new `ref` and put the full body in the pulled file. Adopt prerequisites first.
 - Refresh verified status and assignee on matched leaves. Query back each authorized `write`. Pipe verified changes to `tickets.py mirror [<folder>]` as a JSON array of `ref` or `tracker_id` plus changed fields (`tracker_id`, `remote`, `tracker_status`, `assignee`, `after` as tracker ID strings). Omitted fields stay unchanged.
-- Map `tracker_status` to a BMad state. On a shared column, mirror `review` only for a verified handoff. Send `reopened` if history confirms a return to work, even when the column looks unchanged. Report container differences separately and respect the closure check.
+- Map `tracker_status` to a BMad state. On a shared column, send `review` with the `handoff_id` from `find` captured before verifying that build. Send `reopened` when activity shows a return to work, even if the column is unchanged. Report container differences separately and respect the closure check.
 - If a call fails, report what remains unsynced and offer to check access or adjust the configured verb per `store-setup.md`.
 
 {{ workflow.board_after }}

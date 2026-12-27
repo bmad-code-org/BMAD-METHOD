@@ -371,7 +371,6 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
             title=str(fm.get("title") or row.get("title", "")),
             status=status,
             tracker_status=tracker_status,
-            state=STATE_OF[status] if connection["store"] == "repo" else tracker_status or STATE_OF[status],
             assignee=str(fm.get("assignee") or ""),
             refined=_flag(fm.get("refined")),
             refine=row["refine"] or fm["type"] == "bug",
@@ -389,7 +388,24 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
             row[key] = _str_list(fm.get(key), source, key, row.get(key))
     out = list(rows.values()) + [unlisted[n] for n in sorted(unlisted, key=lambda n: (isinstance(n, str), n))] + stray
     reserved[where] = join_plans(out, plans, at, problems)
+    for row in out:
+        if row["file"] or row.get("plan"):
+            row["state"] = board_state(row)
     return out
+
+
+def board_state(row: dict) -> str:
+    """Use the same readiness rules for a leaf and its joined result."""
+    local = STATE_OF[row["status"]]
+    if connection["store"] == "repo":
+        return local
+    tracker = row["tracker_status"]
+    if not tracker:
+        return "in-progress" if local in ("review", "done") else local
+    if tracker == "review" and shared_review_column() and row.get("plan"):
+        if local != "review" or row.get("handoff_id") != row["document"][1].get("handoff_id"):
+            return "in-progress"
+    return tracker
 
 
 def join_plans(rows: list[dict], plans: list[tuple[str, str, dict]], where: str, problems: list[str]) -> list:
@@ -426,16 +442,8 @@ def join_plans(rows: list[dict], plans: list[tuple[str, str, dict]], where: str,
             problems.append(f"{e}; the ticket reads as blocked until the plan is fixed")
             fields.update(status="blocked", blocked_reason=f"{name} has an unknown status {fields['status']!r}")
         row.update(plan=name, plan_document=(text, fm), **fields)
-        if connection["store"] == "repo" or not row["tracker_status"]:
-            row["state"] = STATE_OF[row["status"]]
-        if row["state"] == "review" and shared_review_column():
-            leaf = row["document"][1] if row["file"] else {}
-            if (
-                row["tracker_status"] != "review"
-                or row["status"] not in ("built", "in-review")
-                or fm.get("handoff_id") != leaf.get("handoff_id")
-            ):
-                row["state"] = "in-progress"
+        if fm.get("handoff_id"):
+            row["handoff_id"] = str(fm["handoff_id"])
     return orphans
 
 
@@ -663,15 +671,16 @@ def in_scope(tree: dict) -> list[dict]:
 
 def classify(tree: dict) -> dict:
     done = done_keys(tree)
-    # A ticket in review meets an `after`; an epic gate still waits for the epic to be done.
-    met = done | {t["key"] for t in tree["tickets"] if t["state"] == "review"}
+    blocked = {t["key"] for t in tree["tickets"] if t["status"] == "blocked" or t["blocked_at"]}
+    # A local blocker holds dependents even if the last tracker read still said review.
+    met = (done | {t["key"] for t in tree["tickets"] if t["state"] == "review"}) - blocked
     groups = {"ready_to_refine": [], "ready_to_start": [], "in_progress": [], "blocked": []}
     for t in in_scope(tree):
         s = t["state"]
         if s in ("done", "dropped"):
             continue
         unmet = [b for b in t["after"] if b not in met] + [b for b in t["gated_by"] if b not in done]
-        if t["status"] == "blocked" or t["blocked_at"]:
+        if t["key"] in blocked:
             t["waiting_on"] = unmet
             groups["blocked"].append(t)
         elif s in ("in-progress", "review"):
@@ -876,28 +885,34 @@ def find_bmad_roots(start: Path, *, include_workspace: bool = True) -> tuple[Pat
     return core_config().find_bmad_roots(start, include_workspace=include_workspace)
 
 
-def load_shared(args) -> None:
-    """Pin the project before resolving an external store. Only ticket paths can select a project."""
+def load_shared(args) -> set[Path]:
+    """Resolve the ticket path before choosing the connection that governs it."""
     global frontmatter, connection
-    if args.project_root:
-        args.project_root = Path(args.project_root).resolve()
-    else:
-        given = args.src if args.func == cmd_move else args.dir
-        if not given and args.func == cmd_body and args.ref.endswith(".md"):
-            given = args.ref
-        invoking = find_project_root(Path.cwd(), include_workspace=not args.no_workspace)
-        root = find_project_root(Path(given), include_workspace=not args.no_workspace) if given else None
-        # Only an enclosing workspace can yield to the caller's shared output.
-        if root and invoking and root in invoking.parents:
-            output = tickets_root(invoking, include_workspace=not args.no_workspace)
-            if Path(given).resolve().is_relative_to(output.resolve()):
-                root = invoking
-        args.project_root = root or invoking
-        if not args.project_root:
-            raise TicketError("no project root found: no _bmad/ at or above the working directory; pass --project-root")
+    explicit = args.project_root
+    workspace = not args.no_workspace
+    given = args.src if args.func == cmd_move else args.dir
+    if not given and args.func == cmd_body and args.ref.endswith(".md"):
+        given = args.ref
+    root = Path(explicit).resolve() if explicit else find_project_root(Path.cwd(), include_workspace=workspace)
+    if not root and given:
+        root = find_project_root(Path(given), include_workspace=workspace)
+    if not root:
+        raise TicketError("no project root found: no _bmad/ at or above the working directory; pass --project-root")
+    args.project_root = root
+    stores = command_stores(args)
+    if given and not explicit:
+        source = Path(args.src if args.func == cmd_move else getattr(args, "body_path", None) or args.dir)
+        target = find_project_root(source, include_workspace=workspace)
+        if target and target != root:
+            shared = target in root.parents and source.is_relative_to(
+                tickets_root(root, include_workspace=workspace).resolve()
+            )
+            if not shared:
+                args.project_root = target
     sibling = Path(__file__).with_name("frontmatter.py")
     frontmatter = load_helper(sibling if sibling.is_file() else core_scripts() / "frontmatter.py")
-    connection = store_config(args.project_root, include_workspace=not args.no_workspace)
+    connection = store_config(args.project_root, include_workspace=workspace)
+    return stores
 
 
 def _merge_dicts(base: dict, over: dict) -> dict:
@@ -1817,6 +1832,7 @@ def cmd_find(args) -> dict:
         "epic_file": str(container) if container.is_file() else None,
         "story_file": str(tickets_dir(home) / t["file"]) if t["file"] else None,
         "plan": str(plan_path(t, tree)),
+        **({"handoff_id": t["handoff_id"]} if t.get("handoff_id") else {}),
     }
 
 
@@ -1835,6 +1851,16 @@ def tracker_spec(text: str) -> dict[str, str]:
     return declared_spec_items(sections)
 
 
+def tracker_text(text: str, fm: dict) -> tuple[str, list[str]]:
+    lines = body_of(text).rstrip("\n").split("\n")
+    heading = next((i for i, line in enumerate(lines) if line.startswith("# ")), None)
+    title = str(fm.get("title") or "") or (lines[heading][2:].strip() if heading is not None else "")
+    description = next((i for i, line in enumerate(lines) if line.strip() == "## Description"), None)
+    for i in sorted({heading, description} - {None}, reverse=True):
+        del lines[i : i + (2 if i + 1 < len(lines) and not lines[i + 1].strip() else 1)]
+    return title, lines
+
+
 def tracker_body(path: Path, document: tuple[str, dict] | None = None, parent_spec: dict | None = None) -> dict:
     """The title and body Publish sends for a ticket file; see the `body` command's help."""
     if document is None:
@@ -1842,12 +1868,7 @@ def tracker_body(path: Path, document: tuple[str, dict] | None = None, parent_sp
         fm = parse_frontmatter(text, path.name)
     else:
         text, fm = document
-    lines = body_of(text).rstrip("\n").split("\n")
-    heading = next((i for i, line in enumerate(lines) if line.startswith("# ")), None)
-    title = str(fm.get("title") or "") or (lines[heading][2:].strip() if heading is not None else "")
-    description = next((i for i, line in enumerate(lines) if line.strip() == "## Description"), None)
-    for i in sorted({heading, description} - {None}, reverse=True):
-        del lines[i : i + (2 if i + 1 < len(lines) and not lines[i + 1].strip() else 1)]
+    title, lines = tracker_text(text, fm)
     result = {"file": str(path), "title": title}
     covers = _str_list(fm.get("covers"), path.name, "covers")
     if covers:
@@ -2192,12 +2213,13 @@ def cmd_mark(args) -> dict:
         "created": created,
         **{k: fm.get(k, "") for k in PLAN_FIELDS},
     }
-    if fm.get("baseline_revision"):
-        out["baseline_revision"] = fm["baseline_revision"]
+    for key in ("baseline_revision", "handoff_id"):
+        if fm.get(key):
+            out[key] = fm[key]
     return out
 
 
-MIRROR_KEYS = ("ref", "tracker_id", "remote", "tracker_status", "assignee", "after")
+MIRROR_KEYS = ("ref", "tracker_id", "remote", "tracker_status", "handoff_id", "assignee", "after")
 
 
 def _mirror_values(item: dict, where: str) -> dict:
@@ -2314,7 +2336,7 @@ def published_tickets(tree: dict):
             del fields["file"]
         except TicketError as error:
             tree["problems"].append(str(error))
-            fields = {"title": row["title"], "body": None}
+            fields = {"title": tracker_text(*row["document"])[0], "body": None}
         fields.update(
             parent=parent_id,
             after=after,
@@ -2439,9 +2461,11 @@ def cmd_mirror(args) -> dict:
             values.pop("tracker_id")  # This is the lookup key, not a new binding.
         if "tracker_status" in values:
             values["tracker_status"] = readback_state(hit[0], values["tracker_status"])
-            if item["tracker_status"] == "review" and shared_review_column() and hit[0].get("plan"):
-                handoff = hit[0]["plan_document"][1].get("handoff_id")
-                values["handoff_id"] = quoted(str(handoff)) if handoff else ""
+            if item["tracker_status"] == "review" and shared_review_column():
+                handoff = item.get("handoff_id")
+                if handoff != hit[0].get("handoff_id"):
+                    raise TicketError(f"{where}: handoff_id does not match this build; verify review again")
+                values["handoff_id"] = quoted(handoff) if handoff else ""
         work.append((*hit, values))
     undo, mirrored = {}, []
     try:
@@ -2916,7 +2940,7 @@ Output: `declared_ids`, `parked_ids`, `uncovered_ids`, `dangling_covers`, `cover
 {BACKLOG_HELP}
 {REF_HELP}
 
-Output: the ticket's row, `store` and any `problems` including unlinked results; its entry's
+Output: the ticket's row, `store`, the current build's `handoff_id` when present, any `problems` including unlinked results; its entry's
 `description`, `verify`, `references`, and `notes`, all empty once
 the entry is pulled, when `story_file` holds them; `okrs`, `invariants`, and `context` (from the entry,
 overridden by the story file when pulled); `unknown`; its `folder`; and the absolute paths
@@ -2951,7 +2975,8 @@ and keep assignment, done and dropped on the tracker. This command never updates
 {REF_HELP}
 
 A ticket with no plan gets one holding only frontmatter. `--blocked` sets `blocked_at` (today) and
-`blocked_reason`; without it both are cleared.""",
+`blocked_reason`; without it both are cleared. On a shared review column, `built` returns the
+`handoff_id` to include when mirroring this build's verified review.""",
     "reconcile": f"""Compare published tickets and containers with a scoped tracker listing. Read only.
 
 {DIR_HELP}
@@ -2976,7 +3001,8 @@ comparison ran. Only `clean: true` means the complete listing matched without pr
 Send a JSON array on stdin. Identify each ticket by `ref` or its existing `tracker_id`. Supply only
 changed fields: `tracker_id`, `remote`, `tracker_status` ({", ".join(STATES)}), `assignee`, or `after`.
 An empty string removes a field. The build's `status` stays local.
-For a shared column, send `review` on verified handoff. The CLI pairs it to this build's `handoff_id`.
+For a shared column, capture the `handoff_id` from `mark` or `find` before verifying review.
+Include that ID with `tracker_status: review`. A stale or missing ID cannot confirm a tagged build.
 Send `reopened` for a verified return to work. It stores `in-progress` and resets the review.
 
 `after` replaces the full list. Use numbers for sibling IDs and strings for tracker IDs or other
@@ -3084,8 +3110,7 @@ def main() -> int:
 
     args = parser.parse_args()
     try:
-        load_shared(args)
-        stores = command_stores(args)
+        stores = load_shared(args)
         if args.func == cmd_mirror and connection["store"] == "repo":
             raise StoreRefusal("store is repo: there is no tracker to mirror")
         if args.func == cmd_reconcile and args.tracker != "-":

@@ -202,6 +202,16 @@ class ReconcileTests(TreeCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(json.loads(result.stdout)["clean"], result.stdout)
 
+    def test_bad_coverage_does_not_lose_the_container_heading(self):
+        (self.initiative / "initiative-checkout.md").write_text(
+            "---\ntype: initiative\n---\n# Checkout\n\n## Requirements\n- R2: Ship the order.\n"
+        )
+        epic = self.epic / "epic-cart.md"
+        epic.write_text(epic.read_text().replace("type: epic", "type: epic\ncovers: [R1]"))
+        report = self.compare(self.items)
+        self.assertEqual(report["unknown"]["A-1"], ["body"])
+        self.assertNotIn("A-1", report["changed"])
+
     def test_child_initiative_blockers_need_a_published_sibling(self):
         parent = self.root / "out/program-shop"
         parent.mkdir()
@@ -1890,6 +1900,24 @@ covers = ["R2", "R3"]
         self.assertEqual((row["state"], row["assignee"], row["tracker_id"]), ("done", "ann", "OPS-8"))
         self.assertEqual([r["id"] for r in self.next()["ready_to_start"]], [2, 3])
 
+    def test_local_build_without_tracker_state_cannot_meet_a_prerequisite(self):
+        self.write_store("linear")
+        self.breakdown_epic()
+        self.add("story-scaffold.md", ticket("built", 1))
+        self.assertEqual(self.next("--synced")["ready_to_start"], [])
+        (tk(self.epic) / "story-scaffold.md").unlink()
+        for state in ("in-progress", "built"):
+            self.mark("--receipt-only", str(self.epic), "1", state)
+        self.assertEqual(self.next("--synced")["ready_to_start"], [])
+
+    def test_local_blocker_holds_a_ticket_already_in_tracker_review(self):
+        self.write_store("linear")
+        self.breakdown_epic()
+        self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="review"))
+        self.assertEqual([r["id"] for r in self.next("--synced")["ready_to_start"]], [2, 3])
+        self.mark("--receipt-only", str(self.epic), "1", "blocked", "--blocked", "integration failed")
+        self.assertEqual(self.next("--synced")["ready_to_start"], [])
+
     def share_review_column(self):
         (self.root / "_bmad/custom/ticketing-store-config.toml").write_text(
             '[tickets]\nstore = "linear"\n[tickets.status]\nreview = "In Progress"\n'
@@ -1940,7 +1968,7 @@ covers = ["R2", "R3"]
         self.breakdown_epic()
         self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="in-progress"))
         args = ("--receipt-only", str(self.epic), "1")
-        review = [{"tracker_id": "OPS-8", "tracker_status": "review"}]
+        review = {"tracker_id": "OPS-8", "tracker_status": "review"}
         active = [{"tracker_id": "OPS-8", "tracker_status": "in-progress"}]
         leaf = tk(self.epic) / "story-scaffold.md"
         for _ in range(2):
@@ -1948,12 +1976,17 @@ covers = ["R2", "R3"]
             self.mark(*args, "in-progress", "--baseline", "abc")
             self.assertEqual(self.status_rows(self.epic)[0]["state"], "in-progress")
             # The tracker is unavailable throughout the build. No start update was mirrored.
-            self.mark(*args, "built")
+            built = self.mark(*args, "built")
             self.assertEqual(leaf.read_bytes(), previous)
             self.assertEqual(self.status_rows(self.epic)[0]["state"], "in-progress")
+            # Missing confirmation on the first build, delayed confirmation on the second.
+            self.assertNotEqual(self.mirror([review]).returncode, 0)
+            self.assertEqual(leaf.read_bytes(), previous)
             self.assertEqual(self.mirror(active).returncode, 0)
             self.assertEqual(self.next("--synced")["ready_to_start"], [])
-            self.assertEqual(self.mirror(review).returncode, 0)
+            review["handoff_id"] = built["handoff_id"]
+            self.assertEqual(json.loads(run("find", str(self.epic), "1").stdout)["handoff_id"], built["handoff_id"])
+            self.assertEqual(self.mirror([review]).returncode, 0)
             self.mark(*args, "built")
             self.assertEqual(self.mirror(active).returncode, 0)
             self.assertEqual([r["id"] for r in self.next("--synced")["ready_to_start"]], [2, 3])
@@ -2791,10 +2824,11 @@ class ActiveInitiativeTests(TreeCase):
         (app / "_bmad/custom/ticketing-store-config.toml").write_text('[tickets]\nstore = "linear"\n')
         target = app / "out" / self.epic.name
         shutil.copytree(self.epic, target)
-        result = run("mark", str(target), "1", "done", cwd=self.root)
-        self.assertEqual(result.returncode, 2, result.stderr)
-        self.assertFalse(list(target.rglob("*-result.md")))
-        self.assertEqual(self.ok(run("status", str(target), cwd=self.root))["store"], "linear")
+        for folder in (str(target), f"storefront/out/{self.epic.name}"):
+            result = run("mark", folder, "1", "done", cwd=self.root)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertFalse(list(target.rglob("*-result.md")))
+            self.assertEqual(self.ok(run("status", folder, cwd=self.root))["store"], "linear")
 
     def test_external_parent_path_survives_pull_and_move(self):
         project = Path(self.elsewhere())

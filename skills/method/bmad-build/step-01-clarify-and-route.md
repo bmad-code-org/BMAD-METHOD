@@ -50,6 +50,8 @@ This runs on the output of `tickets.py find` for one ticket. Read `story_file` i
 
 Read the ticket's `context:` and the relevant `References` and `companions:`, even if also listed in `sources:`. Leave background sources closed. Follow a parent or linked source when the ticket defers a rule to it. Use the configured tools for external evidence. If a required contract is unavailable, pause and ask for it before resuming any plan.
 
+Before routing, check the epic and `{{ initiative_folder }}` for relevant test runs and research. Carry named tests into `## Verification` even on resume and run them before completion.
+
 Never write to a ticket file, and never run `pull` or `mark`. The one exception: when this build leaves something a later ticket of the same epic must act on, add one line naming it with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" note <find's folder> <entry id> "<note>"`, and tell the user.
 
 - When the file at find's `plan` exists on disk, treat it as a plan file the user named and follow branch 1's plan-file rule (set `plan_file`, **EARLY EXIT** by its status).
@@ -58,7 +60,7 @@ Never write to a ticket file, and never run `pull` or `mark`. The one exception:
 ## INSTRUCTIONS
 
 1. Load context.
-   - **Ticket:** For continuity, read relevant same-epic prerequisite plans or results. Check the epic and `{{ initiative_folder }}` for unlinked tests for this ticket and container, and codebase research on this change. If a run names tests, plan how to make them pass, include their commands in Verification and run them before completion.
+   - **Ticket:** Read relevant same-epic prerequisite plans or results.
    - **Other input:** Read the named intent. Look for a matching ticket in `{{ initiative_folder }}` or `{{ config.core.output_folder }}` and use its context as above. Without a ticket, follow the project's layout and read only relevant planning material. A run often keeps its primary document at `<folder>/<folder>.md`.
 2. Carry the intent and loaded evidence forward as-is. Do not fill unsupported gaps and do not ask the user about them yet: step-02 investigates first, and what investigation cannot settle becomes an Open Questions entry there.
 3. Version control sanity check. Is the working tree clean? Does the current branch make sense for this intent — considering its name and recent history? If the tree is dirty or the branch is an obvious mismatch, HALT and ask the human before proceeding. If version control is unavailable, skip this check.

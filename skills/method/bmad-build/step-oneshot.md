@@ -23,7 +23,7 @@ If intent gaps remain, present each as a numbered question with its options and 
 
 Capture `baseline_revision` (current HEAD, or `NO_VCS` if version control is unavailable) into `{plan_file}` frontmatter before making any changes. If `baseline_revision` already holds a value (resumed run), preserve it.
 
-Build the change from `{plan_file}`. The Intent section is what you implement. As you work, add notes to `## Implementation Notes`: decisions you made, files you changed, surprises.
+Load the plan’s `context:` files directly and implement the Intent in `{plan_file}`. As you work, add notes to `## Implementation Notes`: decisions you made, files you changed, surprises.
 
 When you are done, run the commands in `{plan_file}`'s `## Verification` section, if present, and fix any that fail.
 

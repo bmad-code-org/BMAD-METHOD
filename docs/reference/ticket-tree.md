@@ -207,7 +207,7 @@ On tracker stores, `tickets.py mark --receipt-only` records the build under the 
 
 On a tracker, mirrored status and assignment take precedence over an older local result. Switching to `repo` restores local status and assignment without erasing the binding.
 
-If review shares the active column, `mark` gives each completed build a local `handoff_id`. After verifying review, `mirror` copies that ID to the ticket. An active refresh preserves review only for the matching build. If history confirms a return to work between reads, send `tracker_status: reopened` to `mirror` or `reconcile`. This means `in-progress` even if the column still looks the same. Reopens and rebuilds hold dependents until a fresh handoff.
+If review shares the active column, `mark` gives each completed build a local `handoff_id`. Capture that ID from `mark` or `find` before checking the tracker. Send it with the verified `review` to `mirror`. If another build has replaced it, the stale update fails without writing. An active refresh preserves review only for the matching build. If history confirms a return to work between reads, send `tracker_status: reopened` to `mirror` or `reconcile`. This means `in-progress` even if the column still looks the same. Reopens and rebuilds hold dependents until a fresh handoff.
 
 ## What Is Ready
 
@@ -220,7 +220,7 @@ Ask Sofia “what’s next?” or run `tickets.py next`. On a tracker, `--synced
 | **Ready to refine** | A bug, an unattached ticket, or an entry with `refine = true` that lacks an approved Refined Story file (`tickets/story-<slug>.md` missing or carrying `refined: false`) |
 | **Ready to start** | Any other open ticket whose prerequisites and refinement requirements are met |
 
-A ticket prerequisite is met at `review` or `done`. On the repo store, `built` counts as review. A tracker uses the verified board state. An epic prerequisite always waits for `done`.
+A ticket prerequisite is met at `review` or `done`. On the repo store, `built` counts as review. A tracker needs a confirmed board state. A local blocker holds dependent work even when the last update said `review`. An epic prerequisite always waits for `done`.
 
 ## Container Status Metadata
 
