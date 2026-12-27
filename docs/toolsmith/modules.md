@@ -2,7 +2,7 @@
 title: 'Modules and Registration'
 description: 'What a BMad module is, why the bmod format installs anywhere skills do, what registering gives you, how to design a module, and when to use configuration or customization.'
 sidebar:
-  order: 10
+  order: 26
 ---
 
 A module is a set of related skills paired with a small record that tells the `bmad` skill how to set them up, recommend them, and check them for updates. The format is called `bmod`, named after its `bmod.toml` manifest file. This page explains the design choices; see [Module Files](../reference/module-files.md) for the exact schemas and keys.
@@ -32,13 +32,13 @@ An unregistered plain skill still works in your AI tool and can still read BMad 
 
 ## Three Ways to Register
 
-During discovery, Smithy asks whether a skill stands alone or belongs to a module and records the choice in his execution plan:
+Tell Smithy who will use the skill. If your project or your audience uses BMad, he recommends registration and shows how someone could find the skill through BMad Help. You can build a module for BMad users even if your own project has no `_bmad/` folder.
 
 | Registration | What it is | Use it when |
 | --- | --- | --- |
-| Single-skill module | One folder holds both the skill and its module record | The default for one standalone skill |
+| Single-skill module | One folder holds both the skill and its module record | You want BMad setup, Help and updates for one skill |
 | Member of a module | A small `bmod.toml` points to a shared `bmod-<code>` record | You are building or extending a multi-skill module |
-| Plain skill | No `bmod.toml` | You want no module record, or the project has no `_bmad/` folder |
+| Unregistered skill | No `bmod.toml` | You prefer a standalone skill or nobody using it needs BMad integration |
 
 When you describe several skills that ship together, Smithy settles a module plan during discovery before he builds any member: the module code and folder, each member's shape, shared setup questions, agent roster, and build order. He writes the `bmod-<code>` record with the first member and attaches each subsequent skill as it is built.
 

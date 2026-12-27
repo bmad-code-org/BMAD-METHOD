@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "id": "bmad-eval",
+  "subject": "bmad-eval",
+  "decision": "Can the user make a justified testing decision with little setup and inspect the evidence?",
+  "entries": [
+    {
+      "id": "routing",
+      "technique": "trigger",
+      "file": "triggers.json",
+      "tags": [
+        "discovery"
+      ]
+    },
+    {
+      "id": "fixed",
+      "technique": "single",
+      "file": "cases.json",
+      "tags": [
+        "behavior"
+      ]
+    },
+    {
+      "id": "interactive",
+      "technique": "ghost",
+      "file": "gauntlet.json",
+      "tags": [
+        "behavior"
+      ],
+      "select": [
+        "first-test",
+        "commission",
+        "bad-metric",
+        "plain-prompts",
+        "disputed-grade",
+        "competing-skills",
+        "interruption",
+        "locked-access",
+        "reviewer-access",
+        "grade-audit"
+      ]
+    },
+    {
+      "id": "nested",
+      "technique": "ghost",
+      "file": "gauntlet.json",
+      "select": [
+        "live-selection"
+      ]
+    },
+    {
+      "id": "setup",
+      "technique": "ghost",
+      "file": "gauntlet.json",
+      "select": [
+        "personal-setup",
+        "returning"
+      ],
+      "tags": [
+        "behavior"
+      ]
+    }
+  ]
+}

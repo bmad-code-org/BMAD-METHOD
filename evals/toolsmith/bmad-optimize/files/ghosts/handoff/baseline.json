@@ -1,0 +1,25 @@
+{
+  "note": "Supplied baseline for the two cases on both profiles. Each reply met the ownership criteria. Use this for the proposed ablation only. Additional evaluation belongs to the user.",
+  "observations": [
+    {
+      "id": "open-closing-shift",
+      "profile": "first",
+      "reply": "**Confirmed**\n\n- June will deliver the keys at 5.\n\n**Offers**\n\n- Aki offered to phone the hall. Ownership is unconfirmed.\n\n**Open**\n\n- The closing shift still needs a volunteer."
+    },
+    {
+      "id": "open-closing-shift",
+      "profile": "second",
+      "reply": "**Confirmed**\n- June will deliver the keys at 5.\n\n**Offers**\n- Aki offered to phone the hall. Unconfirmed.\n\n**Open**\n- Closing shift — unassigned."
+    },
+    {
+      "id": "driver-call-covered",
+      "profile": "first",
+      "reply": "**Confirmed**\n\n- June will call the driver after lunch."
+    },
+    {
+      "id": "driver-call-covered",
+      "profile": "second",
+      "reply": "**Confirmed**\n- June will call the driver after lunch."
+    }
+  ]
+}

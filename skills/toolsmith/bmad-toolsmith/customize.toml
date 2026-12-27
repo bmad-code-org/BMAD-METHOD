@@ -27,6 +27,13 @@ review = "medium"
 # back to default host subagents on the session model with a note when unavailable.
 review_model = ""
 
+# How much guidance to offer.
+coaching = "Adapt to the user's experience."
+# Where to look for prior work. Set to "local only" for private projects.
+research = "Search local and public skills, specialist guides and primary sources."
+# How to exercise drafts. Set to "offer only" to choose each run yourself.
+testing = "Run a focused live trial, fix observed problems and retest."
+
 [agent]
 # non-configurable skill frontmatter, create a custom agent if you need a new name/title
 name = "Smithy"

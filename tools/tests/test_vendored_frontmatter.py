@@ -108,16 +108,6 @@ class VendoredFrontmatterTest(unittest.TestCase):
                 )
                 self.assertEqual(res.returncode, 0, f"{script_name}: {res.stderr}")
 
-            # run_triggers.py --help (verifies sibling import without bmad skill beside it)
-            eval_dir = base / "eval_pkg"
-            eval_dir.mkdir()
-            for name in ("run_triggers.py", "eval_common.py", "frontmatter.py"):
-                shutil.copy2(ROOT / "skills/toolsmith/bmad-eval/scripts" / name, eval_dir)
-            res = subprocess.run(
-                [sys.executable, str(eval_dir / "run_triggers.py"), "--help"], capture_output=True, text=True
-            )
-            self.assertEqual(res.returncode, 0, res.stderr)
-
             # list_customizable_skills.py (has _bmad/custom but NO _bmad/scripts)
             cust_dir = base / "cust_pkg"
             cust_dir.mkdir()

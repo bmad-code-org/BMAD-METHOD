@@ -2,10 +2,10 @@
 title: 'Make a Skill Customizable'
 description: 'Use customize.toml to let teams change a skill without forking it: decide what to expose, name it well, wire it into the skill, and test an override.'
 sidebar:
-  order: 8
+  order: 24
 ---
 
-Use a `customize.toml` file to let teams adapt your skill's behavior without forking it. A skill only you run needs none; add one when other people or teams will install and tailor it. This page is for skill authors. To tailor a skill someone else wrote, see [Customize BMad](../customize/customize-bmad.md).
+Use a `customize.toml` file when people need to adapt your skill without forking it. Even a personal skill might need different settings across projects. To tailor a skill someone else wrote, see [Customize BMad](../customize/customize-bmad.md).
 
 Every setting you expose is a compatibility promise. Teams pin values to those keys and commit overrides, so later releases must keep honoring them. Expose only what genuinely varies between users.
 
@@ -18,7 +18,7 @@ Every setting you expose is a compatibility promise. Teams pin values to those k
 ## When to Skip This
 
 - Every user wants roughly the same value, so a sensible default is enough
-- The skill is only for your personal use
+- You only need the change for today's task
 - The setting would change the skill's core identity rather than something it consumes
 - You are trying to customize a memory agent's persona or menu: a memory agent stores its persona and learned preferences in its memory folder, and its `customize.toml` exposes only the icon, activation steps, `persistent_facts`, and workspace folders (`[[agent.dominion]]`). See [Agents with Memory](agents-with-memory.md).
 

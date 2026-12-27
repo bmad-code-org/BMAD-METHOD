@@ -27,6 +27,6 @@ The agent adds a persona and domain knowledge; `bmad-facilitate` runs the facili
 
 ## Check
 
-`uv run "{project-root}/_bmad/scripts/list_templates.py" "<its folder>" --template <id>` reports no `order_problems`. A module member's templates list with `--root <skills folder> --agent <skill>`; an outside agent's with `<agent folder>/assets --agent <skill>`.
+`uv run "{project-root}/_bmad/scripts/list_templates.py" "<its folder>" --template <id>` should report no `order_problems`. Repeat with `--merge "<scratch-output>"` and inspect the merged template. A module member's templates list with `--root "<skills folder>" --agent <skill>`; an outside agent's with `"<agent folder>/assets" --agent <skill>`.
 
-Hand off the decision the reader faces, what counts as evidence, how to handle contradictions and what can remain open. Try a full brief, a stuck user and a correction after resuming in a different chat language. Check the draft’s language and verify any literal headings with their parser. Check for repeated questions, invented facts and whether the corrected document supports that decision.
+Hand off the reader’s decision, evidence, contradictions and open questions. Follow `{workflow.testing}`. Try or offer a Ghost Eval with a full brief, a stuck user or a correction after resuming in another chat language. Check repeated questions, invented facts, the corrected decision, document language and literal headings required by the parser.

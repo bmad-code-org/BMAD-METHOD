@@ -77,6 +77,7 @@ BMAD_NAME_RE = re.compile(r"^(?:bmad|bmad-[a-z0-9]+(?:-[a-z0-9]+)*)$")
 RECORD_NAME_RE = re.compile(r"^bmod-[a-z0-9]+(?:-[a-z0-9]+)*$")
 RECORD_DESCRIPTION = "Required bmod metadata. Never invoke this skill."
 USE_WHEN_RE = re.compile(r"\buse\s+(?:when|if)\b", re.IGNORECASE)
+DEPRECATED_RE = re.compile(r"^\s*deprecated\b", re.I)
 TODO_RE = re.compile(r"\[TODO:")
 TEXT_SUFFIXES = {".md", ".toml", ".py", ".json", ".yaml", ".yml", ".txt", ".html", ".csv"}
 CODE_SPAN_RE = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
@@ -443,16 +444,9 @@ def check_init(skill_dir: Path, any_name: bool = False, outside_bmad: bool = Fal
                     )
                 if is_record:
                     if desc != RECORD_DESCRIPTION:
-                        findings.append(
-                            finding(
-                                "SKILL.md",
-                                3,
-                                "description-trigger",
-                                desc,
-                                f"a record's description is {RECORD_DESCRIPTION!r}",
-                            )
-                        )
-                elif not is_model_invocation_disabled(meta) and not USE_WHEN_RE.search(desc):
+                        fix = f"a record's description is {RECORD_DESCRIPTION!r}"
+                        findings.append(finding("SKILL.md", 3, "description-trigger", desc, fix))
+                elif not (is_model_invocation_disabled(meta) or DEPRECATED_RE.match(desc) or USE_WHEN_RE.search(desc)):
                     findings.append(finding("SKILL.md", 3, "description-trigger", desc, 'add a "Use when ..." clause'))
             if not body.strip():
                 findings.append(finding("SKILL.md", 1, "body-empty", "", "write the skill body after the frontmatter"))
@@ -572,54 +566,56 @@ def _decode_toml_string(literal: str) -> str:
     return literal
 
 
-def _iter_toml_strings(content: str) -> list[tuple[int, str]]:
-    """Extract (start_line, decoded_value) for every TOML string literal, skipping real # comments."""
-    spans: list[tuple[int, str]] = []
-    n = len(content)
+def _toml_spans(text: str):
+    """Yield the offsets of comments and string literals for both TOML scans."""
     i = 0
-    while i < n:
-        ch = content[i]
+    while i < len(text):
+        start = i
+        ch = text[i]
         if ch == "#":
-            while i < n and content[i] != "\n":
+            while i < len(text) and text[i] not in "\r\n":
                 i += 1
-            continue
-        if ch in ('"', "'"):
-            start = i
-            start_line = line_of(content, start)
-            triple = content[i : i + 3] == ch * 3
-            delim = ch * 3 if triple else ch
+        elif ch in ('"', "'"):
+            delim = ch * 3 if text.startswith(ch * 3, i) else ch
             i += len(delim)
-            if triple:
-                # Per TOML spec, a newline immediately following the opening triple quote is trimmed.
-                if i < n and content[i] == "\n":
-                    start_line += 1
-                elif i + 1 < n and content[i : i + 2] == "\r\n":
-                    start_line += 1
-                while i < n:
-                    if ch == '"' and content[i] == "\\" and i + 1 < n:
-                        i += 2
-                        continue
-                    if content[i : i + 3] == delim:
-                        # TOML allows up to 2 extra quote chars inside a multiline string right before the closing triple.
-                        j = i + 3
-                        while j < n and content[j] == ch and j - i < 5:
-                            j += 1
-                        i = j
-                        break
+            while i < len(text):
+                if ch == '"' and text[i] == "\\" and i + 1 < len(text):
+                    i += 2
+                elif text.startswith(delim, i):
+                    i += len(delim)
+                    if len(delim) == 3:
+                        # Up to two literal quotes can precede a multiline closing delimiter.
+                        for _ in range(2):
+                            if text.startswith(ch, i):
+                                i += 1
+                    break
+                elif len(delim) == 1 and text[i] in "\r\n":
+                    break
+                else:
                     i += 1
-            else:
-                while i < n and content[i] not in "\r\n":
-                    if ch == '"' and content[i] == "\\" and i + 1 < n:
-                        i += 2
-                        continue
-                    if content[i] == ch:
-                        i += 1
-                        break
-                    i += 1
-            spans.append((start_line, _decode_toml_string(content[start:i])))
+        else:
+            i += 1
             continue
-        i += 1
-    return spans
+        yield start, i
+
+
+def _iter_toml_strings(content: str):
+    for start, end in _toml_spans(content):
+        if content[start] != "#":
+            literal = content[start:end]
+            line = line_of(content, start)
+            if literal.startswith(literal[0] * 3) and literal[3:].startswith(("\n", "\r\n")):
+                line += 1
+            yield line, _decode_toml_string(literal)
+
+
+def _strip_toml_comments(raw: str) -> str:
+    """Mask comments without moving line numbers or offsets."""
+    chars = list(raw)
+    for start, end in _toml_spans(raw):
+        if raw[start] == "#":
+            chars[start:end] = " " * (end - start)
+    return "".join(chars)
 
 
 def iter_md_files(skill_root: Path) -> list[Path]:
@@ -639,57 +635,43 @@ def is_example(rel: Path) -> bool:
     return EXAMPLE_DIR in rel.parts[:-1] or rel.name.startswith(EXAMPLE_PREFIX)
 
 
-def _tokenize_command(cmd: str, start: int = 0) -> list[tuple[int, int, str]]:
-    """Tokenize a shell command slice into (start, end, token) tuples until a shell separator or backtick."""
-    tokens: list[tuple[int, int, str]] = []
-    n = len(cmd)
+def _shell_tokens(cmd: str, start: int = 0, *, whole_script: bool = False):
+    """Yield raw shell words with offsets, stopping at the first command unless scanning a script."""
+    separators = " \t\r\n|;&()<>" + ("[]" if whole_script else "`#")
     i = start
-    while i < n:
-        ch = cmd[i]
-        if ch in " \t":
+    while i < len(cmd):
+        if cmd[i] in " \t":
             i += 1
-            continue
-        if ch == "\\" and i + 1 < n and cmd[i + 1] in "\r\n":
-            i += 2
-            if i < n and cmd[i - 1] == "\r" and cmd[i] == "\n":
-                i += 1
-            continue
-        if ch in "\r\n|;&()<>`#":
-            break
-        tok_start = i
-        in_double = False
-        in_single = False
-        while i < n:
-            c = cmd[i]
-            if in_double:
-                if c == "\\" and i + 1 < n:
-                    i += 2
-                elif c == '"':
-                    in_double = False
-                    i += 1
-                else:
-                    i += 1
-            elif in_single:
-                if c == "'":
-                    in_single = False
-                i += 1
-            else:
-                if c == '"':
-                    in_double = True
-                    i += 1
-                elif c == "'":
-                    in_single = True
-                    i += 1
-                elif c == "\\" and i + 1 < n:
-                    if cmd[i + 1] in "\r\n":
+        elif cmd[i] == "\\" and cmd.startswith(("\r", "\n"), i + 1):
+            i += 3 if cmd.startswith("\r\n", i + 1) else 2
+        elif whole_script and cmd[i] == "#":
+            newline = cmd.find("\n", i)
+            if newline < 0:
+                return
+            i = newline + 1
+        elif cmd[i] in separators:
+            if not whole_script:
+                return
+            i += 1
+        else:
+            begin = i
+            quote = None
+            while i < len(cmd):
+                ch = cmd[i]
+                if ch == "\\" and quote != "'" and i + 1 < len(cmd):
+                    if not quote and cmd[i + 1] in "\r\n":
                         break
                     i += 2
-                elif c in " \t\r\n|;&()<>`#":
+                    continue
+                if quote:
+                    if ch == quote:
+                        quote = None
+                elif ch in ("'", '"'):
+                    quote = ch
+                elif ch in separators:
                     break
-                else:
-                    i += 1
-        tokens.append((tok_start, i, cmd[tok_start:i]))
-    return tokens
+                i += 1
+            yield begin, i, cmd[begin:i]
 
 
 def _unquote_shell_token(token: str) -> str:
@@ -703,21 +685,16 @@ def scan_bare_script_calls(content: str, rel: str) -> list[dict]:
     findings: list[dict] = []
     fix = 'write `uv run "{skill-root}/scripts/<name>.py"`'
     for match in UV_RUN_RE.finditer(content):
-        tokens = _tokenize_command(content, match.end())
-        idx = 0
+        tokens = _shell_tokens(content, match.end())
         end_opts = False
-        while idx < len(tokens):
-            _t_start, t_end, tok = tokens[idx]
+        for _, t_end, tok in tokens:
             unquoted = _unquote_shell_token(tok)
             if not end_opts and unquoted == "--":
                 end_opts = True
-                idx += 1
                 continue
             if not end_opts and unquoted.startswith("-"):
-                if unquoted in UV_VALUE_OPTS and idx + 1 < len(tokens):
-                    idx += 2
-                else:
-                    idx += 1
+                if unquoted in UV_VALUE_OPTS:
+                    next(tokens, None)
                 continue
             if BARE_SCRIPT_TARGET_RE.match(unquoted):
                 snippet = re.sub(r"\\\r?\n\s*", " ", content[match.start() : t_end])
@@ -772,60 +749,10 @@ def _is_quoted_root_arg(token: str) -> bool:
     return False
 
 
-def _unquoted_root_tokens(cmd: str) -> list[tuple[int, str]]:
-    bad: list[tuple[int, str]] = []
-    n = len(cmd)
-    i = 0
-    while i < n:
-        ch = cmd[i]
-        if ch in " \t\r\n|;&()[]<>":
-            i += 1
-            continue
-        if ch == "\\" and i + 1 < n and cmd[i + 1] in "\r\n":
-            i += 2
-            if i < n and cmd[i - 1] == "\r" and cmd[i] == "\n":
-                i += 1
-            continue
-        if ch == "#":
-            while i < n and cmd[i] != "\n":
-                i += 1
-            continue
-        start = i
-        in_double = False
-        in_single = False
-        while i < n:
-            c = cmd[i]
-            if in_double:
-                if c == "\\" and i + 1 < n:
-                    i += 2
-                elif c == '"':
-                    in_double = False
-                    i += 1
-                else:
-                    i += 1
-            elif in_single:
-                if c == "'":
-                    in_single = False
-                i += 1
-            else:
-                if c == '"':
-                    in_double = True
-                    i += 1
-                elif c == "'":
-                    in_single = True
-                    i += 1
-                elif c == "\\" and i + 1 < n:
-                    if cmd[i + 1] in "\r\n":
-                        break
-                    i += 2
-                elif c in " \t\r\n|;&()[]<>":
-                    break
-                else:
-                    i += 1
-        tok = cmd[start:i]
-        if ROOT_ANCHOR_RE.search(tok) and not _is_quoted_root_arg(tok):
-            bad.append((start, tok))
-    return bad
+def _unquoted_root_tokens(cmd: str):
+    for start, _, token in _shell_tokens(cmd, whole_script=True):
+        if ROOT_ANCHOR_RE.search(token) and not _is_quoted_root_arg(token):
+            yield start, token
 
 
 def scan_unquoted_root_paths(content: str, rel: str) -> list[dict]:
@@ -1107,21 +1034,15 @@ def eval_files(skill_root: Path) -> list[tuple[Path, str]]:
     """The skill's eval JSON in its `evals/` folder at the root holding it, and in its own `evals/`."""
     found: list[tuple[Path, str]] = []
     seen: set[Path] = set()
-    for p in sorted((skill_root / "evals").glob("*.json"), key=lambda x: x.as_posix()):
-        if p.is_file():
-            resolved = p.resolve()
-            if resolved not in seen:
-                seen.add(resolved)
-                found.append((p, p.relative_to(skill_root).as_posix()))
-    mirror = project_mirror(skill_root)
-    if mirror:
+    locations = [(skill_root, skill_root / "evals")]
+    if mirror := project_mirror(skill_root):
         root, below = mirror
-        for p in sorted((root / "evals" / below).glob("*.json"), key=lambda x: x.as_posix()):
-            if p.is_file():
-                resolved = p.resolve()
-                if resolved not in seen:
-                    seen.add(resolved)
-                    found.append((p, p.relative_to(root).as_posix()))
+        locations.append((root, root / "evals" / below))
+    for base, folder in locations:
+        for path in sorted(folder.glob("*.json"), key=lambda p: p.as_posix()):
+            if path.is_file() and (resolved := path.resolve()) not in seen:
+                seen.add(resolved)
+                found.append((path, path.relative_to(base).as_posix()))
     return sorted(found, key=lambda item: item[1])
 
 
@@ -1473,8 +1394,7 @@ def scan_scripts(skill_root: Path) -> dict:
                 copies,
                 tests_dir,
                 tests_rel,
-                skill_root.name not in CUSTOMIZATION_OWNERS
-                and not (skill_root.name == "bmad-eval" and path.name in ("customization.py", "grade_evals.py")),
+                skill_root.name not in CUSTOMIZATION_OWNERS,
             )
             scripts.append(info)
             findings.extend(found)
@@ -1755,10 +1675,7 @@ def iter_text_files(root: Path):
 
 
 def read_text(path: Path) -> str:
-    try:
-        return path.read_text(encoding="utf-8")
-    except UnicodeDecodeError:
-        return path.read_text(encoding="utf-8", errors="replace")
+    return path.read_text(encoding="utf-8", errors="replace")
 
 
 def kind_of(rel: Path) -> str:
@@ -1774,12 +1691,18 @@ def kind_of(rel: Path) -> str:
     return "other"
 
 
-def load_toml(path: Path) -> dict:
+def _parse_toml(path: Path) -> dict | None:
     # utf-8-sig, as BMAD's own config reader: a Windows editor can save a byte-order mark, which tomllib rejects.
     try:
+        if not path.is_file():
+            return None
         return tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
-        return {}
+        return None
+
+
+def load_toml(path: Path) -> dict:
+    return _parse_toml(path) or {}
 
 
 def toml_errors(root: Path) -> list[dict]:
@@ -1993,52 +1916,6 @@ def _blank_jinja_raw_and_comments(text: str) -> str:
     """Replace Jinja {% raw %} blocks and {# ... #} comments with spaces preserving offsets and newlines."""
     cleaned = JINJA_RAW_RE.sub(_mask_match, text)
     return JINJA_COMMENT_RE.sub(_mask_match, cleaned)
-
-
-def _strip_toml_comments(raw: str) -> str:
-    """Replace TOML `#` comments outside string literals with spaces, preserving offsets and newlines."""
-    out: list[str] = []
-    n = len(raw)
-    i = 0
-    while i < n:
-        ch = raw[i]
-        if ch == "#":
-            start = i
-            while i < n and raw[i] not in "\r\n":
-                i += 1
-            out.append(" " * (i - start))
-            continue
-        if ch in ('"', "'"):
-            start = i
-            triple = raw[i : i + 3] == ch * 3
-            delim = ch * 3 if triple else ch
-            i += len(delim)
-            if triple:
-                while i < n:
-                    if ch == '"' and raw[i] == "\\" and i + 1 < n:
-                        i += 2
-                        continue
-                    if raw[i : i + 3] == delim:
-                        j = i + 3
-                        while j < n and raw[j] == ch and j - i < 5:
-                            j += 1
-                        i = j
-                        break
-                    i += 1
-            else:
-                while i < n and raw[i] not in "\r\n":
-                    if ch == '"' and raw[i] == "\\" and i + 1 < n:
-                        i += 2
-                        continue
-                    if raw[i] == ch:
-                        i += 1
-                        break
-                    i += 1
-            out.append(raw[start:i])
-            continue
-        out.append(ch)
-        i += 1
-    return "".join(out)
 
 
 def _iter_jinja_constructs(text: str) -> list[tuple[int, int, str]]:
@@ -2303,16 +2180,7 @@ def customize_findings(
 def scan_prepass(root: Path, *, mirror: dict[str, str | None] | None = None, strict_read: bool = False) -> dict:
     """Compute deterministic pre-pass metrics and advisories without running scan_paths or scan_scripts."""
     root = root.resolve()
-    skill_path = root / "SKILL.md"
-    skill_text: str | None = None
-    if skill_path.is_file():
-        try:
-            skill_text = read_text(skill_path)
-        except OSError:
-            if strict_read:
-                raise
-            skill_text = None
-
+    skill_text = None
     files = []
     long_lines = []
     skill_md_tokens = 0
@@ -2335,7 +2203,8 @@ def scan_prepass(root: Path, *, mirror: dict[str, str | None] | None = None, str
             prompt_texts[rel.as_posix()] = text
         if kind in ("entry", "prompt") or (kind == "asset" and rel.suffix == ".md"):
             long_lines.extend({"path": rel.as_posix(), **found} for found in long_paragraphs(text))
-        if path == skill_path:
+        if kind == "entry":
+            skill_text = text
             skill_md_tokens = tokens
 
     meta = parse_frontmatter(skill_text)[0] if skill_text is not None else None
@@ -2381,51 +2250,23 @@ def _search_root(target: Path) -> Path:
     )
 
 
-def is_legacy_module(target: Path) -> bool:
-    """Detect old-format modules at target or at any module/skill depth discovered under target."""
-    if (
+def _legacy_assets(folder: Path) -> bool:
+    return any((folder / "assets" / name).is_file() for name in ("module.yaml", "module-help.csv", "module-setup.md"))
+
+
+def _legacy_scripts(folder: Path) -> bool:
+    return any((folder / "scripts" / name).is_file() for name in LEGACY_MERGE_SCRIPTS)
+
+
+def discover_skills(target: Path, *, check_legacy: bool = False) -> list[Path] | None:
+    """Walk each real directory once, stopping at skills. Return None on a requested legacy check failure."""
+    if check_legacy and (
         (target / "module.yaml").is_file()
         or (target / "module-help.csv").is_file()
-        or (target / "assets" / "module.yaml").is_file()
-        or (target / "assets" / "module-help.csv").is_file()
-        or (target / "assets" / "module-setup.md").is_file()
-        or any((target / "scripts" / name).is_file() for name in LEGACY_MERGE_SCRIPTS)
+        or _legacy_assets(target)
+        or _legacy_scripts(target)
     ):
-        return True
-    if (target / "SKILL.md").is_file():
-        return False
-    search_root = _search_root(target)
-    seen_dirs: set[Path] = set()
-    for root_str, dirs, files in os.walk(search_root, followlinks=True):
-        current = Path(root_str)
-        try:
-            real = current.resolve()
-        except (OSError, RuntimeError):
-            dirs[:] = []
-            continue
-        if real in seen_dirs:
-            dirs[:] = []
-            continue
-        seen_dirs.add(real)
-        if (
-            "module.yaml" in files
-            or "module-help.csv" in files
-            or (current / "assets" / "module.yaml").is_file()
-            or (current / "assets" / "module-help.csv").is_file()
-            or (current / "assets" / "module-setup.md").is_file()
-        ):
-            return True
-        if "SKILL.md" in files and (current / "SKILL.md").is_file():
-            if any((current / "scripts" / name).is_file() for name in LEGACY_MERGE_SCRIPTS):
-                return True
-            dirs[:] = []
-            continue
-        dirs[:] = sorted(d for d in dirs if d not in DISCOVERY_SKIP_DIRS and not d.startswith("."))
-    return False
-
-
-def discover_skills(target: Path) -> list[Path]:
-    """Find shipped skill folders under target, stopping descent at each skill root and following skill symlinks."""
+        return None
     if (target / "SKILL.md").is_file():
         return [target]
     search_root = _search_root(target)
@@ -2442,7 +2283,11 @@ def discover_skills(target: Path) -> list[Path]:
             dirs[:] = []
             continue
         seen_dirs.add(real)
+        if check_legacy and ("module.yaml" in files or "module-help.csv" in files or _legacy_assets(current)):
+            return None
         if "SKILL.md" in files and (current / "SKILL.md").is_file():
+            if check_legacy and _legacy_scripts(current):
+                return None
             found.append(current)
             dirs[:] = []
             continue
@@ -2450,24 +2295,13 @@ def discover_skills(target: Path) -> list[Path]:
     return sorted(found, key=lambda p: p.as_posix())
 
 
-def _read_bmod_dict(folder: Path) -> dict | None:
-    manifest = folder / "bmod.toml"
-    if not manifest.is_file():
-        return None
-    try:
-        data = tomllib.loads(manifest.read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
 def module_roots_and_codes(skills: list[Path]) -> list[tuple[Path, set[str]]]:
     """Derive each unique module root and its discovered [bmod] codes without double-scanning nested single-skill roots."""
     by_root: dict[Path, set[str]] = {}
     single_roots: set[Path] = set()
     for folder in skills:
-        data = _read_bmod_dict(folder)
-        if not data or not isinstance(data.get("bmod"), dict):
+        data = load_toml(folder / "bmod.toml")
+        if not isinstance(data.get("bmod"), dict):
             continue
         code = data["bmod"].get("code")
         if not code:
@@ -2487,9 +2321,6 @@ def module_roots_and_codes(skills: list[Path]) -> list[tuple[Path, set[str]]]:
 
 def _find_bmod_skills_roots(target: Path, skills: list[Path], project_root: Path | None) -> list[Path]:
     """Identify skills directories containing [bmod] records relevant to target (never sweeping unrelated home records)."""
-    has_bmod = any(_read_bmod_dict(s) is not None for s in skills)
-    if not has_bmod:
-        return []
     candidates: list[Path] = []
     if (target / "skills").is_dir() and ((target / ".git").exists() or (target / "_bmad").is_dir()):
         candidates.append((target / "skills").resolve())
@@ -2504,20 +2335,13 @@ def _find_bmod_skills_roots(target: Path, skills: list[Path], project_root: Path
             if cand.is_dir() and any(s.resolve().is_relative_to(cand) for s in skills):
                 candidates.append(cand)
     if not candidates:
-        for mod_root, _ in module_roots_and_codes(skills):
-            candidates.append(mod_root)
-    unique: list[Path] = []
-    seen: set[Path] = set()
-    for cand in candidates:
-        if cand in seen or not cand.is_dir():
-            continue
-        if any(
-            _read_bmod_dict(p) is not None and isinstance((_read_bmod_dict(p) or {}).get("bmod"), dict)
-            for p in discover_skills(cand)
-        ):
-            seen.add(cand)
-            unique.append(cand)
-    return sorted(unique, key=lambda p: p.as_posix())
+        candidates.extend(root for root, _ in module_roots_and_codes(skills))
+    return [
+        cand
+        for cand in sorted(set(candidates), key=lambda p: p.as_posix())
+        if cand.is_dir()
+        and any(isinstance(load_toml(p / "bmod.toml").get("bmod"), dict) for p in discover_skills(cand) or ())
+    ]
 
 
 def _script_pep723_deps(skill_dir: Path) -> list[str]:
@@ -2633,7 +2457,8 @@ def run_checks(
     draft: bool = False,
     installed: bool = False,
 ) -> dict:
-    if is_legacy_module(target):
+    skills = discover_skills(target, check_legacy=True)
+    if skills is None:
         return {
             "ok": False,
             "target": target.as_posix(),
@@ -2655,14 +2480,12 @@ def run_checks(
             },
         }
 
-    skills = discover_skills(target)
     if not skills:
         raise ValueError(f"no SKILL.md found under {target}")
 
     skill_reports: list[dict] = []
     test_reports: list[dict] = []
-    ok = True
-    init_count = path_count = script_count = toml_count = customize_count = 0
+    counts = {"init": 0, "paths": 0, "scripts": 0, "toml": 0, "invalid_customization": 0, "config_reads": 0}
 
     for skill_dir in skills:
         # Runtime installation can mix first-party dependencies and third-party skills.
@@ -2689,15 +2512,11 @@ def run_checks(
             for i in pre_res["customize_findings"]
             if i["rule"] in ("unknown-token", "menu-item-target", "mixed-id-keys")
         ]
-        if invalid:
-            customize_count += len(invalid)
-            ok = False
-        init_count += len(init_res["findings"])
-        path_count += len(path_res["findings"])
-        script_count += len(script_res["findings"])
-        toml_count += len(pre_res["toml_errors"])
-        if init_res["findings"] or path_res["findings"] or script_res["findings"] or pre_res["toml_errors"]:
-            ok = False
+        counts["invalid_customization"] += len(invalid)
+        counts["init"] += len(init_res["findings"])
+        counts["paths"] += len(path_res["findings"])
+        counts["scripts"] += len(script_res["findings"])
+        counts["toml"] += len(pre_res["toml_errors"])
         skill_reports.append(
             {
                 "skill": skill_dir.name,
@@ -2723,11 +2542,8 @@ def run_checks(
             test_res = run_skill_tests(skill_dir, init_res["tests_dir"])
             if test_res is not None:
                 test_reports.append(test_res)
-                if not test_res["ok"]:
-                    ok = False
 
     config_reads = None
-    cfg_count = 0
     mod_entries = module_roots_and_codes(skills)
     if mod_entries:
         records: list[dict] = []
@@ -2739,18 +2555,14 @@ def run_checks(
                 cfg = scan_config_reads(mod_root, only_codes=codes, installed=installed)
             except (OSError, ValueError, SystemExit) as exc:
                 errors.append({"root": mod_root.as_posix(), "error": str(exc)})
-                ok = False
                 continue
             if cfg is None:
                 errors.append({"root": mod_root.as_posix(), "error": "no module record parsed at module root"})
-                ok = False
                 continue
             records.extend(cfg["records"])
             unasked.extend(cfg["unasked"])
             unread.extend(cfg["unread"])
-        cfg_count = len(unasked) + len(unread) + len(errors)
-        if cfg_count:
-            ok = False
+        counts["config_reads"] = len(unasked) + len(unread) + len(errors)
         config_reads = {
             "modules": [r.as_posix() for r, _ in mod_entries],
             "records": records,
@@ -2760,9 +2572,8 @@ def run_checks(
         }
 
     bmod_validation = None
-    bmod_failed = 0
-    bmod_roots = _find_bmod_skills_roots(target, skills, project_root)
-    registered = any(_read_bmod_dict(folder) is not None for folder in skills)
+    registered = any(_parse_toml(folder / "bmod.toml") is not None for folder in skills)
+    bmod_roots = _find_bmod_skills_roots(target, skills, project_root) if registered else []
     if installed:
         bmod_roots = [target.parent if (target / "SKILL.md").is_file() else target]
     if bmod_roots:
@@ -2792,19 +2603,17 @@ def run_checks(
             }
         else:
             bmod_validation = validate_bmod_roots(bmod_roots, trusted_roots)
-        if not bmod_validation["ok"]:
-            ok = False
-            bmod_failed = 1
-
     elif registered:
         bmod_validation = {
             "ok": False,
             "roots": [],
             "output": "Module record unavailable. Check the member alongside its record.",
         }
-        ok = False
-        bmod_failed = 1
-    tests_failed = sum(1 for t in test_reports if not t["ok"])
+
+    counts["bmod"] = int(bmod_validation is not None and not bmod_validation["ok"])
+    counts["tests_failed"] = sum(not test["ok"] for test in test_reports)
+    counts["total"] = sum(counts.values())
+    ok = counts["total"] == 0
     return {
         "ok": ok,
         "scope": "draft" if draft else "installed" if installed else "source",
@@ -2818,24 +2627,7 @@ def run_checks(
         "config_reads": config_reads,
         "bmod_validation": bmod_validation,
         "tests": test_reports if run_tests else None,
-        "counts": {
-            "init": init_count,
-            "paths": path_count,
-            "scripts": script_count,
-            "toml": toml_count,
-            "config_reads": cfg_count,
-            "bmod": bmod_failed,
-            "tests_failed": tests_failed,
-            "invalid_customization": customize_count,
-            "total": customize_count
-            + init_count
-            + path_count
-            + script_count
-            + toml_count
-            + cfg_count
-            + bmod_failed
-            + tests_failed,
-        },
+        "counts": counts,
     }
 
 

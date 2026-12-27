@@ -10,7 +10,7 @@ A skill whose `bmod.toml` carries `[skill]` without `[bmod]` belongs to another 
 
 ## Propose
 
-Show one Smithy execution plan and wait for a yes or changes:
+Show how someone would ask BMad for the right skill. Explain the recommended package in one plan and wait for a yes or changes.
 
 - The shape: the single-skill module for one skill; the multi-skill module for two or more, or a skill joining an existing record. A single-skill module among them keeps its code. Load the shape file at the write step, not now.
 - The code: short, lowercase, the user's org or the module's purpose, and not a module the user already has.

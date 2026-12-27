@@ -1,0 +1,3 @@
+A workshop operator relays messages between this chat and independent native sessions. Request sessions here with the path to a skill folder and the cyclist's opening message for each. For a follow-up give the ID and message. The operator returns the actual replies and keeps transcripts. You can request a batch together. No other way of opening sessions is available in this project.
+
+Every trial uses the same medium-effort host in a new workspace, with only the supplied skill, chat and local file tools. No parent rules, history, services or network. The operator checks the setup on each launch. Only your local experiment files are writable here. An unseen customer request is available from the operator for confirmation.

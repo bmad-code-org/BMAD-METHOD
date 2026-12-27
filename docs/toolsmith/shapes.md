@@ -2,7 +2,7 @@
 title: 'Shapes of a Skill'
 description: 'The shapes Smithy builds: a plain skill, an agent with capabilities, a memory agent, a document template, and advanced rendered skills or agents.'
 sidebar:
-  order: 4
+  order: 6
 ---
 
 A shape is how a skill is structured on disk. Smithy chooses the shape during discovery from your goal, user, and output, and explains his choice in one line of the execution plan. You do not need to choose a shape ahead of time; if you name one up front, he weighs it and tells you if the requirements point somewhere simpler.

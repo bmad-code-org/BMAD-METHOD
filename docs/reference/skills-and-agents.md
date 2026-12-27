@@ -78,7 +78,7 @@ Additional official modules add specialized agents:
 | --- | --- | --- | --- |
 | [Nadia, Founder Advisor](../founder/founder.md) | Founder (`founder`) | `bmad-founder-agent-advisor` | Coach startups from idea to fundraise across seventeen business documents, run financial modeling scripts, track customer evidence and investors, and host an investor pitch room in one company record folder |
 | [Clio, Creative Director](../creative/creative.md) | Creative (`creative`) | `bmad-creative-agent-director` | Capture your voice, write talks, essays, and scripts in your voice, develop stories, characters, worlds, and presentations, crack non-code problems, and run studio rooms in one creative record folder |
-| [Smithy, Toolsmith](../toolsmith/toolsmith.md) | Toolsmith (`toolsmith`) | `bmad-toolsmith` | Scaffold, author, review, optimize, migrate, and package BMad skills, agents, and modules |
+| [Smithy, Toolsmith](../toolsmith/toolsmith.md) | Toolsmith (`toolsmith`) | `bmad-toolsmith` | Create, review and improve standalone or BMad skills and agents, and package them as modules |
 
 Every named agent can be tailored without editing installed files. See [Customize BMad](../customize/customize-bmad.md).
 
@@ -199,12 +199,13 @@ Alongside the six Method agents listed in [BMad Method Agents](#bmad-method-agen
 
 ## Toolsmith Skills
 
-The Toolsmith module (`toolsmith`) is optional and focused on building and evaluating BMad skills and modules:
+[BMad Toolsmith](../toolsmith/toolsmith.md) (`toolsmith`) helps you build and test AI skills and agents in any field. It requires Core Tools and works with or without BMad Method.
 
 | Skill | Purpose | See |
 | --- | --- | --- |
 | `bmad-toolsmith` | Smithy, who builds, reviews, migrates, and packages skills, agents, and modules | [Toolsmith](../toolsmith/toolsmith.md) |
-| `bmad-eval` | Design evals through conversation and benchmark skills with baseline, variant, quality, trigger, and matrix runs | [Eval Runner](../toolsmith/bmad-eval.md) |
+| `bmad-eval` | Design or run Single, Ghost and Trigger Evals on skills, agents and prompts, or review the evidence | [BMad Eval](../toolsmith/bmad-eval.md) |
+| `bmad-optimize` | Compare candidate changes, trim instructions through ablation and tune skill discovery | [BMad Optimize](../toolsmith/bmad-optimize.md) |
 
 ## Retired Names
 

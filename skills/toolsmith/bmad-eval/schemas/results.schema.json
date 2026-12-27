@@ -1,0 +1,505 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "results.schema.json",
+  "title": "BMad Eval 1.0 — Trial evidence and assessments",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "technique",
+    "trials"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+    },
+    "technique": {
+      "enum": [
+        "single",
+        "ghost",
+        "trigger",
+        "matrix"
+      ]
+    },
+    "trials": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "blocked",
+              "failed",
+              "interrupted"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "retry_of": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "session": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Native subject session ID or link. Retain other session handles in the private trial record."
+          },
+          "transcript": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "artifacts": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "uniqueItems": true
+          },
+          "driver_notes": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "workspace": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "ratings": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "value",
+                "reason",
+                "evidence"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/comparison"
+                    }
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "evidence": {
+                  "type": "array",
+                  "minItems": 0,
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "uniqueItems": true
+                },
+                "confidence": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "if": {
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "evidence": {
+                    "type": "array",
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          },
+          "score": {
+            "type": "number"
+          },
+          "verdict": {
+            "enum": [
+              "pass",
+              "fail",
+              "unknown"
+            ]
+          },
+          "fidelity": {
+            "enum": [
+              "credible",
+              "compromised",
+              "unknown"
+            ]
+          },
+          "fidelity_reason": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Evidence for the simulation fidelity judgment, separate from the subject rating."
+          },
+          "loaded": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+            },
+            "uniqueItems": true,
+            "description": "Selected skills from activation events or output markers. Empty records an observed no-match."
+          },
+          "metrics": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "description": "Name each quantity and unit explicitly, for example active_seconds. Use null when unavailable."
+          },
+          "isolation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "evidence"
+            ],
+            "properties": {
+              "status": {
+                "enum": [
+                  "verified",
+                  "blocked",
+                  "compromised"
+                ]
+              },
+              "evidence": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            }
+          },
+          "inspected": {
+            "type": "array",
+            "minItems": 0,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+            },
+            "uniqueItems": true,
+            "description": "Skills whose instructions the host inspected. A read alone does not confirm selection."
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "blocked",
+                    "failed",
+                    "interrupted"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "reason"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "completed"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "transcript"
+              ]
+            },
+            "else": {
+              "properties": {
+                "verdict": {
+                  "const": "unknown"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "isolation"
+              ],
+              "properties": {
+                "isolation": {
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "blocked",
+                        "compromised"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "failed",
+                    "blocked",
+                    "interrupted"
+                  ]
+                },
+                "verdict": {
+                  "const": "unknown"
+                }
+              },
+              "required": [
+                "reason"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "regrade_of": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "technique": {
+            "const": "ghost"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "trials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "if": {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "completed"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "session",
+                  "fidelity",
+                  "fidelity_reason"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "fidelity": {
+                          "enum": [
+                            "compromised",
+                            "unknown"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "verdict": {
+                          "const": "unknown"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "technique": {
+            "enum": [
+              "trigger",
+              "matrix"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "trials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "if": {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "completed"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "loaded"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "technique": {
+            "enum": [
+              "single",
+              "ghost"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "trials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "if": {
+                "required": [
+                  "verdict"
+                ],
+                "properties": {
+                  "verdict": {
+                    "const": "pass"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "ratings"
+                ],
+                "properties": {
+                  "ratings": {
+                    "type": "array",
+                    "contains": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "not": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trial_ids",
+        "winner"
+      ],
+      "properties": {
+        "trial_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "winner": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A member of trial_ids, or null for an observed tie. For insufficient evidence set the entire rating value to null."
+        }
+      }
+    }
+  }
+}

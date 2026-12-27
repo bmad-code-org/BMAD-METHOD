@@ -45,6 +45,6 @@ Beyond software delivery, optional BMad modules add dedicated agents you can ins
 
 - [Nadia](../founder/founder.md) (Founder) is a startup advisor and co-founder partner for customer validation, pricing, financial models, cap tables, fundraising, and investor pitch practice.
 - [Clio](../creative/creative.md) (Creative) is a creative director for essays, talks, presentations, fiction, creative problem-solving, and structured critique in your own voice.
-- [Smithy](../toolsmith/toolsmith.md) (Toolsmith) is a skill and module builder who helps you author, review, evaluate, and package your own BMad skills, agents, and modules.
+- [Smithy](../toolsmith/toolsmith.md) (BMad Toolsmith) turns the instructions you keep repeating into reusable skills and agents. Ask Smithy to test them with BMad Eval or package them for your team.
 
 For the full catalog of every installed skill and agent name, see [Skills and Agents](../reference/skills-and-agents.md).

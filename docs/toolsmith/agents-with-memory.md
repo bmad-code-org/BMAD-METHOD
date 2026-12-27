@@ -2,7 +2,7 @@
 title: 'Agents with Memory'
 description: 'How persistent memory agents work in BMad: when to build one, private memory layout, shared workspace access, first-run onboarding, memory consolidation, and scheduled check-ins.'
 sidebar:
-  order: 9
+  order: 25
 ---
 
 A memory agent stores its persona, user context, and accumulated notes in a persistent folder inside your project and reloads a lightweight map at the start of every chat. Instead of resetting to a blank slate each session, it carries forward what it has learned: a fitness coach that tracks your training history and injuries, a writing partner that knows your characters and cut scenes, or a research assistant that knows your trusted sources and preferred summary format. This page explains how the pattern works technically and when it is worth the extra structure.

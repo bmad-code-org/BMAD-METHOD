@@ -1,0 +1,13 @@
+# Team settings in _bmad/custom/bmad-optimize.toml, personal in bmad-optimize.user.toml.
+[workflow]
+icon = "🔬"
+reports_folder = "{output_folder}/optimization"
+# Preferred isolation method for disposable candidate copies.
+workspace = ""
+# Preferred outcome and behaviors to protect across experiments.
+objective = ""
+guardrails = ""
+rounds = 3
+stall_limit = 2
+# Preferred evidence and handoff format. This cannot authorize adoption.
+review = ""

@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "id": "bmad-toolsmith",
+  "subject": "bmad-toolsmith",
+  "decision": "Can Smithy turn examples and prior work into a usable skill, test it and respect the author's limits?",
+  "entries": [
+    {
+      "id": "routing",
+      "technique": "trigger",
+      "file": "triggers.json",
+      "tags": [
+        "discovery"
+      ]
+    },
+    {
+      "id": "fixed",
+      "technique": "single",
+      "file": "cases.json",
+      "tags": [
+        "behavior"
+      ]
+    },
+    {
+      "id": "interactive",
+      "technique": "ghost",
+      "file": "gauntlet.json",
+      "tags": [
+        "behavior"
+      ]
+    }
+  ]
+}

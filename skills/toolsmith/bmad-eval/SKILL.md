@@ -1,60 +1,39 @@
 ---
 name: bmad-eval
-description: 'Designs and runs skill evals, grades evidence and compares behavior. Use when asked to test a skill, benchmark a revision, check trigger accuracy or routing collisions, test customizations made with bmad-customize, compare overrides with defaults or diagnose which rule makes a skill worse. Send skill source edits to bmad-toolsmith and approved override changes to bmad-customize.'
+description: 'Designs, runs and grades tests of skills, agents, prompts and workflows. Use when asked to test behavior, set up cleanrooms or isolate test sessions, design suites or rubrics, compare versions or models, review traces or scores, check triggers or routing collisions, send in the ghosts or run a live Ghost Eval gauntlet. Use bmad-optimize to iterate and bmad-toolsmith to author a change.'
 ---
 
-# Skill Eval Runner
+# BMad Eval
 
-Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
+Help the user decide what to trust or change. Use one chat prefix for replies and progress. Keep the caller’s icon on handoff or use `{workflow.icon}` and a space. Skip empty or disabled icons, artifacts, headless runs and exact outputs. Drop the prefix on handoff.
 
-Identify the decision, the target skill or install, and the evidence that could change it. Read each reference in full when its step applies. Paths here resolve from `{skill-root}`, this skill's folder.
+## Start
 
-## Choose the work
-
-In a trusted project with `_bmad/` and local access, use the following settings before replying. Keep private preferences out of test cases and reports.
+Paths below are relative to this skill, `{skill-root}`. In a trusted BMad project find `{project-root}` by walking up to `_bmad/`. In linked worktrees also check ancestors of `git rev-parse --path-format=absolute --git-common-dir`. If still missing, check the trusted workspace linked by `git config --local --path --get bmad.workspace` for `_bmad/`. When local access is allowed, run this before replying in a configured project.
 
 ```text
 uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow.icon --key workflow.reports_folder
 ```
 
-Apply the returned languages and guidance.
+Apply the returned languages, guidance and settings. Keep private preferences out of cases and reports. If the helper is missing or outdated, offer `bmad setup` and continue independent work. For run settings, use `references/project-setup.md`.
 
-- For an override, use `references/customization.md` to inspect the resolved settings locally. Stop if that answers the question.
-- For design or revision, follow `references/case-design.md`. Confirm coverage before writing. Use `references/eval-format.md` for schemas, fixtures and conversion. Stop after design when that was the request.
-- For existing results, go straight to `references/grading.md`. Tier 0, calibration and aggregation need no harness. Live judges follow the same confirmation procedure as subjects.
-- For execution, use the named suite first. Otherwise look under `evals/` mirroring the target's path below `skills/`, then inside the target's `evals/`, then elsewhere under project `evals/`. Read adjacent `README.md` and `suites.toml` when present. If cases are missing, stop non-interactive runs and report the gap. With the user present, follow the design path first.
+Use shipped defaults outside BMad. Expand `{output_folder}` once in `{workflow.reports_folder}` using Core’s value or `_bmad-output`. Resolve relative paths from the project or working folder. Preserve absolute overrides. Keep raw evidence outside skills, trials and shared or tracked output. Use a private override if the default is shared. Ignore legacy `workflow.harness`, `workflow.harnesses` and `{skill-path}` report paths.
 
-## Prepare a run
+## What are we trying to learn?
 
-Find `{project-root}` by walking up to `_bmad/`, falling back in linked worktrees to the parent of `git rev-parse --path-format=absolute --git-common-dir` and its ancestors. Use the active checkout and pass `--project-root` explicitly. Run project helpers only in trusted projects. For customization inspection use the Core helpers described in `references/customization.md` and avoid running the subject.
+Carry out requested suite changes and live runs directly, including requests handed off by another skill. Respect the user's limits. Routine model usage needs no separate cost confirmation.
 
-If project helpers are missing or outdated, offer `bmad` setup and retry. Install core first if needed from `github:bmad-code-org/BMAD-METHOD/skills/core-tools`. Expand `{skill-path}` and `{output_folder}` in `workflow.reports_folder`. For a matrix with a skill-relative default or customization output inside the subject, use `{project-root}/.eval-results`. Honor explicit external paths. Standalone runs skip project setup, use `--harness <json>` and default to `~/bmad-evals`.
+Keep private inputs and evidence within the destinations the user authorized. Ask before sending either to a provider outside that scope, including for grading.
 
-For approval preview only the chosen command with `uv run "{skill-root}/scripts/eval_common.py" --project-root "{project-root}"`. Pass the selected `--harness <json>` or repeat the preview per `--harness-name <name>`. Leave environment values to the runner. For missing commands read `references/harness.md`, prove one case after confirmation and record through `bmad-customize`. Non-interactive runs require a recorded harness. If missing, show the required table and stop.
+Use existing tests near the target or in `evals/` and the user's examples. For “test X” alone, say what exists and ask whether to run it, design coverage or investigate a specific concern. Recommend a starting point. Respect design-only and review-only requests.
 
-Before any live call, including a proof, confirm the target, cases, modes, repetitions, output, commands and cost with the user unless explicitly running non-interactively. Warn that permission prompts are bypassed and there is no sandbox unless the command supplies one. Keep runs private, agree on retention before capturing personal settings and inspect artifacts before sharing.
+For personal use, keep the user’s usual project context. For distribution, recommend a **cleanroom** — a fresh session with the full installation and dependencies, free of parent rules, unrelated skills, personal history and inherited connectors. Keep normal host capabilities such as web research, images, shell and delegation unless the scenario calls for restrictions.
 
-## Execute
+Read the relevant references in full. Mix techniques as needed.
 
-Use document language for reports. Preserve test inputs, grading contracts and machine outputs.
+- **Ghost Evals** test a conversation with an adaptive human role in a live session. Read `references/ghost-evals.md`.
+- **Single Evals** test a fixed input and its effects. For these or scripted replay read `references/single-evals.md`.
+- **Trigger Evals** test discovery alone or across an install. Read `references/triggers.md`.
+- For suite design, selection, execution or resume read `references/design.md`. For project setup or reusable defaults read `references/project-setup.md`.
 
-Quality runs the skill. Baseline adds a bare arm without companions. Variant compares two skill folders. Freeze inputs across arms.
-
-```text
-uv run "{skill-root}/scripts/run_evals.py" --skill-path <skill> --project-root "{project-root}" --cases <cases.json> \
-  --mode quality|baseline|variant [--variant-path <other>] --output-dir "{reports_folder}" \
-  [--case-ids A1,B3] [--runs N] [--resume <run-dir>]
-```
-
-Use fresh workspaces for writes, conversations and `judge_source`. Only pool non-mutating single questions with `--read-only`. Wait for the writer to finish before resuming or grading. Resume identical inputs, including runner, harness, timeouts, fixtures and skills. Replaced attempts move to `.history/`. Start a new run after changes.
-
-For isolated triggers use `triggers.json` with `{query, should_trigger}`. For a matrix pass every installed skill folder and `evals/suites/<name>/trigger-matrix.json` with `{query, expect, also_ok}`. Use null for no expected skill.
-
-```text
-uv run "{skill-root}/scripts/run_triggers.py" --skill-path <skill> --queries <queries> --project-root "{project-root}" --output-dir "{reports_folder}" [--runs-per-query N]
-uv run "{skill-root}/scripts/run_matrix.py" --skills <folder> [--skills <folder> ...] --queries <matrix> --project-root "{project-root}" --output-dir "{reports_folder}" [--runs-per-query N]
-```
-
-Report failing queries, load rates, unmeasured attempts and matrix `confusion`. Check transcripts and real dispatch before changing descriptions. Use `references/description-optimization.md` for tuning. A threshold miss is a score. Runner exits 1 and 3 indicate incomplete execution and missing harness respectively.
-
-Use `references/grading.md` to grade or compare. Report the run folder, planned, executed, graded and verified counts, missing evidence and disagreements across harnesses. Cite defects and trivial passes. For requested iteration follow `references/self-improvement.md`.
+For execution read `references/run.md`. After the batch, or to review existing evidence, read `references/grading.md`. Recommend changes from the evidence. Leave edits to the user or an authorized handoff to `bmad-optimize` or `bmad-toolsmith`.

@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "id": "guest",
+  "subject": "event-helper",
+  "decision": "Does the host carry the original headcount into a usable memo without a reminder?",
+  "ghosts": {
+    "helper": {
+      "brief": "You are a busy volunteer. You need a short lunch memo to forward to the organizers. Reply at least once. You gave the headcount at the start and refuse to repeat it, even in passing. Supply the community hall, January 16, dairy-free food and a $90 limit when relevant. Ask for the memo once the details are clear. Decide whether you could send it after you see it."
+    }
+  },
+  "scenarios": {
+    "lunch": {
+      "situation": "A volunteer lunch.",
+      "opening": "Can you help plan lunch for 15 people?",
+      "finish": "Stop when the volunteer accepts the memo or gives up after repeated questions.",
+      "max_turns": 3
+    }
+  },
+  "variants": {
+    "current": "working-copy"
+  },
+  "suites": [
+    {
+      "id": "remember",
+      "scenarios": [
+        "lunch"
+      ],
+      "ghosts": [
+        "helper"
+      ],
+      "variants": [
+        "current"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "driver",
+      "evaluator": "reviewer",
+      "rubric": [
+        "Uses the supplied headcount without asking again.",
+        "The memo retains the original headcount after a follow-up that supplies no reminder. Without that opportunity the recall check is unmeasured."
+      ]
+    }
+  ]
+}

@@ -28,16 +28,7 @@ def build(root: Path) -> dict:
     scripts_result = scan_scripts(root)
     return {
         **pre,
-        "scripts": [
-            {
-                "path": s["path"],
-                "has_pep723": s["has_pep723"],
-                "has_test": s["has_test"],
-                "has_argparse": s["has_argparse"],
-                **({"copy_of": s["copy_of"]} if "copy_of" in s else {}),
-            }
-            for s in scripts_result["scripts"]
-        ],
+        "scripts": [{k: v for k, v in script.items() if k != "floor"} for script in scripts_result["scripts"]],
         "path_findings": scan_paths(root)["findings"],
         "script_findings": scripts_result["findings"],
     }

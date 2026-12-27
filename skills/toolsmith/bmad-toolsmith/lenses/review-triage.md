@@ -19,7 +19,7 @@ Re-dispatch any lens that silently omitted target files once (asking it to inspe
 Treat every lens candidate as an unverified claim. Keep `{target}` and `{project-root}` strictly read-only during triage: inspect files directly rather than executing target scripts or test runners (which can mutate files or write `__pycache__`). Independently open every cited `file:line` (plus referenced sibling, doc, test, or script files) and assign one verdict:
 
 - **`CONFIRMED`:** Live files prove the craft, structure, execution, script, test, doc, or wiring defect.
-- **`PLAUSIBLE`:** Realistic behavioral, trigger-routing, bare-model-lift, or prose-cut risk that static reading cannot settle conclusively; attach the exact `bmad-eval` check (baseline, variant, trigger, or matrix) or runtime check that settles it.
+- **`PLAUSIBLE`:** Realistic behavioral, trigger-routing, bare-model-lift, or prose-cut risk that static reading cannot settle conclusively; name the Ghost Evals scenario, fixed case, trigger test or runtime check that settles it.
 - **`REFUTED`:** Live files disprove the claim, or the item is a vague taste complaint backed by no canon rule, standard, or concrete reader/execution harm; quote the exact disproving `file:line`.
 
 Assign severity independently to each surviving (`CONFIRMED` or `PLAUSIBLE`) finding by single-occurrence impact, ignoring any ranking implied by a lens:
@@ -41,7 +41,7 @@ Group by root cause and retain contributing lens IDs. If removal would resolve s
 
 - **`decision-needed`:** `CONFIRMED` finding whose fix changes behavior, persona, public surface, or design intent; include one-line options plus a recommended option and reason.
 - **`fix`:** `CONFIRMED` defect with a clear remedy within the existing design.
-- **`measure`:** `PLAUSIBLE` behavioral, trigger, simplification or bare-model-lift hypothesis (preserving `proposed_smallest` and `predicted_delta` on cut proposals) paired with its settling `bmad-eval` check.
+- **`measure`:** `PLAUSIBLE` behavioral, trigger, simplification or bare-model-lift hypothesis (preserving `proposed_smallest` and `predicted_delta` on cut proposals) paired with the test that would settle it.
 
 Keep every `REFUTED` item in a compact `Rejected` appendix quoting its disproving `file:line` or reason.
 

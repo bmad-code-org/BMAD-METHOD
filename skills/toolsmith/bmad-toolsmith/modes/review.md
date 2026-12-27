@@ -74,4 +74,4 @@ Each subagent lens returns only this JSON in-context, never as a file:
 - On `medium` and `high`, wait for every active lens to complete, then load and read `lenses/review-triage.md` in full and follow it to enforce the coverage gate, run 3-state live verification, run the single clean-slate gap sweep (`high` only), route findings, and write the report.
 - On `low`, verify each finding against live files, sort `CONFIRMED` findings by severity into `decision-needed` and `fix` (plus `measure` for `PLAUSIBLE` behavioral/cut risks), present in chat, and write the same Markdown report to `{reports_folder}/<YYYYMMDD-HHMMSS>-<skill-or-module>-review.md`.
 
-Offer `modes/edit.md` for `fix` or `decision-needed` items, `modes/cut.md` for agreed prose cuts, and a `bmad-eval` conversation for `measure` items or trigger/behavioral risks; apply none unasked.
+Offer `modes/edit.md` for `fix` or `decision-needed` items, `modes/cut.md` for agreed prose cuts, and `bmad-eval` for Ghost Evals, triggers or fixed cases. Apply none unasked.

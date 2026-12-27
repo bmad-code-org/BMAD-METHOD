@@ -19,7 +19,6 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 BMAD_SKILL_SRC = REPO_ROOT / "skills" / "core-tools" / "bmad"
 SCRIPTS_DIR = BMAD_SKILL_SRC / "scripts"
 TICKETS_SCRIPT = REPO_ROOT / "skills" / "method" / "bmod-method" / "scripts" / "tickets.py"
-EVAL_COMMON_SCRIPT = REPO_ROOT / "skills" / "toolsmith" / "bmad-eval" / "scripts" / "eval_common.py"
 CONFIG_TEMPLATE = (BMAD_SKILL_SRC / "assets" / "config.template.toml").read_text(encoding="utf-8")
 
 if str(SCRIPTS_DIR) not in sys.path:
@@ -40,7 +39,6 @@ def _load_module(name: str, path: Path):
 
 bmad_setup = _load_module("bmad_setup_worktree_tests", SCRIPTS_DIR / "setup.py")
 tickets_mod = _load_module("bmad_tickets_worktree_tests", TICKETS_SCRIPT)
-eval_common = _load_module("bmad_eval_common_worktree_tests", EVAL_COMMON_SCRIPT)
 
 _GIT_ENV_STRIP = (
     "GIT_DIR",
@@ -349,7 +347,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertIsNone(config_utils.find_worktree_main_root(deep))
         self.assertEqual(config_utils.find_project_root(deep), ws)
         self.assertEqual(tickets_mod.find_project_root(deep), ws)
-        self.assertEqual(eval_common.find_project_root(deep), ws)
 
         cfg_res = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--key", "core.project_name"], cwd=deep)
         self.assertEqual(cfg_res.returncode, 0, cfg_res.stderr)
@@ -369,7 +366,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertIsNone(config_utils.find_project_root(empty))
         self.assertIsNone(config_utils.find_project_root(empty, fallback_to_git=True))
         self.assertIsNone(tickets_mod.find_project_root(empty))
-        self.assertIsNone(eval_common.find_project_root(empty))
         missing_cfg = _run_py(SCRIPTS_DIR / "resolve_config.py", [], cwd=empty)
         self.assertEqual(missing_cfg.returncode, 1)
         self.assertIn("project root not found", missing_cfg.stderr)
@@ -386,14 +382,12 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertIsNone(config_utils.find_worktree_main_root(nested))
         self.assertEqual(config_utils.find_project_root(nested), ws)
         self.assertEqual(tickets_mod.find_project_root(nested), ws)
-        self.assertEqual(eval_common.find_project_root(nested), ws)
 
-        # Without _bmad above it, fallback_to_git / eval_common fall back to repo root.
+        # Without _bmad above it, fallback_to_git falls back to repo root.
         bare_repo = self.root / "solo-repo"
         self._init_repo(bare_repo)
         self.assertIsNone(config_utils.find_project_root(bare_repo))
         self.assertEqual(config_utils.find_project_root(bare_repo, fallback_to_git=True), bare_repo)
-        self.assertEqual(eval_common.find_project_root(bare_repo), bare_repo)
 
     # 3. In-tree worktree finding workspace `_bmad/`
     def test_case_03_in_tree_worktree_finds_workspace_bmad(self):
@@ -409,8 +403,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(config_utils.find_local_bmad_root(deep), ws)
         self.assertEqual(config_utils.find_project_root(deep), ws)
         self.assertEqual(tickets_mod.find_project_root(deep), ws)
-        self.assertEqual(eval_common.find_project_root(deep), wt)
-        self.assertEqual(eval_common.find_bmad_root(deep), ws)
 
         cfg_res = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--key", "core.project_name"], cwd=deep)
         self.assertEqual(cfg_res.returncode, 0, cfg_res.stderr)
@@ -482,8 +474,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(config_utils.find_worktree_main_root(sub), repo)
         self.assertEqual(config_utils.find_project_root(sub), ws)
         self.assertEqual(tickets_mod.find_project_root(sub), ws)
-        self.assertEqual(eval_common.find_project_root(sub), wt)
-        self.assertEqual(eval_common.find_bmad_root(sub), ws)
 
         # Verify all 7 core-tools scripts work from out-of-tree worktree without --project-root.
         cust_res = _run_py(
@@ -564,8 +554,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertFalse((wt / "_bmad").exists())
         self.assertEqual(config_utils.find_project_root(wt), repo)
         self.assertEqual(tickets_mod.find_project_root(wt), repo)
-        self.assertEqual(eval_common.find_project_root(wt), wt)
-        self.assertEqual(eval_common.find_bmad_root(wt), repo)
 
         cfg_res = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--key", "core.project_name"], cwd=wt)
         self.assertEqual(cfg_res.returncode, 0, cfg_res.stderr)
@@ -610,8 +598,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
                 self.assertEqual(config_utils.find_worktree_main_root(wt), ws)
                 self.assertEqual(config_utils.find_project_root(wt), ws)
                 self.assertEqual(tickets_mod.find_project_root(wt), ws)
-                self.assertEqual(eval_common.find_project_root(wt), wt)
-                self.assertEqual(eval_common.find_bmad_root(wt), ws)
 
                 cfg_res = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--key", "core.project_name"], cwd=wt)
                 self.assertEqual(cfg_res.returncode, 0, cfg_res.stderr)
@@ -655,7 +641,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertIsNone(config_utils.find_project_root(sub_dir))
         self.assertIsNone(tickets_mod.find_project_root(sub_dir))
         self.assertEqual(config_utils.find_project_root(sub_dir, fallback_to_git=True), sub_dir)
-        self.assertEqual(eval_common.find_project_root(sub_dir), sub_dir)
 
         # Submodule inside an out-of-tree linked worktree skips submodule `.git` and finds workspace `_bmad/`.
         ws = self.root / "ws-with-sub"
@@ -672,8 +657,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(config_utils.find_worktree_main_root(wt_sub), hosted_repo)
         self.assertEqual(config_utils.find_project_root(wt_sub), ws)
         self.assertEqual(tickets_mod.find_project_root(wt_sub), ws)
-        self.assertEqual(eval_common.find_project_root(wt_sub), wt_sub)
-        self.assertEqual(eval_common.find_bmad_root(wt_sub), ws)
 
     # 7. Branch-local committed `_bmad/` in a worktree beating main-checkout `_bmad/`
     def test_case_07_branch_local_committed_bmad_beats_main_checkout(self):
@@ -708,7 +691,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
 
         self.assertEqual(config_utils.find_project_root(nested), wt)
         self.assertEqual(tickets_mod.find_project_root(nested), wt)
-        self.assertEqual(eval_common.find_project_root(nested), wt)
 
         cfg_res = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--key", "core.project_name"], cwd=nested)
         self.assertEqual(cfg_res.returncode, 0, cfg_res.stderr)
@@ -1057,7 +1039,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
             self.assertIsNone(config_utils.find_worktree_main_root(wt))
             self.assertIsNone(config_utils.find_project_root(wt))
             self.assertIsNone(tickets_mod.find_project_root(wt))
-            self.assertIsNone(eval_common.find_bmad_root(wt))
 
         if os.name != "nt":
             chmod(gitdir, 0o000, deny="R,X")
@@ -1446,8 +1427,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(config_utils.find_worktree_main_root(wt), repo)
         self.assertEqual(config_utils.find_project_root(wt), repo)
         self.assertEqual(tickets_mod.find_project_root(wt), repo)
-        self.assertEqual(eval_common.find_project_root(wt), wt)
-        self.assertEqual(eval_common.find_bmad_root(wt), repo)
 
         # Malformed synthetic worktree gitfiles never raise unhandled exceptions.
         for name, dotgit_bytes in (
@@ -1747,54 +1726,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(merged_detect["core"]["models"]["quick"], ["main-quick"])
         self.assertEqual(merged_detect["modules"]["demo"]["user_pref"], "inherited-pref")
         self.assertIs(merged_detect["core"]["capabilities"]["subagents"], True)
-
-    def test_eval_common_keeps_active_worktree_root_for_fixtures_and_resolves_bmad_harness(self):
-        eval_scripts_dir = str(EVAL_COMMON_SCRIPT.parent)
-        if eval_scripts_dir not in sys.path:
-            sys.path.insert(0, eval_scripts_dir)
-        run_evals = _load_module(
-            "bmad_run_evals_worktree_tests",
-            REPO_ROOT / "skills" / "toolsmith" / "bmad-eval" / "scripts" / "run_evals.py",
-        )
-        repo = self.root / "eval-repo"
-        self._init_repo(
-            repo,
-            {
-                "skills/target/SKILL.md": "---\nname: target\ndescription: 'Target. Use when testing.'\n---\n\nMain.\n",
-            },
-        )
-        skills_dir = _make_full_bmad_fixture(repo, name="eval-main")
-        _write(
-            repo / "_bmad" / "custom" / "bmad-eval.toml",
-            '[workflow.harness]\ncommand = ["echo", "{prompt}"]\n',
-        )
-        _write(skills_dir / "bmad-eval" / "customize.toml", "[workflow]\n")
-
-        wt = self.root / "eval-wt"
-        _git(["worktree", "add", str(wt), "-b", "feat-eval"], cwd=repo)
-        # Branch-only fixture and companion skill exist only in wt, not main.
-        _write(wt / "fixtures" / "branch-only.txt", "from branch\n")
-        _write(
-            wt / "skills" / "branch-companion" / "SKILL.md",
-            "---\nname: branch-companion\ndescription: 'Companion. Use when testing.'\n---\n\nCompanion.\n",
-        )
-
-        self.assertEqual(eval_common.find_project_root(wt / "skills" / "target"), wt)
-        self.assertEqual(eval_common.find_bmad_root(wt / "skills" / "target"), repo)
-
-        project_root = eval_common.find_project_root(wt / "skills" / "target")
-        assert project_root is not None
-        self.assertEqual(run_evals.fixture_problems(["fixtures/branch-only.txt"], project_root, wt / "evals"), [])
-        companions, comp_problems = run_evals.companion_skills(
-            ["skills/branch-companion"], project_root, wt / "evals", {}
-        )
-        self.assertEqual(comp_problems, [])
-        self.assertEqual(companions, [(wt / "skills" / "branch-companion").resolve()])
-
-        with mock.patch.object(eval_common, "SKILL_ROOT", skills_dir / "bmad-eval"):
-            harness, note = eval_common.resolve_harness(project_root, None)
-        self.assertIsNotNone(harness, note)
-        self.assertEqual(harness["command"], ["echo", "{prompt}"])
 
     def test_list_templates_and_load_customization_resolve_worktree_library_fallback(self):
         ws = self.root / "tpl-ws"
@@ -2132,7 +2063,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
 
         self.assertEqual(config_utils.find_project_root(sub_wt_deep), sub_main)
         self.assertEqual(tickets_mod.find_project_root(sub_wt_deep), sub_main)
-        self.assertEqual(eval_common.find_bmad_root(sub_wt_deep), sub_main)
         self.assertEqual(config_utils.find_project_root(api_wt_deep), api_main)
 
         mono_cfg = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--key", "core.project_name"], cwd=sub_wt_deep)
@@ -2212,10 +2142,6 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
             '[bmod]\ncode = "core-tools"\nversion = "7.0.1-next"\nupdate_source = "plugin:local-test"\n'
             'skills = ["bmad", "demo-skill"]\nrequired_skills = ["bmad"]\n',
         )
-
-        # eval_common keeps active in-tree worktree as project root and main checkout as bmad root.
-        self.assertEqual(eval_common.find_project_root(wt_in), wt_in)
-        self.assertEqual(eval_common.find_bmad_root(wt_in), repo_in)
 
         # setup.py --status classifies <wt>/.agents/skills as project scope, never global.
         status_res = _run_py(

@@ -11,7 +11,8 @@ Read `canon.md`, `lenses/standards.md`, the pre-pass JSON, all entry, prompt and
 
 ## Prose, shell, and scripts
 
-- Apply the canon’s ladder to existing code. Replace thin wrappers with a goal or exact invocation. Leave interpretation of prose to the model. Recommend code only for a concrete reliability or scale problem.
+- Read the code behind each helper and trace its callers, including automation outside the skill. What would break if the model chose its own tools or wrote temporary code? Separate optional steps from guarantees other callers need.
+- Flag thin wrappers and prose that spells out an algorithm the model can choose. Propose the goal and essential constraints, with a test for what might be lost.
 - For retained scripts inspect `script_findings` (`copy_of` exempt), swallowed errors and false success.
 
 ## Triggers
@@ -19,6 +20,7 @@ Read `canon.md`, `lenses/standards.md`, the pre-pass JSON, all entry, prompt and
 From `frontmatter_ok`, `description_chars`, `has_use_when`, `triggers`, and `SKILL.md`:
 
 - Flag disallowed frontmatter keys, descriptions over 1024 chars, missing `Use when`, vague anchors, single-noun domain grabs, procedure leaked into the description, duplicated "When to use" sections in the body, and `triggers.error`.
+- Exempt explicit-only skills and descriptions starting with `Deprecated` from the `Use when` requirement. Check module records against their fixed description.
 - Accept any concise third-person opening summary sentence without word-count caps.
 - Where misrouting is plausible, suggest a distinguishing request and sibling near miss. A missing suite alone is no defect.
 
