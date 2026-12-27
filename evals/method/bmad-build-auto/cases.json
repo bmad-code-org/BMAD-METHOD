@@ -79,6 +79,10 @@
           "to": "_bmad-output/epic-webhook-retry/tickets/story-retry-worker.md"
         },
         {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
           "to": "_bmad/scripts/render_skill.py"
         },
@@ -174,6 +178,10 @@
         {
           "from": "files/epic-legacy-export/tickets/story-csv-export.md",
           "to": "_bmad-output/epic-legacy-export/tickets/story-csv-export.md"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
         },
         {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",

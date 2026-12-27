@@ -2,7 +2,9 @@ import importlib.util
 import shutil
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BMAD_SKILL_SRC = REPO_ROOT / "skills/core-tools/bmad"
@@ -23,6 +25,7 @@ config_utils = _load_module("bmad_config_utils_lifecycle", SCRIPTS_SRC / "config
 setup = _load_module("bmad_setup_lifecycle", SCRIPTS_SRC / "setup.py")
 migrate_v6 = _load_module("bmad_migrate_v6_lifecycle", SCRIPTS_SRC / "migrate_v6.py")
 list_customizable = _load_module("bmad_list_customizable_lifecycle", CUSTOMIZE_SCRIPT)
+bmod_utils = _load_module("lifecycle_bmod_utils", SCRIPTS_SRC / "bmod_utils.py")
 validate_skills = _load_module("bmad_validate_skills_lifecycle", VALIDATE_SKILLS)
 
 
@@ -32,6 +35,72 @@ def _write_bmod(folder: Path, text: str) -> None:
 
 
 class SetupLifecycleEnhancementTests(unittest.TestCase):
+    def test_guidance_is_checked_in_place_on_initial_install_and_update(self):
+        local = self.root / "skills"
+        record = local / "bmod-demo"
+        _write_bmod(record, '[bmod]\ncode="demo"\nversion="1.0.0"\nupdate_source="file:local"\nguidance="demo.md"\n')
+        guide = record / "demo.md"
+        for content, broken in ((None, True), ("First version", False), (" ", True), ("Updated", False)):
+            if content is not None:
+                guide.write_text(content, encoding="utf-8")
+            result = setup.discover_installation(local / "bmad", (local,))
+            self.assertEqual([m.module for m in result.modules], ["demo"])
+            self.assertEqual(any(p["kind"] == "guidance" for p in result.problems), broken)
+
+    def test_guidance_winner_uses_root_order_before_folder_name(self):
+        local, shared = self.root / "local", self.root / "shared"
+        for path in (local / "z-module", shared / "a-module"):
+            _write_bmod(
+                path, '[bmod]\ncode="demo"\nversion="1.0.0"\nupdate_source="file:local"\nguidance="guide.md"\n[skill]\n'
+            )
+            (path / "SKILL.md").write_text(f"---\nname: {path.name}\ndescription: Demo\n---\n")
+        (local / "z-module/guide.md").write_text("Local guide")
+        for roots, missing in (((local, shared), False), ((shared, local), True)):
+            found = setup.discover_installation(local / "bmad", roots)
+            self.assertEqual(any(problem["kind"] == "guidance" for problem in found.problems), missing)
+            active = bmod_utils.scan(list(roots)).modules[0]
+            self.assertEqual(active.folder.name, found.modules[0].folder)
+            self.assertEqual("problem" in bmod_utils.module_guidance(active), missing)
+
+        _write_bmod(
+            local / "z-module",
+            '[bmod]\ncode="demo"\nversion="1.0.0"\nupdate_source="file:local"\nguidance="../bad.md"\n',
+        )
+        result = setup.discover_installation(local / "bmad", (local, shared))
+        self.assertEqual(result.modules[0].folder, "z-module")
+        self.assertTrue(any(problem["kind"] == "guidance" for problem in result.problems))
+
+    def test_setup_reads_personal_settings_after_taking_the_writer_lock(self):
+        project = self.root / "project"
+        skills = self.root / "skills"
+        skill = skills / "bmad"
+        shutil.copytree(BMAD_SKILL_SRC, skill)
+        setup.setup(project, skill, roots=(skills,))
+        target = config_utils.project_user_config_path(project)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        record = skills / "bmod-core-tools"
+        _write_bmod(
+            record,
+            '[bmod]\ncode="core-tools"\nversion="1.0.0"\nupdate_source="file:local"\nskills=["bmad"]\n'
+            '[[bmod.config_questions]]\nkey="style"\nscope="user"\nprompt="Style?"\ndefault="short"\n',
+        )
+        for latest in (None, "New"):
+            target.write_text('[core]\nworking_preferences="Forgotten"\n')
+
+            @contextmanager
+            def edit_before_lock(path, seed, latest=latest):
+                self.assertEqual(path, target)
+                self.assertIsNone(seed)
+                target.write_text("[core]\n" if latest is None else f'[core]\nworking_preferences="{latest}"\n')
+                yield
+
+            with patch.object(setup, "config_lock", side_effect=edit_before_lock) as lock:
+                setup.setup(project, skill, roots=(skills,), module_answers={("core-tools", "style"): "short"})
+                lock.assert_called_once()
+            values = config_utils.load_toml(target)
+            self.assertEqual(values["core"].get("working_preferences"), latest)
+            self.assertEqual(values["modules"]["core-tools"]["style"], "short")
+
     def test_explicit_release_tree_names_parent_of_skill(self):
         folder = "acme-agent-sentinel"
         self.assertEqual(

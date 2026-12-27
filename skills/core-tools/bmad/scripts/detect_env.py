@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.11"
+# dependencies = ["tomlkit>=0.13,<1"]
 # ///
 """Deterministic environment scan, non-guessing model classification, and project config writer.
 
@@ -11,7 +12,7 @@ Separates deterministic offline inspection from live agent-turn introspection:
 - `classify-models`: applies strict 3-layer classification (Layer 1 harness metadata ->
   Layer 2 exact/prefix matches in `assets/model-catalog.toml` -> Layer 3 `unclassified`
   with zero heuristic guessing) and computes `seen_models` deltas.
-- `write`: validates and atomically merges confirmed `[core.models]`, `[core.capabilities]`,
+- `write`: updates the personal active initiative or atomically merges confirmed `[core.models]`, `[core.capabilities]`,
   `[core.tooling]`, `[core.knowledge_sources]`, and `[core.artifact_destinations]` updates
   into project team `_bmad/custom/config.toml` (`--scope team`) or project personal
   `_bmad/custom/config.user.toml` (`--scope project`).
@@ -20,26 +21,17 @@ Separates deterministic offline inspection from live agent-turn introspection:
 from __future__ import annotations
 
 import argparse
-import contextlib
 import copy
 import datetime
-import hashlib
 import json
-import math
 import os
 import re
 import shutil
 import sys
-import tempfile
 import tomllib
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-
-if sys.platform == "win32":
-    import msvcrt
-else:
-    import fcntl
 
 sys.dont_write_bytecode = True
 
@@ -50,8 +42,13 @@ if _SCRIPTS_DIR not in sys.path:
 from config_utils import (  # noqa: E402
     MODEL_TIERS,
     ConfigError,
+    activation_config,
     central_config_layers,
+    config_lock,
+    find_bmad_roots,
     find_project_root,
+    find_worktree_boundary,
+    find_worktree_main_root,
     load_toml,
     merge_layers,
     normalize_harness_slug,
@@ -59,10 +56,13 @@ from config_utils import (  # noqa: E402
     parse_model_entries,
     project_team_config_path,
     project_user_config_path,
+    require_private_config,
     resolve_artifact_destinations,
     resolve_capabilities,
     resolve_knowledge_sources,
     resolve_models,
+    staging_path,
+    toml_equal,
     validate_artifact_destination_partial,
     validate_knowledge_source_partial,
     worktree_fallback_user_config_candidate,
@@ -464,12 +464,34 @@ def _compact_tier_entries(entries: list[dict[str, str]]) -> list[Any]:
 def _validate_write_payload(payload: Any) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ConfigError("write payload must be a JSON object")
-    allowed_top = {"models", "capabilities", "tooling", "knowledge_sources", "artifact_destinations"}
+    allowed_top = {
+        "active_initiative",
+        "models",
+        "capabilities",
+        "tooling",
+        "knowledge_sources",
+        "artifact_destinations",
+    }
     extra_top = set(payload) - allowed_top
     if extra_top:
         raise ConfigError(f"unsupported top-level keys in write payload: {', '.join(sorted(extra_top))}")
 
     validated: dict[str, Any] = {}
+
+    if "active_initiative" in payload:
+        if len(payload) != 1:
+            raise ConfigError("Write active_initiative separately from environment settings.")
+        path = payload["active_initiative"]
+        if path is not None and (
+            not isinstance(path, str)
+            or path.strip() != path
+            or ":" in path
+            or "\\" in path
+            or any(part in {"", ".", ".."} for part in path.split("/"))
+            or not path.isprintable()
+        ):
+            raise ConfigError("active_initiative must be a relative folder path or null")
+        validated["active_initiative"] = path
 
     if "models" in payload:
         raw_models = payload["models"]
@@ -683,6 +705,12 @@ def _merge_profile_into_config(existing: dict[str, Any], update: dict[str, Any])
     elif not isinstance(core, dict):
         raise ConfigError("existing `core` section is not a table")
 
+    if "active_initiative" in update:
+        if update["active_initiative"] is None:
+            core.pop("active_initiative", None)
+        else:
+            core["active_initiative"] = update["active_initiative"]
+
     if "models" in update:
         models_dst = core.get("models")
         if models_dst is None:
@@ -791,23 +819,6 @@ def _merge_capabilities_dict(dst: dict[str, Any], src: dict[str, Any]) -> None:
             dst[key] = copy.deepcopy(value)
 
 
-def _toml_equal(left: Any, right: Any) -> bool:
-    """Deep equality for TOML round-trip checks, treating NaN == NaN and keeping bool != int."""
-    if type(left) is not type(right):
-        return False
-    if isinstance(left, float):
-        return (math.isnan(left) and math.isnan(right)) or left == right
-    if isinstance(left, dict):
-        if left.keys() != right.keys():
-            return False
-        return all(_toml_equal(left[k], right[k]) for k in left)
-    if isinstance(left, list):
-        if len(left) != len(right):
-            return False
-        return all(_toml_equal(a, b) for a, b in zip(left, right, strict=True))
-    return bool(left == right)
-
-
 def _toml_key(key: str) -> str:
     if _BARE_TOML_KEY.match(key):
         return key
@@ -885,42 +896,9 @@ def render_toml_document(data: dict[str, Any]) -> str:
 
     emit_table((), data)
     rendered = "\n\n".join(blocks) + ("\n" if blocks else "")
-    if not _toml_equal(tomllib.loads(rendered), data):
+    if not toml_equal(tomllib.loads(rendered), data):
         raise ConfigError("internal TOML serialization mismatch")
     return rendered
-
-
-@contextlib.contextmanager
-def _target_lock(target: Path) -> Iterator[None]:
-    """Hold an advisory lock in the system temp dir keyed by target path across read-merge-replace."""
-    digest = hashlib.sha256(os.path.abspath(target).encode("utf-8")).hexdigest()[:16]
-    lock_path = Path(tempfile.gettempdir()) / f"bmad-config-{digest}.lock"
-    if _is_link(lock_path):
-        raise OSError(f"refusing to use symlinked lock file: {lock_path}")
-    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(lock_path, flags, 0o600)
-    try:
-        if sys.platform == "win32":
-            os.lseek(fd, 0, os.SEEK_SET)
-            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-        else:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            if sys.platform == "win32":
-                try:
-                    os.lseek(fd, 0, os.SEEK_SET)
-                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-                except OSError:
-                    pass
-            else:
-                try:
-                    fcntl.flock(fd, fcntl.LOCK_UN)
-                except OSError:
-                    pass
-    finally:
-        os.close(fd)
 
 
 def _public_file_mode(target: Path) -> int:
@@ -941,23 +919,23 @@ def _atomic_write_text(target: Path, content: str, *, private: bool = True) -> N
     target.parent.mkdir(parents=True, exist_ok=True)
     if _is_link(target.parent):
         raise OSError(f"refusing to write into symlinked directory: {target.parent}")
-    tmp = target.with_name(f".{target.name}.{os.urandom(6).hex()}.tmp")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-    try:
-        fd = os.open(tmp, flags, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(content)
-        if not private and sys.platform != "win32":
-            os.chmod(tmp, _public_file_mode(target))
-        if _is_link(target):
-            raise OSError(f"refusing to replace symlinked file: {target}")
-        os.replace(tmp, target)
-    except OSError:
+    with staging_path(target, private=private) as tmp:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
         try:
-            tmp.unlink(missing_ok=True)
+            fd = os.open(tmp, flags, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+                handle.write(content)
+            if not private and sys.platform != "win32":
+                os.chmod(tmp, _public_file_mode(target))
+            if _is_link(target):
+                raise OSError(f"refusing to replace symlinked file: {target}")
+            os.replace(tmp, target)
         except OSError:
-            pass
-        raise
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
 
 
 def _lower_layers_for_scope(
@@ -986,7 +964,7 @@ def _write_single_target(
     private: bool = True,
     seed_fallback: Path | None = None,
 ) -> None:
-    with _target_lock(target):
+    with config_lock(target, seed_fallback):
         exists = target.exists()
         if exists:
             if _is_link(target):
@@ -1005,12 +983,42 @@ def _write_single_target(
                 raise ConfigError(f"TOML layer did not parse to a table: {target}")
         else:
             existing = load_toml(seed_fallback) if seed_fallback is not None else {}
+        core = existing.get("core")
+        if "active_initiative" in update:
+            require_private_config(target)
+        if private and isinstance(core, dict) and "working_preferences" in core:
+            require_private_config(target)
+            if not exists and seed_fallback is not None:
+                require_private_config(seed_fallback)
         merged = _merge_profile_into_config(existing, update)
         if "knowledge_sources" in update:
             resolve_knowledge_sources((*lower_layers, merged))
         if "artifact_destinations" in update:
             resolve_artifact_destinations((*lower_layers, merged))
-        rendered = render_toml_document(merged)
+        if "active_initiative" in update:
+            try:
+                import tomlkit
+            except ModuleNotFoundError as error:
+                raise ConfigError("Run this script with uv run to load its declared TOML dependency.") from error
+
+            source = target if exists else seed_fallback
+            data = source.read_bytes() if source and source.is_file() else b""
+            try:
+                document = tomlkit.parse(data.decode("utf-8-sig"))
+            except tomlkit.exceptions.TOMLKitError as error:
+                raise ConfigError("Cannot safely update the personal settings file.") from error
+            table = document.setdefault("core", tomlkit.table())
+            if update["active_initiative"] is None:
+                table.pop("active_initiative", None)
+            else:
+                table["active_initiative"] = update["active_initiative"]
+            rendered = tomlkit.dumps(document)
+            if not toml_equal(tomllib.loads(rendered), merged):
+                raise ConfigError("Cannot update the active initiative without changing other settings.")
+            if data.startswith(b"\xef\xbb\xbf"):
+                rendered = "\ufeff" + rendered
+        else:
+            rendered = render_toml_document(merged)
         _atomic_write_text(target, rendered, private=private)
 
 
@@ -1044,7 +1052,7 @@ def write_profile(
     if scope == "team":
         if project_root is None:
             raise ConfigError("--project-root is required when --scope team is used")
-        personal_only = sorted(set(update) & {"models", "capabilities", "tooling"})
+        personal_only = sorted(set(update) & {"active_initiative", "models", "capabilities", "tooling"})
         if personal_only:
             raise ConfigError(
                 f"personal-only keys ({', '.join(personal_only)}) cannot be written with `--scope team`; "
@@ -1061,6 +1069,19 @@ def write_profile(
     if scope == "project":
         if project_root is None:
             raise ConfigError("--project-root is required when --scope project is used")
+        worktree = find_worktree_boundary()
+        if worktree and not project_root.resolve().is_relative_to(worktree):
+            main = find_worktree_main_root()
+            if "active_initiative" in update or main is None or project_root.resolve().is_relative_to(main):
+                raise ConfigError("Set up the active worktree locally. The main checkout is read-only.")
+        if update.get("active_initiative"):
+            settings = activation_config(find_bmad_roots(project_root) or (project_root,), ())
+            output = settings.get("core.output_folder")
+            if not isinstance(output, str) or not output:
+                raise ConfigError("Set up the output folder before choosing an initiative.")
+            folder = (project_root / output.replace("{project-root}", str(project_root))).resolve()
+            if not (folder / update["active_initiative"]).resolve().is_relative_to(folder):
+                raise ConfigError("The selected initiative is outside the output folder.")
         project_target = project_user_config_path(project_root)
         _write_with_scope(project_target, update, "project")
         return 0, {
@@ -1116,7 +1137,7 @@ def main(argv: list[str] | None = None) -> int:
 
     write_p = subparsers.add_parser(
         "write",
-        help="Validate and atomically merge confirmed models, capabilities, tooling, knowledge sources, and artifact destinations into config.",
+        help="Validate and atomically merge the active initiative, confirmed models, capabilities, tooling, knowledge sources, and artifact destinations into config.",
     )
     write_p.add_argument("--input", required=True, help="JSON payload (file path, inline JSON, or `-` for stdin).")
     write_p.add_argument("--scope", choices=("project", "team"), default="project")

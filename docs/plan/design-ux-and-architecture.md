@@ -24,7 +24,7 @@ At both the initiative and epic levels, run UX design before architecture so the
 
 Sofia prompts you at the right moments automatically:
 
-- After slicing an initiative, she offers fresh chats with Sally (for UI initiatives without UX files yet) and Winston (when no shared architecture exists yet).
+- After slicing an initiative, she offers to bring in Sally (for UI initiatives without UX files yet) and Winston (when no shared architecture exists yet).
 - Before slicing an individual epic into stories, she offers Sally if the epic introduces screens or user flows not yet covered, and Winston if the epic introduces non-trivial API contracts, schemas, migrations, or state flows.
 
 You can always decline either offer when there are no open design or technical questions, and Sofia records your choice in the ticket's notes.

@@ -1,5 +1,6 @@
 [bmod]
 code = "method"
+guidance = "method.md"
 version = "7.3.1-next"
 update_source = "github:bmad-code-org/BMAD-METHOD/skills/method"
 skills = [

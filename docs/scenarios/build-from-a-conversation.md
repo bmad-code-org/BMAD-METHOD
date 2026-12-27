@@ -47,7 +47,7 @@ The example uses the [room booker](../start/how-bmad-works.md#the-example-app). 
 
    Because step 3 settled that the server frees unused rooms, no cross-epic technical question is open. If Sofia still offers a shared architecture with [Winston](../agents/winston-architect.md) (`bmad-agent-architect`), decline it; she records that you did.
 
-5. Plan the first epic's stories and approve them. Stories use `epic.story` numbering, so `1.1` is the first story of epic 1. Story `1.1` (showing each room on its door tablet) is marked `hitl` (human-in-the-loop: a person handles part of the work outside code, confirming before building or when done) because facilities mounts and pairs the physical tablets. Once you approve the split, Sofia writes a full story file with clear acceptance criteria for each story by default. See [Plan an Epic's Stories](../plan/plan-an-epics-stories.md).
+5. Plan the first epic's stories and approve them. Stories use `epic.story` numbering, so `1.1` is the first story of epic 1. Story `1.1` (showing each room on its door tablet) is marked `hitl` (human-in-the-loop: a person handles part of the work outside code, confirming before building or when done) because facilities mounts and pairs the physical tablets. Once you approve the split, Sofia writes acceptance criteria for immediate and parallel stories. Ask her to detail the full set if needed. See [Plan an Epic's Stories](../plan/plan-an-epics-stories.md).
 
    ```text wrap
    /bmad-agent-po refine the door check-in epic, then plan its stories

@@ -2414,6 +2414,19 @@ class ActiveInitiativeTests(TreeCase):
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn(message, json.loads(r.stderr)["error"])
 
+    def test_active_initiative_cannot_follow_a_link_out_of_the_output_folder(self):
+        self.configure("initiative-link")
+        try:
+            external = Path(self.elsewhere())
+            (external / "initiative-link.md").write_text("# Linked")
+            (self.root / "out/initiative-link").symlink_to(external, target_is_directory=True)
+        except OSError as error:
+            self.skipTest(str(error))
+        self.fails(run("next", cwd=self.root), "outside the output folder")
+        self.configure(None)
+        shutil.rmtree(self.initiative)
+        self.fails(run("next", cwd=self.root), "outside the output folder")
+
     def test_next_with_no_folder_runs_on_the_active_initiative(self):
         expected = self.ok(run("next", str(self.initiative)))
         self.assertEqual(self.ok(run("next", cwd=self.epic)), expected)

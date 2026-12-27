@@ -8,7 +8,7 @@ When planning together, use the template’s opening to hear the participant’s
 
 Skip this invitation if they’ve already given their account, want a direct answer or the template calls for a narrower start.
 
-When the document plans work the ticket tree will hold, a container is active or a ticket is in play, and neither the caller, the template, nor the ticket already fixes the altitude, the opening asks first which level of the tree the document is for: the program, the initiative, or an epic. Templates whose altitude is fixed (`prd-program`, `prd`, `prd-epic`, `charter`, `arch-enterprise`, `arch-spine`, `arch-epic`, `ux-system`, `ux-epic`, `ux-quick`, `brand-identity`, `design-direction`, `website-design`, `ux-audit`) already disambiguate the level, so skip that question when one of them is selected.
+Use the selected work and the intended reader to choose scope. If that choice matters and is unclear, ask what the reader needs to decide or deliver. Keep ticket terminology out of the opening unless the person uses it.
 
 ## Inheriting from a parent
 
@@ -52,6 +52,6 @@ Apply EARS and pragmatic ASD-STE100 to requirements and invariant specifications
 - Concrete measurable bounds: ban vague qualifiers (`fast`, `seamlessly`, `robust`, `appropriately`, `gracefully`, `user-friendly`, `intuitive`, `etc.`).
 - Explicit noun references: avoid ambiguous `it`, `this`, `that`, or `the above` when multiple nouns are in scope.
 
-## The level below
+## Detail and scope
 
-Push detail that belongs at a lower altitude down to the level below or split it out rather than padding this document. A review finding that would grow the agreed scope, or add detail the level below should decide, goes to that level or the open questions unless the user asks for it by name. Defer each open item with an owner and a revisit condition.
+Include the detail needed to act and verify here. Where the team has chosen separate work, link to its detail. Keep proposed scope changes visible and record when to revisit deferred decisions.

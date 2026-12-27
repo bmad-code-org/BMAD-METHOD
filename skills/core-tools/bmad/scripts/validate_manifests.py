@@ -452,6 +452,11 @@ def knowledge_problems(
         if problem is not None:
             problems.append(f"{place(name)}/{knowledge.HELP_NAME}, which every bmod-* folder holds, {problem}")
 
+    if record.guidance is not None:
+        try:
+            setup.read_guidance(folder, record.guidance)
+        except ValueError as error:
+            problems.append(f"{rel(name)}: {error}")
     for entry in record.knowledge:
         if entry.path.as_posix() == knowledge.HELP_NAME:
             problems.append(f"{rel(name)}: knowledge names {knowledge.HELP_NAME!r}, which is always read")

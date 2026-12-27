@@ -21,6 +21,10 @@
         "to": "_bmad/scripts/resolve_config.py"
       },
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
         "to": "_bmad/scripts/resolve_customization.py"
       },
@@ -84,6 +88,10 @@
         "to": "_bmad/scripts/resolve_config.py"
       },
       {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
         "to": "_bmad/scripts/resolve_customization.py"
       },
@@ -145,6 +153,10 @@
       {
         "from": "skills/core-tools/bmad/scripts/resolve_config.py",
         "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
       },
       {
         "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
@@ -227,6 +239,10 @@
       {
         "from": "skills/core-tools/bmad/scripts/resolve_config.py",
         "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
       },
       {
         "from": "skills/core-tools/bmad/scripts/resolve_customization.py",

@@ -72,6 +72,9 @@ from bmod_utils import (
     manifest_problem as manifest_problem,
 )
 from bmod_utils import (
+    module_guidance,
+)
+from bmod_utils import (
     read_document as read_document,
 )
 from bmod_utils import (
@@ -91,10 +94,13 @@ from config_utils import (  # noqa: E402
 )
 from config_utils import (  # noqa: E402
     ConfigError,
+    activation_config,
+    activation_guidance,
     central_config_layers_for_roots,
     find_bmad_roots,
     find_project_root,
     find_worktree_root,
+    load_customization_for_roots,
     resolve_knowledge_sources,
 )
 from list_templates import MODULE_FOLDER as TEMPLATES_DIR  # noqa: E402
@@ -195,6 +201,11 @@ def main(argv: list[str] | None = None) -> int:
         "--json", action="store_true", dest="json_mode", help="emit JSON report (default when no query flag)"
     )
 
+    parser.add_argument(
+        "--activate",
+        action="store_true",
+        help="include the requesting agent's context and any selected module with --digest",
+    )
     parser.add_argument("--startup", action="store_true", help="include the BMad Agent startup check before --digest")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--digest", action="store_true", help="emit compact Markdown routing and skill digest")
@@ -204,7 +215,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     mode.add_argument("--templates", action="store_true", help="list templates with description and not_for")
 
-    parser.add_argument("--module", action="append", default=None, help="filter --search or --templates by module code")
+    mode.add_argument("--guidance", action="store_true", help="read the selected module's installed guidance")
+    parser.add_argument("--known-guidance", help="ID of module text still present in this conversation")
+    parser.add_argument(
+        "--module", action="append", default=None, help="select a module for guidance, search or templates"
+    )
     parser.add_argument("--agent", type=str, default=None, help="boost/filter --search or --templates for an agent")
     parser.add_argument("--query", type=str, default=None, help="filter --templates by keyword")
     parser.add_argument("--limit", type=int, default=5, help="maximum --search results (default 5)")
@@ -212,6 +227,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.startup and not args.digest:
         parser.error("--startup requires --digest")
+    if args.guidance and len(args.module or []) != 1:
+        parser.error("--guidance requires one --module")
+    if args.activate and not (args.digest and args.skill):
+        parser.error("--activate requires --digest and --skill")
+    if args.activate and len(args.module or []) > 1:
+        parser.error("select one module for activation")
+    if args.known_guidance and not (args.guidance or args.activate):
+        parser.error("--known-guidance requires --guidance or --activate")
     try:
         project_root = args.project_root.resolve() if args.project_root is not None else find_project_root()
         if args.root:
@@ -234,6 +257,15 @@ def main(argv: list[str] | None = None) -> int:
         if not roots:
             parser.error("give --root, --skill, or --project-root holding a skills folder")
 
+        if args.guidance:
+            code = args.module[0]
+            module = next((m for m in scan(roots).modules if m.code == code), None)
+            if module is None:
+                print(f"Missing module {code!r}. Check the active roots or repair the installation.", file=sys.stderr)
+                return 1
+            guidance = module_guidance(module, args.known_guidance)
+            print(json.dumps(guidance, ensure_ascii=False))
+            return int("problem" in guidance)
         if args.digest:
             if args.startup:
                 # Only the agent installation ships the startup and setup scripts.
@@ -247,6 +279,22 @@ def main(argv: list[str] | None = None) -> int:
                 status = startup_check.main(startup_args)
                 if status:
                     return status
+            if args.activate:
+                projects = (find_bmad_roots(project_root) or (project_root,)) if project_root else ()
+                skill = args.skill.absolute()
+                activation = activation_guidance(
+                    skill,
+                    projects,
+                    tuple(roots),
+                    args.known_guidance,
+                    module_code=args.module[0] if args.module else None,
+                )
+                context = {
+                    "activation": activation,
+                    "config": activation_config(projects, tuple(roots)),
+                    "agent": load_customization_for_roots(projects, skill).get("agent", {}),
+                }
+                print(json.dumps(context, ensure_ascii=False))
             print(render_digest(roots, project_root=project_root))
             return 0
         if args.search is not None:
@@ -285,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
 
         print(json.dumps(collect(roots, include_content=args.content), ensure_ascii=False))
         return 0
-    except OSError as error:
+    except (OSError, ConfigError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
 
@@ -1072,6 +1120,7 @@ def build_index(
                 "folder": module.folder.name,
                 "skills": list(module.skills),
                 "installed_skills": [s for s in module.skills if s in found.folders],
+                "has_guidance": "guidance" in module.table,
                 "routing": routing,
                 "legacy_help": legacy_help,
                 "legacy_docs": legacy_docs,
@@ -1226,6 +1275,8 @@ def render_digest(roots: list[Path], *, project_root: Path | None = None) -> str
     for mod in modules:
         lines.append("")
         lines.extend(render_module_section(mod))
+        if mod.get("has_guidance"):
+            lines.append(f"Guidance: `--guidance --module {mod['code']}`")
         routing = mod.get("routing")
         if isinstance(routing, dict):
             slots.extend(routing.get("slots", []))

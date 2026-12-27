@@ -36,7 +36,7 @@ Every entry in the epic's `tickets.toml`, draft or committed, pulled or not.
 The container (`program` or `initiative`), its `tickets.toml` (draft or committed), and child files once written.
 
 - Every parent capability, OKR and baseline maps to an owning child or an explicit deferral or open question. Preserve IDs verbatim. Unrefined stubs can wait for detail.
-- When a `prd-program` (`INIT-01`..) or `prd` (`CAP-N`, `E01`..) map exists, names, verbatim IDs, and boundaries match (barring a recorded `Decision:`); on non-PRD slices, 1 capability = 1 epic (single-story capabilities stay stories; no rollout, migration, or pilot phases cut as epics or initiatives).
+- For approved `prd-program` (`INIT-01`..) and `prd` (`CAP-N`, `E01`..) maps, preserve names, IDs and boundaries unless a recorded `Decision:` changes them. Otherwise check each proposed split for independent value, ownership, delivery or verification. Keep rollout phases within the work they verify.
 - Each child's `covers` resolves to its immediate parent. Trace each source ID back to a listed source. Reconcile or explicitly defer relevant final material and flag drafts. Record inputs in `sources:` and contracts needed downstream in `companions:`.
 - Every unit the source touches is an epic, out of scope, or a touch point (consumed or configured only, named in the initiative's Boundaries with its owner).
 - Each decision several epics adopt has one home: an architecture spine section, or an opening-epic entry (first `[[epic]]`) the others wait on.

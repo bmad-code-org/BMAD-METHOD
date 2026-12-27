@@ -4,7 +4,7 @@ Write only the Markdown report. Inspect target scripts and tests as text. If exe
 
 ## Target Scope
 
-Recover `{reports_folder}`, `{workflow.review}`, and `{workflow.review_model}` via activation steps 1 and 5 in `SKILL.md` if they left context. Set `{target}` to one of:
+Recover `{reports_folder}`, `{workflow.review}`, and `{workflow.review_model}` via the customization and reports folder instructions in `SKILL.md` if they left context. Set `{target}` to one of:
 
 - **Single skill folder:** a directory holding `SKILL.md`.
 - **Module folder:** enumerate the record and its member folders. Run pre-pass on each. For all depths, treat each member folder as `{target}` for cold reading and skill checks. Check the record separately for structure, including on `low`. On `medium` and `high` give structure the record files and their pre-pass alongside member results. On `high` check trigger collisions across the module.

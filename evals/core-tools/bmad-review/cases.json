@@ -17,6 +17,10 @@
           "to": "_bmad/config.toml"
         },
         {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
           "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
           "to": "_bmad/scripts/resolve_customization.py"
         },
@@ -47,6 +51,10 @@
         {
           "from": "files/config/base.toml",
           "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
         },
         {
           "from": "skills/core-tools/bmad/scripts/resolve_customization.py",

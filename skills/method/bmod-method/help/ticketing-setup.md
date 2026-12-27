@@ -18,8 +18,8 @@ Setup checks the destination, hierarchy, transitions and both ends of a dependen
 | Prompt | Action |
 |---|---|
 | `"Split this initiative into epics"` | Adopts PRD Epic Map verbatim (or cohesive capabilities) into thin `epic-*.md` stubs (`refined: false`). |
-| `"Refine the <name> epic"` | Checks open discovery (fresh-chat John `prd-epic` if open, else fills SOT) and offers Sally (`ux-epic`) / Winston (`arch-epic`). |
-| `"Plan the first epic's stories"` | Slices chunky stories in `tickets.toml` + drafts Refined Stories (`story-*.md`) by default. |
+| `"Refine the <name> epic"` | Checks open discovery (John `prd-epic` if open, else fills SOT) and offers Sally (`ux-epic`) / Winston (`arch-epic`). |
+| `"Plan the first epic's stories"` | Proposes independently verifiable stories. On approval, records entries and details the ones you need now. |
 | `"Refine story 1.2"` / `"File a bug: ..."` | Authors/updates `story-*.md` ACs or creates a `backlog/` leaf. |
 | `"What's ready?"` / `"What's next?"` | Uses board state, prerequisites and explicit blockers for readiness. For open questions, Sofia checks the tickets and later decisions. |
 | `"Audit the tracker against the tree"` | Uses `tickets.py reconcile` to compare a tracker listing with published tickets without changing either side. Sofia verifies ID-only references against custom sources before publishing. Sync asks before importing, moving or resolving conflicts. |
@@ -27,4 +27,4 @@ Setup checks the destination, hierarchy, transitions and both ends of a dependen
 
 ## Handoff to `bmad-agent-dev`
 
-Start a fresh chat per story (`"build story 1.2"`), or run `ORCHESTRATE` (`"orchestrate this epic"`) to coordinate ready stories across fresh workers and worktrees. Amelia (`bmad-agent-dev`) reads the story or entry, its epic and the contracts that apply to this change, including external links in `context:`. She implements and verifies the work, writes `<slug>-result.md` (plus `epic-<slug>-result.md` when orchestrated), and advances status to `built`.
+Ask to build a story here (`"build story 1.2"`), or run `ORCHESTRATE` (`"orchestrate this epic"`) to coordinate ready stories across fresh workers and worktrees. Amelia (`bmad-agent-dev`) reads the story or entry, its epic and the contracts that apply to this change, including external links in `context:`. She implements and verifies the work, writes `<slug>-result.md` (plus `epic-<slug>-result.md` when orchestrated), and advances status to `built`.

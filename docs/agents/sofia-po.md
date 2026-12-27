@@ -26,7 +26,7 @@ Give Sofia rough notes, meeting takeaways, a product brief, a PRD, or designs. S
 
 ### Break big goals into buildable steps (and run epic inception)
 
-Sofia slices larger goals into thin epic outlines in build order so you do not over-plan work that is weeks away. Right before you start building an epic, she runs **epic inception**: she reads live code alongside `GLOSSARY.md` and `docs/adr/` when present (flagging conflicts before slicing), checks whether that epic needs a focused epic PRD from John or epic-level designs from Sally and Winston, slices the epic into right-sized stories (using expand–contract slices for wide migrations) that deliver real verifiable outcomes, checks that nothing is missing, circular, or out of order, and writes each story's full refined story file with acceptance criteria once you approve.
+Sofia slices larger goals into thin epic outlines in build order so you do not over-plan work that is weeks away. Right before you start building an epic, she runs **epic inception**: she reads live code alongside `GLOSSARY.md` and `docs/adr/` when present (flagging conflicts before slicing), checks whether that epic needs a focused epic PRD from John or epic-level designs from Sally and Winston, slices the epic into right-sized stories (using expand–contract slices for wide migrations) that deliver real verifiable outcomes, checks that nothing is missing, circular, or out of order, and writes acceptance criteria for immediate and parallel stories once you approve. Ask for all stories if you need the full set now.
 
 ### Prepare clear instructions and attach designs
 
@@ -62,7 +62,7 @@ Hey Sofia, what is ready to build next, and is anything waiting on my decision?
 
 Sofia sits at the hub of a multi-part project, but she keeps her own lane clean instead of trying to do every specialist's job inside one crowded chat:
 
-- When slicing reveals open product questions, missing screen designs, or unsettled technical choices, Sofia stops and points you to a fresh chat with [John](john-pm.md), [Sally](sally-ux-designer.md), or [Winston](winston-architect.md) along with the exact ticket path and questions to resolve.
+- When slicing reveals open product questions, missing screen designs, or unsettled technical choices, Sofia pauses the affected work and offers to bring in [John](john-pm.md), [Sally](sally-ux-designer.md), or [Winston](winston-architect.md) in the same chat. If you accept, she passes along the ticket and open questions.
 - Once their documents are ready, bring them back to Sofia so she attaches them to the ticket tree and every coding session reads the settled contracts.
 - When stories are refined and ready to build, hand them to [Amelia](amelia-dev.md) (`bmad-agent-dev`); after an epic finishes and Amelia runs its retrospective, come back to Sofia to close the epic.
 

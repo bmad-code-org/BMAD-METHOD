@@ -1535,19 +1535,34 @@ class RenderSkillTests(unittest.TestCase):
                     .replace("{skill-root}", str(skill))
                 )
                 self.assertNotIn("{", command)
-                dispatched = self._entry(
-                    subprocess.run(
-                        command,
-                        cwd=ws.project / "nested" / "cwd",
+
+                def invoke(cmd, project=ws.project):
+                    return subprocess.run(
+                        cmd,
+                        cwd=project / "nested" / "cwd",
                         shell=True,
                         text=True,
                         encoding="utf-8",
                         capture_output=True,
                         check=False,
-                    ),
-                    ws.project,
-                    skill,
-                )
+                    )
+
+                if "--in-memory" in command:
+                    advice = invoke(command)
+                    self.assertEqual(advice.returncode, 0, advice.stdout + advice.stderr)
+                    self.assertIn(f"rendered://{name}/", advice.stdout)
+                    self.assertFalse(_namespace_dir(ws.project, name).exists())
+                    if name == "bmad-agent-po":
+                        asset = "assets/tickets-template.toml"
+                        uri = f"rendered://{name}/{asset}"
+                        self.assertIn(uri, advice.stdout)
+                        for section in (asset, uri):
+                            preview = invoke(f"{command} --section {section}")
+                            self.assertEqual(preview.returncode, 0, preview.stdout + preview.stderr)
+                            self.assertEqual(preview.stdout, (skill / asset).read_text(encoding="utf-8"))
+                            self.assertFalse(_namespace_dir(ws.project, name).exists())
+                    command = command.replace("--in-memory", "")
+                dispatched = self._entry(invoke(command), ws.project, skill)
                 self.assertEqual(dispatched.name, "workflow.md")
                 self.assertTrue(dispatched.is_file())
 

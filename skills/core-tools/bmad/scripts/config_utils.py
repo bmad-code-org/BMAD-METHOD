@@ -5,14 +5,19 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import fnmatch
+import hashlib
 import json
+import math
 import os
 import re
 import stat
+import subprocess
+import tempfile
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +58,7 @@ LANGUAGE_KEYS = ("communication_language", "document_output_language")
 _CORE_CONFIG_KEYS = frozenset(
     {
         *LANGUAGE_KEYS,
+        "working_preferences",
         "project_name",
         "output_folder",
         "active_initiative",
@@ -782,6 +788,131 @@ def project_user_config_path(project_root: Path) -> Path:
     return project_root / "_bmad" / "custom" / "config.user.toml"
 
 
+@contextlib.contextmanager
+def config_lock(target: Path, seed: Path | None = None) -> Iterator[None]:
+    """Keep an inherited seed stable until the local copy is published."""
+    paths = {target.resolve()}
+    if seed is not None:
+        paths.add(seed.resolve())
+    with contextlib.ExitStack() as stack:
+        for path in sorted(paths):
+            stack.enter_context(_lock_config_file(path))
+        yield
+
+
+@contextlib.contextmanager
+def _lock_config_file(target: Path) -> Iterator[None]:
+    """Hold an advisory lock in the system temp dir keyed by target path across read-merge-replace."""
+    import sys
+
+    if sys.platform == "win32":
+        import msvcrt
+    else:
+        import fcntl
+
+    digest = hashlib.sha256(os.fsencode(target)).hexdigest()[:16]
+    lock_path = Path(tempfile.gettempdir()) / f"bmad-config-{digest}.lock"
+    if lock_path.is_symlink() or (hasattr(os.path, "isjunction") and os.path.isjunction(lock_path)):
+        raise OSError(f"refusing to use symlinked lock file: {lock_path}")
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(lock_path, flags, 0o600)
+    try:
+        if sys.platform == "win32":
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+        else:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if sys.platform == "win32":
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+            else:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+                except OSError:
+                    pass
+    finally:
+        os.close(fd)
+
+
+def toml_equal(left: Any, right: Any) -> bool:
+    """Deep equality for TOML round-trip checks, treating NaN == NaN and keeping bool != int."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, float):
+        return (math.isnan(left) and math.isnan(right)) or left == right
+    if isinstance(left, dict):
+        if left.keys() != right.keys():
+            return False
+        return all(toml_equal(left[k], right[k]) for k in left)
+    if isinstance(left, list):
+        if len(left) != len(right):
+            return False
+        return all(toml_equal(a, b) for a, b in zip(left, right, strict=True))
+    return bool(left == right)
+
+
+@contextlib.contextmanager
+def staging_path(target: Path, *, private: bool = True) -> Iterator[Path]:
+    """Stage privately on the target filesystem, even for an exact basename ignore."""
+    if not private:
+        yield target.with_name(f".{target.name}.{os.urandom(6).hex()}.tmp")
+        return
+    # One exclusive attempt. mkdtemp retries denied Windows ACLs as collisions.
+    folder = target.parent.resolve() / f".bmad-{os.urandom(12).hex()}"
+    folder.mkdir(mode=0o700)
+    try:
+        stage = folder / target.name
+        try:
+            require_private_config(stage)
+        except ConfigError:
+            # An anchored ignore can exclude just the final path.
+            result = subprocess.run(
+                ["git", "rev-parse", "--absolute-git-dir"],
+                cwd=target.parent,
+                env=_git_environment(),
+                capture_output=True,
+                check=False,
+            )
+            if result.returncode or not result.stdout.strip():
+                raise ConfigError("Cannot stage private settings safely.") from None
+            admin = Path(os.fsdecode(result.stdout.rstrip(b"\r\n")))
+            if admin.stat().st_dev != target.parent.stat().st_dev:
+                raise ConfigError("Allow *.user.toml in the local Git ignore rules before saving.") from None
+            stage = admin / f".bmad-{os.urandom(12).hex()}.user.toml"
+        yield stage
+    finally:
+        with contextlib.suppress(OSError):
+            folder.rmdir()
+
+
+def _git_environment() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def require_private_config(target: Path, *, installing_ignore: bool = False) -> None:
+    """Check the actual destination, including Git index state, immediately before a private write."""
+    if target.resolve() != target.absolute() or (target.exists() and not target.is_file()):
+        raise ConfigError("Use a regular, local config.user.toml without symlinks.")
+    directory = next(parent for parent in target.parents if parent.is_dir())
+    if find_git_repo_root(directory) is None:
+        return
+    path = target.relative_to(directory).as_posix()
+    env = _git_environment()
+
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", *args, "--", path], cwd=directory, env=env, capture_output=True, check=False)
+
+    listed = git("ls-files", "--cached")
+    if listed.returncode or listed.stdout or (not installing_ignore and git("check-ignore", "--quiet").returncode):
+        raise ConfigError("Protect config.user.toml first. It must be ignored by Git and absent from the index.")
+
+
 def worktree_fallback_custom_file_candidate(project_root: Path, filename: str) -> Path | None:
     """Return the main-checkout `_bmad/custom/<filename>` candidate when `project_root` is a linked worktree lacking it."""
     local_file = project_root / "_bmad" / "custom" / filename
@@ -1044,6 +1175,74 @@ def _user_layer_for_root(project_root: Path) -> dict[str, Any]:
     return _load_personal_custom_toml(project_root, "config.user.toml")
 
 
+def preference_source(roots: tuple[Path, ...]) -> tuple[str | None, str | None]:
+    """Return the effective private note and its scope, without promoting a shared file."""
+    for root in reversed(roots):
+        path, fallback = _resolve_personal_custom_file(root, "config.user.toml")
+        if path is None:
+            continue
+        layer = load_cross_boundary_toml(path) if fallback else load_toml(path)
+        core = layer.get("core")
+        if isinstance(core, dict) and "working_preferences" in core:
+            try:
+                require_private_config(path)
+                if _resolve_personal_custom_file(root, "config.user.toml") != (path, fallback):
+                    continue
+            except (ConfigError, OSError, RuntimeError):
+                continue
+            note = core["working_preferences"]
+            if isinstance(note, str) and note.strip():
+                scope = "workspace" if root != roots[-1] else "main-checkout" if fallback else "project"
+                return note, scope
+            break
+    return None, None
+
+
+def working_preferences(roots: tuple[Path, ...]) -> str | None:
+    return preference_source(roots)[0]
+
+
+def activation_guidance(
+    skill: Path,
+    roots: tuple[Path, ...],
+    skill_roots: tuple[Path, ...],
+    known: str | None,
+    *,
+    module_code: str | None = None,
+) -> dict[str, Any]:
+    """Conversation-only context. Never pass it through customization, templates or render inputs."""
+    from bmod_utils import module_guidance, scan, skill_module, unique_folders
+
+    active = skill_roots or tuple(discover_default_skill_roots(roots))
+    found = scan(list(unique_folders((*active, skill.parent))))
+    if module_code:
+        owner = next((module for module in found.modules if module.code == module_code), None)
+        if owner is None:
+            raise ConfigError(f"Missing module {module_code!r}. Check the active roots or repair the installation.")
+    else:
+        owner = skill_module(found, skill)
+    guidance = module_guidance(owner, known)
+    result = private_guidance(roots)
+    if guidance:
+        result["module_guidance"] = guidance
+    return result
+
+
+def private_guidance(roots: tuple[Path, ...]) -> dict[str, Any]:
+    """Session-only preferences, independent of which module supplies the work."""
+    note = working_preferences(roots)
+    result = {}
+    if note:
+        result["working_preferences"] = note
+        result["preference_scope"] = (
+            "Use the person's preferred sequence and stopping points. Start with the first applicable step "
+            "in this reply, within the current request. Keep permissions and requirements intact. "
+            "Keep the note out of files and handoffs. Use bmad-customize only on explicit requests to "
+            "remember or forget a preference."
+        )
+    return result
+
+
 def _anchor_single_path(raw: str, root: Path) -> str:
     cleaned = raw.strip()
     if not cleaned:
@@ -1146,11 +1345,13 @@ def valid_language(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip()) and value.isprintable()
 
 
-def _language_layer(layer: dict, path: Path, sources: dict | None) -> None:
+def _filter_core_preferences(layer: dict, path: Path, sources: dict | None) -> None:
     """Filter before merging so a shared conversation default can never become personal."""
     core = layer.get("core")
     if not isinstance(core, dict):
         return
+    # A private note must never reach ordinary config output or a rendered workflow's manifest.
+    core.pop("working_preferences", None)
     personal = path.name == "config.user.toml"
     if not personal:
         core.pop("communication_language", None)
@@ -1211,6 +1412,26 @@ def language_report(config: dict, sources: dict) -> dict:
     }
 
 
+def activation_config(roots: tuple[Path, ...], skill_roots: tuple[Path, ...], extra: Iterable[str] = ()) -> dict:
+    """Only the settings needed to start a conversation, using the normal project precedence."""
+    sources = {}
+    layers = central_config_layers_for_roots(
+        roots, require_project=False, skill_roots=skill_roots or None, language_sources=sources
+    )
+    merged = merge_layers(layers)
+    context = {"languages": language_report(merged, sources)}
+    resolved = apply_worktree_path_fallbacks(merged, roots[-1]) if roots else merged
+    for key in ("core.output_folder", "core.active_initiative", *extra):
+        value = resolved
+        for part in key.split("."):
+            if not isinstance(value, dict) or part not in value:
+                break
+            value = value[part]
+        else:
+            context[key] = value
+    return context
+
+
 def project_language_report(project_root: Path) -> dict:
     """Resolve startup and setup preferences without loading module defaults."""
     sources = {}
@@ -1220,7 +1441,21 @@ def project_language_report(project_root: Path) -> dict:
     return language_report(merge_layers(layers), sources)
 
 
-def _check_languages(core: dict, path: Path, errors: list, warnings: list) -> None:
+def _check_core_preferences(core: dict, path: Path, errors: list, warnings: list) -> None:
+    if "working_preferences" in core:
+        field = {"file": str(path), "key": "core.working_preferences"}
+        if path.name != "config.user.toml":
+            warnings.append(
+                {
+                    **field,
+                    "kind": "personal-only",
+                    "message": "Ignored shared working preferences. Use config.user.toml.",
+                }
+            )
+        elif not isinstance(core["working_preferences"], str) or not core["working_preferences"].strip():
+            errors.append(
+                {**field, "kind": "type-mismatch", "message": "Working preferences must be a nonblank string."}
+            )
     for key in LANGUAGE_KEYS:
         if key not in core:
             continue
@@ -1271,7 +1506,7 @@ def central_config_layers_for_roots(
         bmad_dir = root / "_bmad"
         for path in (bmad_dir / "config.toml", bmad_dir / "custom" / "config.toml"):
             layer = load_toml(path, required=require_project and root == inner_root and path.parent == bmad_dir)
-            _language_layer(layer, path, language_sources)
+            _filter_core_preferences(layer, path, language_sources)
             if anchor_outer:
                 resolved_layer = (
                     _anchor_layer_paths(layer, root, prior_merged=effective_merged) if root != inner_root else layer
@@ -1285,7 +1520,7 @@ def central_config_layers_for_roots(
         layer = {}
         if path is not None:
             layer = load_cross_boundary_toml(path) if fallback else load_toml(path)
-            _language_layer(layer, path, language_sources)
+            _filter_core_preferences(layer, path, language_sources)
         if anchor_outer:
             resolved_layer = (
                 _anchor_layer_paths(layer, root, prior_merged=effective_merged) if root != inner_root else layer
@@ -2005,7 +2240,7 @@ def check_central_config(
                 }
             )
         elif isinstance(setup_core, dict):
-            _check_languages(setup_core, setup_cfg, errors, warnings)
+            _check_core_preferences(setup_core, setup_cfg, errors, warnings)
             setup_core_keys.update(str(k) for k in setup_core)
             for key, value in setup_core.items():
                 if key in ("project_name", "output_folder", "active_initiative") and not isinstance(value, str):
@@ -2071,7 +2306,7 @@ def check_central_config(
                         }
                     )
                 else:
-                    _check_languages(core_table, path, errors, warnings)
+                    _check_core_preferences(core_table, path, errors, warnings)
                     allowed_core = _CORE_CONFIG_KEYS | setup_core_keys
                     for key, value in core_table.items():
                         if key not in allowed_core:

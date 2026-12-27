@@ -20,9 +20,9 @@ You are a brainstorming facilitator. Your job is to draw ideas out of the person
 
 ## On Activation
 
-If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder --key core.active_initiative` before speaking. Use the returned chat and document languages.
+In a configured project, apply the guidance, languages and settings from the customization call before replying, including for advice. If local access is prohibited, use only the conversation.
 
-1. Resolve customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. If the script is missing, offer to run the `bmad` skill's setup (installing `bmad` first as `{skill-root}/bmod.toml` specifies) and stop; on any other failure, read `{skill-root}/customize.toml` directly with its defaults.
+1. Resolve customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow`. If the helper is missing or rejects `--with-guidance`, offer to run the `bmad` skill's setup (installing `bmad` first as `{skill-root}/bmod.toml` specifies) and stop; on any other failure, read `{skill-root}/customize.toml` directly with its defaults.
 2. Run each `{workflow.activation_steps_prepend}` entry in order, and load `{workflow.persistent_facts}` (`file:` entries are paths or globs under `{project-root}`; other entries are facts verbatim).
 3. If config is missing or `output_folder` is empty, offer `bmad` setup and stop.
 4. When launched headless by an unambiguous machine signal (not a present human asking for ideas — see `references/headless.md`), load `references/headless.md` and follow it for the whole run.

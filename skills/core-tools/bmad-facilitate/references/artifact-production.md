@@ -55,7 +55,7 @@ Write and verify YAML frontmatter and source pins on all other managed Markdown 
 | `status`, `updated` | `draft` until authorized finalization, and the edit date in YYYY-MM-DD |
 | `sources` | List of sources actually used, empty when none |
 | `template_version` | Declared version when present |
-| `template_source`, `template_extensions` | For exact selection, copy both fields from the resolver's `pin` in recorded order |
+| `template_source`, `template_extensions`, `template_folder` | Copy the resolver’s `pin` fields in order when present. An ID selection can record the library folder alone |
 | `artifacts` | For a multi-file primary, ordered relative paths of the selected files, primary first |
 
 Keep optional sections only when they serve the reader’s purpose. Make decisions, evidence, constraints, proposals, deliberate omissions and open work clear. Check links from the destination. For author-voiced work use the caller’s `voice_guide` or `workflow.voice_guide`. For visuals use the caller’s instructions or `workflow.visuals`.

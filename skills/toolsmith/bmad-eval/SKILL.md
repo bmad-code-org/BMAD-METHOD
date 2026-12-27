@@ -9,14 +9,15 @@ Help the user decide what to trust or change. Use one chat prefix for replies an
 
 ## Start
 
-Paths below are relative to this skill, `{skill-root}`. In a trusted BMad project find `{project-root}` by walking up to `_bmad/`. In linked worktrees also check ancestors of `git rev-parse --path-format=absolute --git-common-dir`. If still missing, check the trusted workspace linked by `git config --local --path --get bmad.workspace` for `_bmad/`. Before speaking run both and follow the language guidance.
+Paths below are relative to this skill, `{skill-root}`. In a trusted BMad project find `{project-root}` by walking up to `_bmad/`. In linked worktrees also check ancestors of `git rev-parse --path-format=absolute --git-common-dir`. If still missing, check the trusted workspace linked by `git config --local --path --get bmad.workspace` for `_bmad/`. When local access is allowed, run this before replying in a configured project.
 
 ```text
-uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder
-uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow
+uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow.icon --key workflow.reports_folder
 ```
 
-Use shipped defaults outside BMad. Expand `{output_folder}` once in `{workflow.reports_folder}` using Core’s value or `_bmad-output`. Resolve relative paths from the project or working folder. Preserve absolute overrides. Keep raw evidence outside skills, trials and shared or tracked output. Use a private override if the default is shared. Ignore legacy `workflow.harness`, `workflow.harnesses` and `{skill-path}` report paths. For stale settings follow `references/project-setup.md`.
+Apply the returned languages, guidance and settings. Keep private preferences out of cases and reports. If the helper is missing or outdated, offer `bmad setup` and continue independent work. For run settings, use `references/project-setup.md`.
+
+Use shipped defaults outside BMad. Expand `{output_folder}` once in `{workflow.reports_folder}` using Core’s value or `_bmad-output`. Resolve relative paths from the project or working folder. Preserve absolute overrides. Keep raw evidence outside skills, trials and shared or tracked output. Use a private override if the default is shared. Ignore legacy `workflow.harness`, `workflow.harnesses` and `{skill-path}` report paths.
 
 ## What are we trying to learn?
 

@@ -9,6 +9,12 @@ Use this page to find a shipped facilitation template to extend or copy, or to s
 
 To customize a shipped template for your team without losing future updates, extend it; see [Customize Facilitation for Your Team](../customize/customize-a-document-for-your-team.md). To write a new template or inspect every frontmatter field, see [Write a Facilitation Template](../customize/write-a-document-template.md).
 
+## How Module Guidance Applies
+
+When you start with a template, the facilitator uses the installed base template's [module guidance](module-files.md#shared-guidance) before advising. An extension keeps that owner. A custom copy with the same ID or agent name has no such claim.
+
+For authors, `list_templates.py --brief --with-guidance` identifies the relevant modules. With `--resolve`, the owning module’s `module_guidance` arrives automatically alongside the template’s `resolved.guidance`. The facilitator can add `--activate <skill-folder>` on the first listing or resolution to load its settings and private preferences for the conversation. Exact pins, extension order and resource approvals still apply. The facilitator keeps module instructions out of saved pins and documents.
+
 ## BMad Method Templates
 
 BMad Method keeps its 35 templates in `bmod-method/doc-templates/`, grouped by the default coaching agent (any agent can run another template when asked directly). Six Method templates generate a self-contained HTML artifact automatically (`view: always`): `agent-readiness`, `brand-identity`, `brief`, `pitch`, `prfaq`, and `ux-audit`. Technical specification templates (`prd-program`, `prd`, `prd-epic`, `srs`, `ux-epic`, `arch-epic`, and `decision-record`) follow `guidance-method.md`'s EARS patterns and pragmatic ASD-STE100 clarity rules, while persuasive and narrative templates (`prfaq`, `pitch`, `narrative`, `brief`, and `brand-identity`) keep a natural human voice.

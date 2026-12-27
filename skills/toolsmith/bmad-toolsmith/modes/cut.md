@@ -1,6 +1,6 @@
 # Cut
 
-Set `{target}` to the skill folder. Bare paths resolve from `{skill-root}`. Recover `{reports_folder}` via activation steps 1 and 5 in `SKILL.md` if needed.
+Set `{target}` to the skill folder. Bare paths resolve from `{skill-root}`. Recover `{reports_folder}` using the customization and reports folder instructions in `SKILL.md` if needed.
 
 Shorten the prompts in `{target}` while preserving decisions, boundaries, examples that teach a distinction and intentional voice. Read `canon.md` and `lenses/lens-craft.md`. Use Edit for design changes.
 

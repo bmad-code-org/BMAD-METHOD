@@ -42,7 +42,7 @@ An unrefined ticket may be published with `refined: false`; refinement updates t
 
 Offer the first `ready_to_start` row of `next` in build order, or every unassigned one when work can run in parallel. `find` it with the row's `ref`, refine a `ready_to_refine` one first per `ticket.md`, and confirm it is unassigned; the builder reads the ticket.
 
-With the user's approval, start it: on a tracker, publish it if needed, `write` it to `[tickets.status].in-progress` and mirror; on the repo store, write nothing. Recommend starting a **fresh chat** when handing off to `bmad-agent-dev`.
+With the user's approval, start it: on a tracker, publish it if needed, `write` it to `[tickets.status].in-progress` and mirror; on the repo store, write nothing. Offer to continue here with `bmad-agent-dev`.
 
 `bmad-agent-dev` in `auto` mode (and external orchestrators) honor `plan_checkpoint` and `done_checkpoint`; interactive `bmad-agent-dev` also flags `done_checkpoint = true` at `built` for sign-off.
 

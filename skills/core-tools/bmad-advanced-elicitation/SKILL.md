@@ -11,13 +11,13 @@ A request to reconsider is no evidence the answer was wrong.
 
 ## On activation
 
-If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` before speaking. Use the returned chat and document languages.
+In a configured project, apply the guidance, languages and settings from the customization call before replying, including for advice. If local access is prohibited, use only the conversation.
 
 Bare paths start at this skill's folder, `{skill-root}`. Find `{project-root}` at the nearest ancestor containing `_bmad/`, falling back in a linked worktree to ancestors of the parent of `git rev-parse --path-format=absolute --git-common-dir`.
 
-Resolve customization with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`.
+Resolve customization with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow`.
 
-If `_bmad/` or a required helper is missing, offer to run `bmad setup`. If the `bmad` skill is missing too, offer to install it first from the source in `{skill-root}/bmod.toml`. Wait for approval. After setup, retry the interrupted step. If declined, stop.
+If `_bmad/` or a required helper is missing or outdated, offer to run `bmad setup`. If the `bmad` skill is missing too, offer to install it first from the source in `{skill-root}/bmod.toml`. Wait for approval. After setup, retry the interrupted step. If declined, stop.
 
 Run `{workflow.activation_steps_prepend}`, read `{workflow.persistent_facts}` (literal text or `file:` paths and globs relative to the project), then run `{workflow.activation_steps_append}`.
 
