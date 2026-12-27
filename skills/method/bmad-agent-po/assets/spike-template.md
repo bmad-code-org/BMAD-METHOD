@@ -4,7 +4,7 @@ type: spike
 title: "[The question this answers]"
 parent: [folder name of the epic, or of the initiative when there are no epics; none for a standalone ticket in backlog/]
 covers: []
-context: []   # optional: {project-root}-relative paths to background specs, contracts, or benchmarks
+context: []   # project-relative paths or external links the builder needs
 after: []   # prerequisites only: a sibling's id; "<epic id>.<entry id>" in another epic; epic-<slug> for that whole epic
 assignee: ""   # a tracker's assignee, written by `tickets.py mirror`; otherwise assignee, blocked_at, and blocked_reason live in the plan
 # status lives in the plan beside this file; tracker_status is written by a tracker sync

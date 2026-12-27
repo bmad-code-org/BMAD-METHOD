@@ -75,7 +75,7 @@ One invocation accepts exactly one of four input shapes:
 | Interaction | Behavior |
 | --- | --- |
 | Resolution | Named tickets run `tickets.py find <ref>` (passing `<dir> <file>` for ticket files), returning `covers`, `okrs`, `invariants`, `context`, entry fields, and paths; any non-zero exit halts `blocked` with `ticket not resolved`. |
-| Read-only ticket files | Build Auto reads `story_file` (when present) or the entry fields from `tickets.toml`, plus `epic_file`, relevant `References` and `companions:`, and same-epic prerequisite plans for continuity. It never edits ticket files and never runs `tickets.py pull`. |
+| Read-only ticket files | Build Auto reads `story_file` (when present) or the entry fields from `tickets.toml`, plus `epic_file`, ticket `context:`, relevant references and companions, and same-epic prerequisite plans or results. It skips background sources. It never edits ticket files and never runs `tickets.py pull`. |
 | Traceability verification | Run `tickets.py trace <dir>` to check ID coverage and local context files. Verify custom requirements, external references and test outcomes directly before accepting a result. |
 | Forward handoff notes | On the repo store only, Build Auto may append a one-line note to an unstarted later ticket in the same epic via `tickets.py note <folder> <entry id> "<note>"`. |
 | Status writes | Build Auto never moves a ticket to `done`. Only its HALT protocol calls `tickets.py mark <ticket_args> blocked --blocked <reason>` on the repo store. On tracker stores (where `tickets.py mark` exits with code `2`), status transitions on the tracker happen through Sofia (`bmad-agent-po`). |
@@ -116,7 +116,7 @@ For a ticket from the tree, the plan lives at the `plan` path returned by `ticke
 | `lenses_ran` | String array | Review lens ids executed in launch order |
 | `review_loop_iteration` | Integer | Incremented before each `bad_plan` repair loopback (halts above `5`) |
 | `followup_review_recommended` | Boolean | Set at finalize when another review pass is warranted |
-| `context` | String array | `{project-root}`-relative paths (story `context:` paths plus governing UX/architecture contracts) loaded directly by implementer and reviewer |
+| `context` | String array | `context:` from the story plus contracts the implementer and reviewer need, using project-relative paths or external locations |
 | `warnings` | String array | Machine-readable orchestration warnings (for example, `oversized`, `multiple-goals`) |
 | `deferred` | YAML list of mappings | Append-only deferred review findings (see [Deferred Findings Schema](#deferred-findings-schema)) |
 | `assignee`, `blocked_at`, `blocked_reason` | Strings | Optional ownership and block metadata written by `tickets.py mark` |

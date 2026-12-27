@@ -48,7 +48,7 @@ Before listing artifacts, resolve existing workflow state in this order. Skip th
 
 This runs on the output of `tickets.py find` for one ticket. Read `story_file` in full when it is not null, else take find's `description`, `verify`, `covers`, `okrs`, `invariants`, `context`, `references`, `notes`, and `unknown`; then read `epic_file` in full when it is not null. That is the starting intent.
 
-Do not re-read `sources:` (the ticket already distills them). Read the `References` and `companions:` relevant to this change (such as UX `DESIGN.md`, `EXPERIENCE.md`, mockups, and architecture contracts), and follow a container's `parent:` only when the epic defers something upward.
+Read the ticket's `context:` and the relevant `References` and `companions:`, even if also listed in `sources:`. Leave background sources closed. Follow a parent or linked source when the ticket defers a rule to it. Use the configured tools for external evidence. An unavailable required contract leaves an intent gap.
 
 Never write to a ticket file, and never run `pull` or `mark`. The one exception: when this build leaves something a later ticket of the same epic must act on, add one line naming it with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" note <find's folder> <entry id> "<note>"`, and tell the user.
 
@@ -58,22 +58,8 @@ Never write to a ticket file, and never run `pull` or `mark`. The one exception:
 ## INSTRUCTIONS
 
 1. Load context.
-   - **A ticket from the tree** — when **Ticket resolution** set `plan_file`: the story file (or the entry) and the epic file, read in full under **Ticket resolution**, are already the intent. Then list the `<type>-*/` run folders in `{{ initiative_folder }}/` and in the ticket's epic folder, and load the main document of each whose `ticket` names this ticket and whose `container`, a path from `{project-root}`, has find's `folder` as its last folder name, since a run on an entry with no ticket file leaves no References line to follow. A document without `container` (a `research-*` run) loads only when it is `type: codebase` and its `ticket` names this ticket. When a loaded document lists test files, the plan includes the work that turns them green and a command in `## Verification` that runs each listed test; run those commands before you finish, and a failure blocks completion. For continuity, read the plans beside `plan_file` whose `ticket` is one of find's `after` ids that is a plain number (an entry of the same epic; a ref such as `1.5` is another epic's). Extract each one's **Code Map**, **Design Notes**, **Plan Change Log**, and task list as continuity context for step-02 planning.
-   - **Anything else:**
-     {% if initiative_folder == config.output_folder %}
-     - List `{{ config.output_folder }}/`.
-     {% else %}
-     - List `{{ initiative_folder }}/`, then `{{ config.output_folder }}/`.
-     {% endif %}
-     - If you find an unformatted plan or intent file, ingest its contents to form your understanding of the intent.
-     - Planning documents sit in folders by type, main file named after the folder. Typical ones:
-       - **Ticket file** (`program-*/program-*.md`, `initiative-*/initiative-*.md`, `epic-*/epic-*.md`) — the spec at its altitude; the documents below are its `sources:`, distilled into it, or its `companions:`
-       - **PRD** (`prd-*/prd-*.md`) — product requirements and success criteria
-       - **Architecture** (`arch-*/`, such as `arch-spine-*` and `arch-epic-*` with `contract.yaml`, or `architecture-*/`) — technical design decisions and constraints
-       - **UX/Design** (`ux-*/`, such as `ux-system-*`, `ux-epic-*`, `ux-quick-*`, with `DESIGN.md`, `EXPERIENCE.md`, and mockups) — user experience and interaction design
-       - **Product Brief** (`brief-*/brief-*.md`) — project vision and scope
-       - **Research** (`research-*/research-*.md`) — cited evidence; a `type: codebase` one says how the code works and how it got that way, as of the commit in its frontmatter
-     - When the listing holds a ticket file for this work, read it first and in full and do not re-read its `sources:`; read the `References` and `companions:` relevant to this change, and follow `parent:` only when it defers something upward. With no ticket, load the planning documents that fit the intent.
+   - **Ticket:** For continuity, read relevant same-epic prerequisite plans or results. Check the epic and `{{ initiative_folder }}` for unlinked tests for this ticket and container, and codebase research on this change. If a run names tests, plan how to make them pass, include their commands in Verification and run them before completion.
+   - **Other input:** Read the named intent. Look for a matching ticket in `{{ initiative_folder }}` or `{{ config.core.output_folder }}` and use its context as above. Without a ticket, follow the project's layout and read only relevant planning material. A run often keeps its primary document at `<folder>/<folder>.md`.
 2. Carry the intent and loaded evidence forward as-is. Do not fill unsupported gaps and do not ask the user about them yet: step-02 investigates first, and what investigation cannot settle becomes an Open Questions entry there.
 3. Version control sanity check. Is the working tree clean? Does the current branch make sense for this intent — considering its name and recent history? If the tree is dirty or the branch is an obvious mismatch, HALT and ask the human before proceeding. If version control is unavailable, skip this check.
 4. Multi-goal check (see SCOPE STANDARD). If the intent fails the single-goal criteria:

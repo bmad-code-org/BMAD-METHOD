@@ -4,7 +4,9 @@ Run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{pr
 
 ## Local result
 
-Use `mark <ref> in-progress --baseline <sha>` before edits, `mark <ref> built` after verification, or `mark <ref> blocked --blocked "<reason>"` on a block. For a tracker store **add `--receipt-only`** to record the build locally. Keep the returned `plan` path, original baseline and local `ticket` (entry ID or file stem). A tracker ID can locate a ticket but cannot identify its result. Confirm `find` reads back the new status.
+For a tracker store **add `--receipt-only`** to each `mark`. Before edits, run `mark <ref> in-progress --baseline <sha>`. It creates or updates the result at `plan`. Edit that file in place, preserving the original baseline and local `ticket` (entry ID or file stem).
+
+After verification, read back the saved proof before `mark <ref> built`. On a block use `mark <ref> blocked --blocked "<reason>"`. Confirm the status with `find`.
 
 On the repo store that's the update. For a handoff to an unstarted sibling use `note <ref> "<text>"`.
 

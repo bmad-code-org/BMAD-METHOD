@@ -15,13 +15,13 @@ verify = "On the deployed site a shopper adds two items, changes a quantity, rem
 covers = ["E02-REQ-01", "E02-REQ-02", "E02-REQ-07"] # verbatim epic E0X-REQ-xx / REQ-NN IDs (legacy R<n> remains supported)
 okrs = ["OKR-1"] # optional: OKR-N IDs this entry moves or measures
 invariants = ["INV-1"] # optional: binding INV-N IDs from parent
-# context = ["_bmad-output/initiative-checkout/ux-system-checkout/DESIGN.md", "_bmad-output/initiative-checkout/tickets/epic-cart-rules/arch-epic-cart-rules/contract.yaml"] # optional: {project-root}-relative paths verified by `tickets.py trace`
+# context = ["_bmad-output/initiative-checkout/ux-system-checkout/DESIGN.md", "_bmad-output/initiative-checkout/tickets/epic-cart-rules/arch-epic-cart-rules/contract.yaml"] # project-relative paths or external locations the builder needs
 after = [] # prerequisites only, not sequence
 hitl = true # a person does part of the work; the description names it
 risk = "low" # low | medium | high
 # estimate = 2 # only if the user gives one
 # unknown = "..." # one-sentence user question; `tickets.py next` blocks the entry until removed
-# UI-bearing entries cite DESIGN.md (initiative ux-system-* or epic), EXPERIENCE.md#<section>, and promoted mockups (plus relevant arch/contract refs) using {project-root}-relative paths; `pull` writes them under ## References:
+# UI-bearing entries cite DESIGN.md (initiative ux-system-* or epic), EXPERIENCE.md#<section>, and promoted mockups (plus relevant arch/contract refs) using project-relative paths or external links. `pull` writes them under ## References:
 # references = ["design — _bmad-output/initiative-checkout/ux-system-checkout/DESIGN.md", "design — _bmad-output/initiative-checkout/tickets/epic-cart-rules/ux-epic-cart-rules/EXPERIENCE.md#cart-flow", "design — _bmad-output/initiative-checkout/tickets/epic-cart-rules/ux-epic-cart-rules/mockups/cart.html", "architecture — _bmad-output/initiative-checkout/tickets/epic-cart-rules/arch-epic-cart-rules/arch-epic-cart-rules.md (AD-8)", "architecture — _bmad-output/initiative-checkout/tickets/epic-cart-rules/arch-epic-cart-rules/contract.yaml"]
 # notes = ["..."] # user's words only; pull copies to Notes
 refine = true # default: guards readiness until the Refined Story is approved at epic inception (or at pickup if left thin); omit only when building from a bare entry

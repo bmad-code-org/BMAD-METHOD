@@ -73,6 +73,8 @@ Each container file (`program-*.md`, `initiative-*.md`, `epic-*.md`) is the spec
 
 The container's frontmatter lists the inputs Sofia used in `sources:`. It lists the documents the team needs to build or verify the work in `companions:`. An approved customer flow that serves both purposes belongs in both lists, whatever its format.
 
+Sofia puts the material a builder needs for one story in its `context:` and cites the relevant sections in References. For example, a checkout story might link to the signed price schedule and the checkout flow. Amelia can then work from those files in a fresh session without loading every document in the epic.
+
 An unrefined epic carries `refined: false` until Sofia refines its requirements. An epic without a `refined` key counts as refined.
 
 A **Refined Story** file (`tickets/story-<slug>.md`) uses `story-template.md` by default: Description, flat atomic EARS `Requirements`, `Invariants & Boundaries`, `Verification` I/O matrix, References, Notes, `okrs`/`invariants`/`context` frontmatter, and `refined: true` once approved (or `refined: false` while unapproved). By default, `bmad-agent-po` uses `initiative_ticket_template`, `epic_ticket_template`, and `story_ticket_template`; setting a non-empty `ticket_template` in `_bmad/custom/bmad-agent-po.toml` overrides all altitudes (`program`, `initiative`, `epic`, `story`) to that single legacy Given/When/Then template. A bug leaf file adds Reproduction, Cause Hypothesis, and EARS Acceptance Criteria (`severity`: `P0` to `P3`). A spike leaf file adds Approach and `Verify:` acceptance criteria and defaults to `hitl: true`.

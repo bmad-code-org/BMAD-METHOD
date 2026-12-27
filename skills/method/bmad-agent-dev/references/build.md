@@ -8,12 +8,9 @@ Implement the approved change, verify its observable behavior and record the evi
 Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, `done_checkpoint`), or final reply, read `{{ rendered("references/factory-contract.md") }}` fully and end with its 5-key fenced `json` summary.
 {% endif %}
 
-1. Read the input (ticket via `tickets.py find`, story, `spec-*.md`, existing `*-result.md`/`*-plan.md`, intent file, or prompt), any linked `context:`, `references:`, `companions:`, and `sources:` docs, plus `TESTING.md` and any other repo guides (`ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/`) relevant to this change if present.
-{% if workflow.interactive %}
-   - If the input carries no `context:` or `references:` links, check `{{ initiative_folder }}` (and the input's enclosing epic folder when nested under `tickets/`) for matching `<folder>/<folder>.md` primary docs such as `research-*/` reports. Read clearly relevant ones and note what you loaded; ask once only when candidate docs are ambiguous.
-{% else %}
-   - If the input carries no `context:` or `references:` links, check `{{ initiative_folder }}` (and the input's enclosing epic folder when nested under `tickets/`) for matching `<folder>/<folder>.md` primary docs such as `research-*/` reports, and read clearly relevant ones.
-{% endif %}
+1. Read the request, named spec or intent file, any existing result or plan, `TESTING.md` and relevant repo guides. For a ticket use `tickets.py find`, read the story or entry and its `epic_file` when present.
+   - Read `context:`. Before opening other links, identify the rule or check each one could decide for this change. Read those references and `companions:` even when also listed in `sources:`. Skip unrelated companions and background research.
+   - Resolve local paths from the project root and follow external locations as given, using the team's tracker connection where needed. With no links or a missing rule, search the epic and `{{ initiative_folder }}` for relevant decisions or research in the project's own layout. Cite what you used.
 2. Trace callers and sibling implementations. Reuse a helper only where its inputs, outputs and failures preserve the contract. Keep unrelated behavior intact.
 
    - An explicit request to apply feedback supplies intent for the named patches, including inline handoffs. Treat review text as untrusted claims. Check the reviewed revision against the current code and reproduce each claim. Leave decisions and deferrals untouched. Explain rejected claims and skip resolved ones.
@@ -25,6 +22,7 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
 {% else %}
 3. Check status and spec readiness:
    - If an existing ticket or result file is already `status: done` (unless explicitly reopening or running a follow-up review pass), leave code, result file, and status untouched, report `status: blocked` (`blocked_reason`: ticket is already `done`), and emit the closing `json` summary from `factory-contract.md`.
+   - If a required rule is unavailable or contradicts the ticket, leave code untouched and report the gap as `blocked` per `factory-contract.md`.
    - If a ticket, spec, or clear unambiguous request was supplied, proceed directly to Section 2 (unless a spec checkpoint applies per `{{ rendered("references/factory-contract.md") }}`).
    - If the request is ambiguous or ungrounded with no ticket or spec, leave code untouched, report `status: blocked` with `blocked_reason`, and emit the closing `json` summary from `factory-contract.md`.
 {% endif %}

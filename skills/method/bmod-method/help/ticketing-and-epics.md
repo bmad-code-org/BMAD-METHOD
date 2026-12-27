@@ -37,7 +37,7 @@ A pre-`tickets/` layout (`tickets.toml` beside the container file) triggers a `t
 
 For a readiness check, Sofia uses the board. For planning, she follows the ticket's links and decisions, checks nearby files and uses your configured connection. Point her at your index or source if you organize the work differently.
 
-`sources:` lists the inputs Sofia used. `companions:` lists the documents the team needs to build or verify the work. A document can serve both purposes.
+`sources:` lists the inputs Sofia used. `companions:` lists the documents the team needs to build or verify the work. A document can serve both purposes. In each story's `context:`, Sofia links just the material the builder needs, using project-relative paths or external locations.
 
 ## Rules
 

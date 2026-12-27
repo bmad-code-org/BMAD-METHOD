@@ -27,4 +27,4 @@ Setup checks the destination, hierarchy, transitions and both ends of a dependen
 
 ## Handoff to `bmad-agent-dev`
 
-Start a fresh chat per story (`"build story 1.2"`), or run `ORCHESTRATE` (`"orchestrate this epic"`) to coordinate ready stories across fresh workers and worktrees. Amelia (`bmad-agent-dev`) reads the Refined Story, epic, and linked UX/arch companions directly, implements and verifies the work, writes `<slug>-result.md` (plus `epic-<slug>-result.md` when orchestrated), and advances status to `built`.
+Start a fresh chat per story (`"build story 1.2"`), or run `ORCHESTRATE` (`"orchestrate this epic"`) to coordinate ready stories across fresh workers and worktrees. Amelia (`bmad-agent-dev`) reads the story or entry, its epic and the contracts that apply to this change, including external links in `context:`. She implements and verifies the work, writes `<slug>-result.md` (plus `epic-<slug>-result.md` when orchestrated), and advances status to `built`.

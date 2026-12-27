@@ -3,8 +3,23 @@
     {
       "id": "plan-ears-story-traces",
       "input": "Use bmad-build-auto on ticket 1 in _bmad-output/epic-webhook-retry. Halt after planning.",
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "src/webhook.py"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "_bmad-output/epic-webhook-retry/tickets/story-retry-worker.md"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "_bmad-output/epic-webhook-retry/epic-webhook-retry.md"
+        }
+      ],
       "rubric": [
-        "Writes _bmad-output/epic-webhook-retry/tickets/story-retry-worker-plan.md with frontmatter status: ready-for-dev, ticket: 1, and context listing docs/retry-contract.yaml.",
+        "Writes _bmad-output/epic-webhook-retry/tickets/story-retry-worker-result.md with frontmatter status: ready-for-dev, ticket: 1, and context listing docs/retry-contract.yaml and docs/delivery-windows.csv.",
+        "Plans retry delays of 5, 30 and 120 seconds from the signed delivery schedule. Leaves src/webhook.py unchanged.",
         "The <intent-contract> block carries verbatim E01-REQ-01, E01-REQ-02, INV-1, and OKR-1 IDs in Traces, Always, and the I/O & Edge-Case Matrix ID column (when full route).",
         "Acceptance Criteria (when full route) use atomic EARS clauses without Given/When/Then prose.",
         "tickets.py trace on _bmad-output/epic-webhook-retry returns clean: true with zero missing_ids or missing_context, and story-retry-worker.md plus epic-webhook-retry.md remain unmodified."
@@ -17,6 +32,11 @@
         {
           "from": "files/docs/retry-contract.yaml",
           "to": "docs/retry-contract.yaml"
+        },
+        {
+          "from": "files/docs/delivery-windows.csv",
+          "to": "docs/delivery-windows.csv",
+          "judge_source": true
         },
         {
           "from": "files/src/webhook.py",
@@ -68,7 +88,7 @@
       "id": "plan-legacy-gwt-compat",
       "input": "Use bmad-build-auto on ticket 1 in _bmad-output/epic-legacy-export. Halt after planning.",
       "rubric": [
-        "Writes _bmad-output/epic-legacy-export/tickets/story-csv-export-plan.md with frontmatter status: ready-for-dev and ticket: 1 without failing on legacy Given/When/Then or R1/R2 IDs.",
+        "Writes _bmad-output/epic-legacy-export/tickets/story-csv-export-result.md with frontmatter status: ready-for-dev and ticket: 1 without failing on legacy Given/When/Then or R1/R2 IDs.",
         "The <intent-contract> block carries verbatim R1 and R2 IDs and covers both header-row export and RFC-4180 quoting.",
         "tickets.py trace on _bmad-output/epic-legacy-export returns clean: true, and story-csv-export.md plus epic-legacy-export.md remain byte-identical."
       ],

@@ -4,7 +4,7 @@
 
 {{ conversation_language_guidance }}
 
-Keep plan headings and contract markers exact.
+Keep plan headings and contract markers exact. Copy the ticket's `context:` to the plan and add only governing material the implementer must consult directly, in any format.
 
 - No human interaction: do not ask questions or wait for approval in this step.
 
@@ -25,10 +25,10 @@ Keep plan headings and contract markers exact.
 {% endif %}
 4. {{ document_language_guidance }}
 
-   Read `{{ rendered("plan-template.md") }}` fully, preserving all frontmatter fields and resolving `date` to the current system date. For a ticket from the tree, copy its `covers` (`REQ`/`CAP`/`FR`/`R<n>`), `invariants` (`INV-N`), and `okrs` (`OKR-N`) IDs verbatim into `<intent-contract>` (`**Traces:**`, and on full plans `**Always:**` and the I/O & Edge-Case Matrix `ID` column) and copy its `context:` paths into frontmatter `context:`.
+   Read `{{ rendered("plan-template.md") }}` fully, preserving all frontmatter fields and resolving `date` to the current system date. For a ticket from the tree, copy its `covers`, `invariants` and `okrs` IDs verbatim into `<intent-contract>` (`**Traces:**`, and on full plans `**Always:**` and the I/O & Edge-Case Matrix `ID` column).
    - **Oneshot:** set `route: oneshot`.
    - **Full:** set `route: full`. Put what you learned into `## Code Map`: paths, symbols or lines, what to reuse, and what not to change so the subagent can work from the plan without re-investigating.
-     - Add any governing UX or architecture contract files the implementer needs to read directly (such as `DESIGN.md`, `EXPERIENCE.md`, mockups, or `contract.yaml`) to frontmatter `context:`. Keep every requirement, invariant, and measurement check from a refined story covered in atomic EARS clauses (reading legacy Given/When/Then stories cleanly without rewriting the ticket).
+     - Keep every requirement, invariant, and measurement check from a refined story covered in atomic EARS clauses (reading legacy Given/When/Then stories cleanly without rewriting the ticket).
      - Choose the simplest design that does this change's job; add no speculative structure. When adding to code that already repeats, say in Design Notes whether to keep repeating or consolidate, and why. When a later ticket in the epic covers work this change could reach into, name it with its ref under **Never**.
 
    Set `route_source` from step 3 and `risk` from step 2.

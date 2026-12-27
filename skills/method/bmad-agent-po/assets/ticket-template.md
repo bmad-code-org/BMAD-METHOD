@@ -5,8 +5,8 @@ type: [program | initiative | epic | story]
 title: "[Container: its outcome. Story: what works when done]"
 parent: [the parent container's folder name; none for a top-level program, initiative, standalone epic, or backlog/ story]
 covers: [child initiative, epic, or story: parent ids it owns or serves; cut on a top-level container. Constraints go in References, not here]
-sources: []   # every input SPEC derived Requirements from, paths from {project-root}; each is re-read on update; never the memlog
-companions: []   # files downstream reads beside this ticket, written or adopted by SPEC, paths from {project-root}
+sources: []   # inputs to re-read on update, excluding the memlog
+companions: []   # material needed to build or verify, as project-relative paths or external locations
 after: []   # container: siblings it waits on; order is in tickets.toml. Story: prerequisites only: sibling id, "<epic id>.<entry id>", or epic-<slug>
 assignee: ""   # story: only a tracker's, via `tickets.py mirror`; cut on a container
 # container: add status: in-progress | done | dropped when its first ticket starts
@@ -62,10 +62,10 @@ Refined Story (at epic inception by default, `refine = true` at pickup, bugs, or
 
 ## References
 
-[`type — location, section`, location a path from {project-root} or a url. A line per source or companion SPEC adopts, typed by content (`prd`, `design`, `architecture`, `glossary`, `parent`). Initiative/Program: section pointers into sources and companions. Epic: parent Requirements plus adopted `ux-*` / `arch-*` sections. UI Story: parent epic plus `DESIGN.md`, `EXPERIENCE.md#<section>`, promoted mockups/wireframes, and any `arch-epic` / `contract.yaml` / `AD-n` anchors.]
+[`type — location, section`, using a project-relative path or external location. A line per source or companion SPEC adopts, typed by content (`prd`, `design`, `architecture`, `glossary`, `parent`). Initiative/Program: section pointers into sources and companions. Epic: parent Requirements plus adopted `ux-*` / `arch-*` sections. UI Story: parent epic plus `DESIGN.md`, `EXPERIENCE.md#<section>`, promoted mockups/wireframes, and any `arch-epic` / `contract.yaml` / `AD-n` anchors.]
 
 - parent — [path or url, section Requirements]
-- [companion — a file beside this one, named for its content]
+- [companion — location, relevant section]
 - [design — ux-system-<slug>/DESIGN.md, ux-epic-<slug>/EXPERIENCE.md#<section>, ux-epic-<slug>/mockups/<screen>.html]
 - [architecture — arch-epic-<slug>/arch-epic-<slug>.md (AD-n), arch-epic-<slug>/contract.yaml]
 
