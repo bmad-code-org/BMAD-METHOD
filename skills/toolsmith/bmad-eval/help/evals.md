@@ -17,6 +17,8 @@ Describe what you want to learn. If you ask to “test this,” Eval checks what
 
 Start with a request in chat. Save a `suite.json` for reuse or ask for portable run records for other tools. Replay saved messages to repeat an exact sequence. Use Ghost Evals to let the next message depend on the answer. Compare revisions, models or overrides on matched tasks. Check effective settings before testing behavior.
 
+Eval can switch models within the scope you've authorized. It asks before sending private inputs or evidence to a provider outside that scope.
+
 Before upgrading, finish pending CLI runs with the original runner and inputs. Copy old reports to a private folder outside the installation. Eval can review those reports but cannot resume the old jobs. Invoke `bmad-customize` to change the destination for future runs.
 
 Single and Ghost Evals share a grading rubric. Give criteria distinct names like `accuracy`. Eval reserves numbered IDs such as `rubric-2` and `check-1`. Missing required evidence leaves a result unassessed.

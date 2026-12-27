@@ -83,7 +83,7 @@ Use Edit to reconsider the design. Cut shortens prose while protecting decisions
 Cut this skill down. Keep the safety section word for word.
 ```
 
-Smithy keeps the trigger description, persona and protected passages verbatim. After you approve the plan, he saves a private before-copy, compares the files and checks for lost decisions. You get the diff, per-file token estimates and an offer to compare behavior with BMad Eval. The changes stay uncommitted.
+Smithy keeps the trigger description, persona and protected passages verbatim. After you approve the plan, he saves a copy of the original in `reports_folder`, compares the files and checks for lost decisions. You get the diff, per-file token estimates and an offer to compare behavior with BMad Eval. The changes stay uncommitted.
 
 ## Package
 

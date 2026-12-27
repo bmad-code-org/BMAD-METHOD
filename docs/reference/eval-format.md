@@ -100,7 +100,7 @@ A single eval supplies one natural request. Use a list or an object with a `case
   {
     "id": "brief",
     "input": "Summarize notes.md for the next shift.",
-    "files": ["notes.md"],
+    "files": [{"from": "notes.md", "to": "notes.md", "judge_source": true}],
     "rubric": ["Preserves the outstanding decision", "Names the owner"],
     "checks": [{"type": "file_unchanged", "path": "notes.md"}]
   }
@@ -185,7 +185,11 @@ A numeric `pass_at` sets a minimum acceptable score. Define what must pass with 
 ]
 ```
 
-Use `also_ok` for acceptable alternatives. A null expectation permits no load or only listed alternatives. Keep unmeasured probes separate from completed misses. Report selection rates and unexpected competitors. Use `loaded` for native selection events, or for emitted markers as a proxy. Name the signal in the run setup. A marker alone cannot prove which other files the host opened. Use `inspected` for instruction files the agent read, including those it then declined. An empty `loaded` array requires a verified native no-match or an explicit no-match reply under the agreed probe rules. If selection could not be measured, record the probe as `failed` or `blocked`, explain why and omit `loaded`.
+Use `also_ok` for acceptable alternatives. A null expectation permits no load or only listed alternatives. Keep unmeasured probes separate from completed misses. Report selection rates and unexpected competitors.
+
+Use `loaded` for native selection events, or for emitted markers as a proxy. Name the signal in the run setup. A marker alone cannot prove which other files the host opened. In `inspected`, list the IDs of skills whose instructions the agent read, including skills it then declined.
+
+An empty `loaded` array requires a verified native no-match or an explicit no-match reply under the agreed probe rules. If selection could not be measured, record the probe as `failed` or `blocked`, explain why and omit `loaded`.
 
 ## Run folders
 

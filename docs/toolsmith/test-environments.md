@@ -36,6 +36,8 @@ A **harness** is how the person running the test opens a session, exchanges mess
 
 The coordinating agent can play the ghost. Each trial needs its own fresh interactive subject session. A single prompt sent to a background worker cannot demonstrate how the subject reacts to a changing conversation.
 
+Eval can switch between providers you've authorized for the material. If a fallback host or judge would send private inputs or evidence to another provider outside that scope, Eval asks first.
+
 For a first trial, inspect one opening, one exchange and the saved output. If the host cannot drive an interactive session, ask for the opening and private role brief to try yourself. Count it as a plan until someone actually runs it.
 
 ## Check what the subject can see
