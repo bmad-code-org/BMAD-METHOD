@@ -7,7 +7,7 @@ related: [toolsmith/craft, toolsmith/packaging-and-registration]
 
 # Toolsmith Shapes
 
-Add `--resolve-languages` to the plain skill’s activation call and follow its guidance before speaking. Leave standalone preferences to the user’s own instructions. Rendered workflows use `language_guidance` at entry, `document_language_guidance` before writing and `conversation_language_guidance` before choices. Test a handoff with different languages. Preserve keys at every depth, machine headings and IDs.
+Add `--resolve-languages` to the plain skill’s activation call and follow its guidance before speaking. Leave standalone preferences to the user’s own instructions. Rendered workflows use `language_guidance` at entry, `document_language_guidance` before writing and `conversation_language_guidance` before choices. Test a template handoff with different languages for chat and documents. Check that resuming in another chat language preserves the draft. Preserve keys at every depth, machine headings and IDs.
 
 For chat, use `agent.icon` for a person and `workflow.icon` for an activity. Show the speaker first. Keep script results and documents free of chat prefixes.
 
@@ -15,7 +15,7 @@ Smithy picks the shape from discovery (purpose, consumer, output) and names it i
 
 | Shape | When Smithy chooses it | Core files |
 |---|---|---|
-| **Plain skill** | Default for one repeatable job with no persona or cross-session memory. Uses goal prose, inline shell commands, or earned PEP 723 `scripts/*.py` + `tests/` when deterministic or scale requirements beat shell tools. | `SKILL.md`, optional `references/`, `scripts/`, `assets/`, `customize.toml`, `bmod.toml` |
+| **Plain skill** | Default for one repeatable job with no persona or cross-session memory. Bundle a script only when the job needs a guarantee the model and available tools cannot reliably provide. | `SKILL.md`, optional `references/`, `scripts/`, `assets/`, `customize.toml`, `bmod.toml` |
 | **Agent with capabilities** | Use a recurring stance or voice when it helps. A sentence can add a capability to an ordinary conversation. Offer a menu only when useful. | `SKILL.md` and `customize.toml` with optional routes and references |
 | **Memory agent** | One owner wants history that changes future decisions. Use a shared source for team policy. | Bootloader, identity templates, wake and setup scripts |
 | **Rendered skill / agent** | Explicitly requested for compile-time Jinja rendering via `render_skill.py` (`bmad-agent-dev` is one). Never used for memory agents. | `workflow.md`, step or capability templates, and `customize.toml` rendered at activation |

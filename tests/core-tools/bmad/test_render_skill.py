@@ -855,6 +855,25 @@ class RenderSkillTests(unittest.TestCase):
         user.unlink()
         self.assertNotEqual(reply, rs.render(ws.project, skill))
 
+    def test_language_source_changes_refresh_the_render_without_exposing_paths(self):
+        ws = self._workspace()
+        custom = ws.bmad / "custom"
+        settings = '[core]\ndocument_output_language = "Français"\n'
+        (custom / "config.toml").write_text(settings, encoding="utf-8")
+        skill = self._fixture_skill(ws, "[workflow]\n", "{{ language_guidance }}")
+        team = rs.render(ws.project, skill)
+        self.assertIn("team", team.read_text(encoding="utf-8"))
+        user = custom / "config.user.toml"
+        user.write_text(settings, encoding="utf-8")
+        personal = rs.render(ws.project, skill)
+        self.assertNotEqual(team, personal)
+        body = personal.read_text(encoding="utf-8")
+        self.assertIn('"Français" (personal setting)', body)
+        self.assertNotIn("team", body)
+        self.assertNotIn(str(user), body)
+        user.unlink()
+        self.assertEqual(team, rs.render(ws.project, skill))
+
     def test_language_values_reach_workflows_and_writers_and_key_snapshots(self):
         ws = self._workspace()
         custom = ws.bmad / "custom"

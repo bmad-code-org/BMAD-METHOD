@@ -2,7 +2,7 @@
 title: 'Subagent Patterns'
 description: 'How a skill can spread its work across subagents to keep the main conversation small, run work in parallel, and get independent judgment.'
 sidebar:
-  order: 7
+  order: 23
 ---
 
 A subagent is a separate model instance a skill starts for one focused task, with its own clean context window, explicit instructions, and structured return value. Use subagents to keep the main conversation small, to run independent tasks in parallel, or to get judgment that earlier chat history has not biased.

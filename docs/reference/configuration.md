@@ -84,7 +84,7 @@ If you use a skill without BMad Core, set your preferences in your own instructi
 
 A one-time request leaves both files alone. Changing chat alone preserves your chosen document language. Existing documents keep their language unless you ask for translation. Asking for a translation changes only that document. BMad keeps the conversation in your preferred language. Frontmatter keys at every level, machine values, commands, IDs, quoted evidence and headings read by scripts stay intact.
 
-Ask BMad to show the settings and their sources, or run `uv run _bmad/scripts/resolve_config.py --resolve-languages` from the project. The command shows saved values or fallback rules. Only the live conversation can supply a host preference or one-time request. Use `--check` separately to diagnose invalid settings.
+Ask BMad to show the settings and their sources, or run `uv run _bmad/scripts/resolve_config.py --resolve-languages` from the project. The command shows saved values or fallback rules. Rendered workflows distinguish personal settings from team settings even when both specify the same language. Only the live conversation can supply a host preference or one-time request. Use `--check` separately to diagnose invalid settings.
 
 ## Multi-Repo Workspaces, Worktrees, and Layer Stacking
 
@@ -183,7 +183,7 @@ Priority 4:        _bmad/custom/rules.toml          (team cross-skill rules, com
 Priority 5 (base): <skill-dir>/customize.toml       (shipped defaults)
 ```
 
-In `rules.toml` and `rules.user.toml`, each `[[rules]]` entry targets installed skill folders via `match` glob patterns (and optional `id` or `surface`), supplying `[rules.agent]` or `[rules.workflow]` tables. Keys not declared by a matched skill's `customize.toml` are skipped cleanly at load time unless they sit inside an open `{}` table such as `[workflow.harnesses]`.
+In `rules.toml` and `rules.user.toml`, each `[[rules]]` entry targets installed skill folders via `match` glob patterns (and optional `id` or `surface`), supplying `[rules.agent]` or `[rules.workflow]` tables. Keys not declared by a matched skill's `customize.toml` are skipped cleanly at load time unless they sit inside an open `{}` table such as BMad Eval's `[workflow.profiles]`.
 
 ```toml
 # Team cross-skill rules: _bmad/custom/rules.toml (committed)
@@ -232,6 +232,12 @@ Two boundaries apply to every override:
 Across all named agents, overrides under `[agent]` let you adjust focus, communication style, standing principles, persistent facts or reference files loaded on every session, startup steps before or after greeting, and optional custom shortcuts. Across workflow skills, overrides under `[workflow]` let you attach standing context, startup steps, and completion hooks alongside whatever options that individual skill exposes.
 
 Rather than maintaining a static catalog of every skill's options here, every skill defines its own customizable settings right beside its prompt. For example, you might ask the BMad Agent to switch `bmad-agent-dev` to the `high` review level or point `review_model` at a specific reviewer target, tell Sofia (`bmad-agent-po`) to publish stories to Jira only when work starts, configure `bmad-facilitate` to save documents in your team's preferred mode and style, or save a custom focus group in `bmad-party-mode`. Whenever you reference a local file inside a custom instruction, write the path from `{project-root}` so it works from any subdirectory.
+
+### Toolsmith preferences
+
+Per-skill `[workflow]` defaults apply to the current project. Projects can inherit settings from a shared [workspace](#multi-repo-workspaces-worktrees-and-layer-stacking). Unrelated projects need their own settings.
+
+Smithy reads `skills_folder`, `reports_folder`, `review`, `review_model`, `coaching`, `research` and `testing`. [Eval](eval-format.md#project-settings) owns session and model profiles, isolation and evidence. [Optimize](../toolsmith/bmad-optimize.md) reuses those profiles and adds its own objectives and stop limits. Put machine paths in personal overrides. Keep test-specific goals, prompts and cases in the suite.
 
 ## Inspecting or Automating Further
 

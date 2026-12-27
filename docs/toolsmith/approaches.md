@@ -2,26 +2,26 @@
 title: 'Ways to Build a Skill'
 description: 'The approaches Smithy offers: lean builds (with an optional starter scaffold), the iterative eval loop, and building a skill from session logs.'
 sidebar:
-  order: 3
+  order: 5
 ---
 
-An approach is the path Smithy takes from an idea to a finished skill. Every approach starts with discovery and one execution plan confirmed in chat, and ends with validation and hand-off unless noted below. Smithy proposes an approach in the execution plan: lean is the default, and you can request the eval loop, a starter scaffold, or session-log mining up front.
+Smithy starts with your brief and fills in missing decisions. Most requests use the lean approach. You can also ask for experiments, starter files or a skill based on past sessions.
 
 | Approach | What happens | Choose it when |
 | --- | --- | --- |
-| Lean *(default)* | Smithy writes the smallest skill directly, tries it on one real input, runs deterministic and craft checks, and ships it. Includes a `SCAFFOLD` option for starter `[TODO:]` files. | You want a working skill quickly and will judge it by using it, or want starter files to write yourself. |
-| The eval loop | Smithy delegates case design to `bmad-eval` to align on what matters across every file, calibrates the rubric on first-run outputs, benchmarks against the bare model, refines one change per round, and optionally optimizes triggers. | You want measured proof against the bare model, regression protection, or held-out trigger tuning. |
+| Lean *(default)* | Smithy researches the job, writes the skill and tries a realistic task in a fresh session. | You want a working skill. Ask for `SCAFFOLD` for starter files instead. |
+| The eval loop | Smithy uses `bmad-eval` for measurements and `bmad-optimize` for repeated comparisons. | You want to improve an interaction, protect against regressions or tune triggers. |
 | From session logs | Smithy mines your past chat logs for repeated requests and corrections, then proposes a skill. | You want to capture workflows you already do by hand. |
 
 ## Lean
 
-Smithy agrees scope once, writes the files and tries a real request plus a boundary case when available. Ask to see drafts along the way if you want coaching.
+Smithy looks for widely used skills, specialist projects and original documentation. For promising matches he reads the whole skill, including its references, data, templates and code. In a large collection he focuses on the relevant skills and their dependencies. He uses generic public search terms and keeps your private examples local.
 
 ```text
 Build me a skill that writes release notes from the pull requests merged since the last tag.
 ```
 
-You get a working, validated skill checked against the authoring standard, with a one-time offer at hand-off for a review (`low`, `medium`, or `high`) or a `bmad-eval` conversation to decide whether triggers, a bare-model baseline, or key failure cases are worth measuring. If you have no real input to test yet, Smithy notes clearly that the skill has not been run.
+Smithy tries the draft with [BMad Eval](bmad-eval.md). A fixed set of pull requests calls for a Single Eval. An interview with a release manager calls for a Ghost Eval. Smithy checks the actual notes, fixes observed failures and retests. If the host cannot run the trial, he tells you what remains unverified. Ask for the eval loop when you want to compare competing approaches.
 
 ### Scaffold
 
@@ -29,29 +29,33 @@ Ask Smithy to scaffold a skill outside active installs. `check_skill.py --draft`
 
 ## The Eval Loop
 
-Choose the eval loop when you want measured proof across models, regression protection, or held-out trigger tuning. Objective jobs such as file transforms, structured extraction, generated code, or fixed procedures pair deterministic Tier-0 checks with atomic rubrics; open-ended writing, coaching, and facilitation skills fit the loop too, using `state_prefix` mid-flow snapshots, criterion-anchored cross-family rubrics, and blind position-swapped A/B comparisons (see [Eval Runner](bmad-eval.md)).
+For interviews, coaching and facilitation, Smithy defaults to [Ghost Evals](bmad-eval.md#ghost-evals). Compare two builds with the same simulated users, starting conditions and models. Let each person react to the replies. [Replaying identical follow-ups](ghost-evals.md#the-test-gave-away-the-answer) can hide the difference between a good interviewer and one that relies on the user to fill every gap.
+
+For fixed inputs such as file transforms or structured extraction, use [Single Evals](bmad-eval.md). This diagram and example show a comparison with the bare model.
 
 ```text
 Build it with an eval loop. Here are three real requests it should handle.
 ```
 
-Smithy delegates case design to `bmad-eval`: it reads every file of the skill (or starts from your approved plan and real traces when working cases-first), aligns with you on what actually matters, and confirms a compact coverage list before writing `cases.json`.
+For fixed cases, `bmad-eval` uses your brief, the skill and real examples. You can ask it to update `cases.json` and run the new cases together.
 
 Calibrate on the first outputs. Keep easy tests for important obligations. Agree on the decision, compare one change at a time on matched cases and reserve fresh examples for the final check. When the bare model catches up, reassess what the skill saves its users.
 
-Once output quality passes, Smithy can align with you on real user phrasings and near-miss boundaries through `bmad-eval`, seed `triggers.json`, and optimize the trigger description on a held-out split so it fires reliably without overfitting. You review and approve the winning description before he applies it. You get the skill, its test cases saved under `evals/` at the repository root, and the benchmark report.
+For iterative changes Smithy passes your goal and any limits to [BMad Optimize](bmad-optimize.md). To tune discovery, test the real description on likely requests and near misses, then check whether competing skills lose legitimate work.
 
 ![The eval loop](/diagrams/toolsmith-eval-loop.svg)
 
 ## From Session Logs
 
-Smithy reads your past agent sessions and proposes skills for workflows you keep doing manually, using the corrections you gave in those chats as the core instructions. Ask him in plain English (or use code `LOGS`):
+Give Smithy a project and a time range. He looks for sessions the host makes available, checks the dates of the relevant turns and reads corrections alongside the actions that led to them. You can supply transcripts yourself. He leaves the originals unchanged and flags gaps in the history.
 
 ```text
-Look at my sessions from the past few weeks and propose skills that would make my life easier.
+Smithy, look through the last two weeks of chats in this project. What do I keep explaining that we could turn into a skill?
 ```
 
-Smithy ranks the candidate ideas strongest first, explaining what each skill would do and why the logs support it. Pick one to build with the lean approach. If you stop there, Smithy saves the shortlist only on request. When your past corrections point to gaps in an existing skill rather than a brand-new job, he recommends editing that skill instead.
+Smithy ranks ideas by the evidence, keeps private details out of examples and saves the shortlist only on request. He may suggest changing a setting, editing a skill you own or reporting a gap to its maintainer. Pick a proposal to build or bring your own idea.
+
+For example, the [Holodeck Simulator build story](https://github.com/bmad-code-org/bmad-holodeck-simulator/blob/main/docs/built-with-toolsmith.md#the-best-feature-request-came-after-the-game-was-over) shows how to read feedback on a comic. Missing scenes were a flaw. Adding period ads was a new idea. A reader who declines the ads should still get the whole story.
 
 :::tip[Keep repeating yourself?]
 You do not need archived logs to capture a workflow you repeat by hand. Tell Smithy `"turn this chat into a skill"` or `"I keep pasting this prompt"`, and he mines the current conversation first.

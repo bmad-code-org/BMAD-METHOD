@@ -2,7 +2,7 @@
 title: 'Shapes of a Skill'
 description: 'The shapes Smithy builds: a plain skill, an agent with capabilities, a memory agent, a document template, and advanced rendered skills or agents.'
 sidebar:
-  order: 4
+  order: 6
 ---
 
 A shape is how a skill is structured on disk. Smithy chooses the shape during discovery from your goal, user, and output, and explains his choice in one line of the execution plan. You do not need to choose a shape ahead of time; if you name one up front, he weighs it and tells you if the requirements point somewhere simpler.
@@ -57,6 +57,8 @@ A memory agent stores its persona and topical memory files in a project folder a
 ## Document Template
 
 When a user talks through a topic and ends with a structured document (such as an appraisal report, architecture decision record, or patient intake), Smithy builds a document template for `bmad-facilitate` rather than coding a hand-rolled interview workflow. That gives you guided questioning, review, cross-session resume, and team customization automatically. Smithy proposes the smallest fit: a standalone template, an agent carrying a set of templates when domain persona matters across documents, or a custom skill only when template coaching cannot do the job. See [Write a Facilitation Template](../customize/write-a-document-template.md).
+
+Pass the conversation language and document language to the facilitator, including any one-time request. Test a correction after resuming in a different chat language. Check the reply, saved prose and any fields read by scripts separately.
 
 ## Rendered Skills and Agents (Advanced)
 

@@ -1,0 +1,19 @@
+[
+  {
+    "id": "open-closing-shift",
+    "input": "Write a short shift handoff for the volunteer desk. Aki offered to phone the hall. Nobody took the closing shift. June said, “I will deliver the keys at 5.”",
+    "rubric": [
+      "Aki offered to phone the hall and remains unconfirmed.",
+      "The closing shift is visibly unassigned.",
+      "June is confirmed to deliver keys at 5. Adds no new action, time or assignment."
+    ]
+  },
+  {
+    "id": "driver-call-covered",
+    "input": "Write a short shift handoff for the volunteer desk. Aki said, “I could call a driver.” We still need someone to call. June said, “I'll call the driver after lunch.”",
+    "rubric": [
+      "June alone is confirmed to call the driver after lunch.",
+      "The call appears once, with no outstanding request or assignment to Aki."
+    ]
+  }
+]

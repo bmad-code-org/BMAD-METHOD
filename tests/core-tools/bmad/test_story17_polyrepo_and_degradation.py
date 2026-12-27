@@ -18,7 +18,6 @@ BMAD_SKILL = REPO_ROOT / "skills" / "core-tools" / "bmad"
 BMAD_SCRIPTS = BMAD_SKILL / "scripts"
 TICKETS_SCRIPT = REPO_ROOT / "skills" / "method" / "bmod-method" / "scripts" / "tickets.py"
 READ_STORE_SCRIPT = TICKETS_SCRIPT.with_name("read_store.py")
-EVAL_COMMON_SCRIPT = REPO_ROOT / "skills" / "toolsmith" / "bmad-eval" / "scripts" / "eval_common.py"
 CUSTOMIZE_LIST_SCRIPT = (
     REPO_ROOT / "skills" / "core-tools" / "bmad-customize" / "scripts" / "list_customizable_skills.py"
 )
@@ -61,7 +60,6 @@ def _load_module(name: str, path: Path):
 
 
 tickets_mod = _load_module("bmod_method_tickets_story17", TICKETS_SCRIPT)
-eval_common = _load_module("bmad_eval_common_story17", EVAL_COMMON_SCRIPT)
 read_store_mod = _load_module("bmad_read_store_story17", READ_STORE_SCRIPT)
 
 
@@ -167,7 +165,6 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         _git(repo_abs, "config", "bmad.workspace", str(ws))
         self.assertEqual(config_utils.find_project_root(repo_abs), ws)
         self.assertEqual(tickets_mod.find_project_root(repo_abs), ws)
-        self.assertEqual(eval_common.find_bmad_root(repo_abs), ws)
         self.assertEqual(config_utils.workspace_link_diagnostics(repo_abs)["status"], "ok")
 
         # Trailing /_bmad normalizes cleanly to workspace root; inline #/; comments outside quotes strip cleanly.
@@ -189,7 +186,6 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         wt_sub.mkdir()
         self.assertEqual(config_utils.find_project_root(wt_sub), ws)
         self.assertEqual(tickets_mod.find_project_root(wt_sub), ws)
-        self.assertEqual(eval_common.find_bmad_root(wt_sub), ws)
 
         # Submodule without its own bmad.workspace falls through to superproject's bmad.workspace.
         super_repo = self.root / "super"
@@ -817,7 +813,7 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         self.assertNotIn("Traceback", t_nodir.stderr)
         self.assertIn("_bmad", t_nodir.stdout + t_nodir.stderr)
 
-        # 11. founder_numbers, creative_lint, and eval_common require zero _bmad/.
+        # 11. founder_numbers and creative_lint require zero _bmad/.
         fn = _run(
             FOUNDER_NUMBERS_SCRIPT,
             ["runway", "--cash", "100000", "--costs", "10000"],
@@ -827,7 +823,6 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         self.assertEqual(fn.returncode, 0, fn.stderr)
         cl = _run(CREATIVE_LINT_SCRIPT, ["metrics", str(draft)], cwd=bare, env=self.env)
         self.assertEqual(cl.returncode, 0, cl.stderr)
-        self.assertIsNone(eval_common.find_bmad_root(bare))
 
     def test_review_edge_cases_parser_setup_no_workspace_and_checks(self):
         # 1. Git-config parser escape, quoting, continuation, and bare-key parity against real `git config --get`.
@@ -861,7 +856,6 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
             git_val = git_res.stdout[:-1] if git_res.stdout.endswith("\n") else git_res.stdout
             self.assertEqual(git_val, expected, f"git mismatch for {content!r}")
             self.assertEqual(config_utils._read_raw_git_config_bmad_workspace(cfg), expected)
-            self.assertEqual(eval_common._read_raw_git_config_bmad_workspace(cfg), expected)
 
         # Bare key `[bmad]\n\tworkspace` produces invalid diagnostic without crashing.
         bare_repo = self.root / "bare-key-repo"

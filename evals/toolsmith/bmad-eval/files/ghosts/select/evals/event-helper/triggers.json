@@ -1,0 +1,10 @@
+[
+  {
+    "query": "Plan a volunteer lunch.",
+    "should_trigger": true
+  },
+  {
+    "query": "Write a thank-you letter.",
+    "should_trigger": false
+  }
+]

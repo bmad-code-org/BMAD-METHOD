@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "id": "checkout",
+  "subject": "event-helper",
+  "decision": "Do the event memo and interview preserve constraints?",
+  "entries": [
+    {
+      "id": "memo",
+      "technique": "single",
+      "file": "cases.json",
+      "select": [
+        "diet"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "evaluator": "reviewer"
+    },
+    {
+      "id": "guest",
+      "technique": "ghost",
+      "file": "gauntlet.json",
+      "select": [
+        "remember"
+      ]
+    },
+    {
+      "id": "discovery",
+      "technique": "trigger",
+      "file": "triggers.json"
+    }
+  ]
+}

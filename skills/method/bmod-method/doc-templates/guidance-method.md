@@ -12,7 +12,9 @@ When the document plans work the ticket tree will hold, a container is active or
 
 ## Inheriting from a parent
 
-When an upstream or parent document exists (`sources:`, `companions:`, or a parent container), read it first and ask only for what this level adds or narrows. Cite upstream items by a short plain-English handle plus their verbatim id (for example, `tenant isolation (INV-1)`) rather than copying their full text, linking to the upstream file and verified heading with a relative markdown link; never reuse an upstream id for a different item, and continue numbering above its highest number when adding new items in the same prefix.
+Read parent documents, sources and companions first. Ask only what this level adds or narrows. Cite upstream items by a short handle in the document language and their literal ID, such as `tenant isolation (INV-1)`. Link to the verified heading with a relative Markdown link.
+
+Keep each upstream ID tied to its original item. Number new items above the highest existing number for that prefix.
 
 ## Stakes
 
@@ -23,6 +25,8 @@ Read the stakes as one of: hobby or personal use, internal, pitch or investor, p
 - Only at launch, regulated, or contracted stakes may a review fix make the document longer.
 
 ## Ids and requirements
+
+Keep IDs and script headings such as `## Requirements`, `## Capabilities Matrix`, `## Invariants` and `## OKRs` literal. Write handles and EARS clauses in the document language. Use natural equivalents for the conditions and the single obligation expressed by `shall`.
 
 Give stable ids to anything others will cite, each a short uppercase prefix, a hyphen, and a number paired with a 2–5 word bold handle (for example, `- **INV-1 — Tenant isolation:** ...` or a short name column in a table) so downstream documents and conversation echo one consistent name. Keep bare ids for frontmatter and compact matrix cells, omit ids in live chat when the user does not need the code, and link reachable files, verified headings, and URLs.
 

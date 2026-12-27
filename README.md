@@ -59,7 +59,7 @@ Extend BMad with any official modules from the BMad ecosystem. Every skills modu
 
 | Module | What it is |
 | --- | --- |
-| **[Toolsmith](https://docs.bmad-method.org/toolsmith/toolsmith/)** | Smithy (`bmad-toolsmith`) builds, converts, reviews, and packages your own skills, agents, and modules; `bmad-eval` measures whether they work |
+| **[BMad Toolsmith](https://docs.bmad-method.org/toolsmith/toolsmith/)** | Build a skill with Smithy. Send in simulated users with BMad Eval. Try changes with BMad Optimize and see which ones help. |
 | **[Founder](https://docs.bmad-method.org/founder/founder/)** | Nadia the Founder Advisor coaches the business side of a startup — idea testing, pricing, financial models, fundraising, pitch decks, and an investor room in one shared business record |
 | **[Creative](https://docs.bmad-method.org/creative/creative/)** | Clio the Creative Director coaches voice-grounded talks, essays, scripts, stories, characters, worlds, visual decks, and non-code creative problem solving in one creative record |
 | **[Test Architect (TEA)](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/)** | Murat guides risk-based test strategy, framework setup, automation, test review, traceability, and release-gate decisions |
@@ -77,7 +77,7 @@ npx skills add bmad-code-org/bmad-method-test-architecture-enterprise --skill '*
 uv tool install "bmad-loop[tui] @ git+https://github.com/bmad-code-org/bmad-loop.git"
 ```
 
-> **Organizational and community modules:** [Toolsmith](https://docs.bmad-method.org/toolsmith/toolsmith/) powers the growing organizational and community modules ecosystem — teams and community builders can author, evaluate, package, and share their own BMad modules from any Git repository using the exact same layout and `npx skills add` workflow.
+> **Sharing skills with a team?** [BMad Toolsmith](https://docs.bmad-method.org/toolsmith/toolsmith/) can package your skills and agents as a module that others install from your Git repository with `npx skills add`. Toolsmith works with Core Tools alone or alongside BMad Method.
 
 ### Install via Native Plugin Marketplaces (Optional)
 

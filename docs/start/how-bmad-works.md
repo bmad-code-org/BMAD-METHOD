@@ -55,7 +55,7 @@ You can use [Advanced Elicitation (AE)](../clarify/advanced-elicitation.md) and 
 | To know what to run next | `bmad, what's next?` |
 | Agents that follow your repository's conventions | [`bmad-project-context`](../existing-codebases/set-and-maintain-project-context.md) |
 | A skill that behaves differently for your team | [`bmad-customize`](../customize/customize-bmad.md) |
-| A skill for a workflow BMad does not cover | Smithy, in the [Toolsmith](../toolsmith/toolsmith.md) module |
+| A way to build, test or improve your own skills and agents | Smithy, Eval and Optimize in [BMad Toolsmith](../toolsmith/toolsmith.md) |
 
 Suppose an agent suggests postponing the import fix. You type **AE**. In the scene, a new customer opens an empty account and has no way to bring their data over. AE suggests offering a manual import. To explore the trade-off, say “Party Mode, can our support team handle that for every new customer?”
 

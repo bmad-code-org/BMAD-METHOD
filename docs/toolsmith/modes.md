@@ -2,7 +2,7 @@
 title: 'Work on an Existing Skill'
 description: 'Edit, convert, review, cut, package, validate, and migrate an existing skill or module with Smithy, plus quick links to build and eval modes.'
 sidebar:
-  order: 5
+  order: 7
 ---
 
 Smithy (`bmad-toolsmith`) works on skills that already exist, including prompts or rules originally written for other tools. Describe what you want in plain English, or use one of the mode codes below as a shortcut.
@@ -11,41 +11,43 @@ Smithy (`bmad-toolsmith`) works on skills that already exist, including prompts 
 | --- | --- | --- | --- |
 | [Edit](#edit) | `EDIT` | One agreed change, with nothing else disturbed | `"Change"`, `"fix"`, `"extend"`, `"add a step to"` |
 | [Convert](#convert) | `CONVERT` | A skill from another tool rebuilt as a BMad skill | `"Convert my Cursor rule"`, `"make this skill work with bmad"` |
-| [Review](#review) | `REVIEW` | A report of findings, with nothing changed | `"Review this skill"`, `"is this any good"` |
+| [Review](#review) | `REVIEW` | A saved report with the target left unchanged | `"Review this skill"`, `"is this any good"` |
 | [Cut](#cut) | `CUT` | The skill's prose rewritten shorter, left uncommitted | `"Cut this skill down"`, `"make it smaller"` |
 | [Package](#package) | `PACKAGE` | One skill or several wrapped as a module | `"Package these"`, `"make this a module"` |
 | [Validate](#validate) | `VALIDATE` | Pass or fail on what would stop it working | `"Validate"`, `"check my skill"` |
 | [Migrate](migrate-an-old-module.md) | `MIGRATE` | An old-format module converted to the current format | `"I have an old module"` |
+| [Eval](bmad-eval.md) | `EVAL` | A test design, run, comparison or independent review | "Send in the ghosts", "check my suite" |
+| [Optimize](bmad-optimize.md) | `OPTIMIZE` | Measured experiments on copies and a recommendation | "Find the shortest version that works" |
 
-To start something new instead of modifying an existing skill, Smithy also supports `BUILD` (for a new skill, agent, module, or document template), `SCAFFOLD` (for boilerplate files you write yourself), and `LOGS` (to propose skills from past chat logs); see [Ways to Build a Skill](approaches.md). To measure a skill with baseline, variant, customization, quality, trigger, or multi-skill `matrix` benchmarks, use `EVAL`; see [Eval Runner](bmad-eval.md).
+To start something new instead of modifying an existing skill, Smithy also supports `BUILD` (for a new skill, agent, module, or document template), `SCAFFOLD` (for boilerplate files you write yourself), and `LOGS` (to propose skills from past chat logs); see [Ways to Build a Skill](approaches.md). Use `EVAL` for [Ghost Evals, Single Evals and trigger tests](bmad-eval.md).
 
-Edit, convert, package, and migrate end with Smithy's ship checks: deterministic validation, hand-off guidance, and a one-time offer for a review (`low`, `medium`, or `high` depth) or a tailored `bmad-eval` conversation (variant comparison or targeted failure checks for edits and conversions). Routine edits run an inline craft check on touched files, conversions run a lean craft check (using at most one fresh-context reviewer for multi-file conversions), and package and migrate skip the craft check. Review and validate are read-only, and cut runs its token-and-rule verification before offering a `bmad-eval` variant comparison and leaving the final commit to you.
+Edit, convert, package and migrate finish with validation and handoff guidance. Review saves a Markdown report in `reports_folder`. Review and validate leave the target unchanged. Cut checks that the shorter version keeps the agreed rules and leaves the final commit to you.
 
 ## Edit
 
-Smithy keeps a narrow fix local. For a broader improvement, Smithy checks what the user needs and who depends on the current design. Removing a step or leaving a working skill alone are both possible outcomes. Confirm the scope, including any change to when the skill loads, before writing.
+Smithy keeps a narrow fix local. For a new capability or a redesign he checks existing work, researches the missing expertise and tries the changed behavior in a fresh session.
 
 ```text
 Add a step to my release-notes skill that links each entry to its pull request.
 ```
 
-When an edit touches the description or adds a capability and `triggers.json` already exists, Smithy proposes added positive and near-miss queries in chat and adds them only on approval. At hand-off, he offers a one-time `bmad-eval` variant comparison or targeted check on the motivating failure. To rethink a skill from scratch rather than adjust it, ask for a new build using the old skill as input.
+When an edit touches the description or adds a capability, Smithy checks for existing trigger tests. Ask for new matches, near misses and a run in the same request. To rethink a skill from scratch, ask for a new build using the old skill as input.
 
 ## Convert
 
-Convert turns a skill, Cursor rule, custom GPT, slash command, or prompt you keep pasting into a BMad skill. Smithy reads every file in the source skill (entry file, references, assets, scripts, and config), asks briefly what broke or disappointed you when converting an underperforming skill, preserves your domain know-how, and strips tool-specific mechanics such as `globs` or `$ARGUMENTS`. Point Smithy at the file, folder, or pasted text.
+Point Smithy at a skill, rule, command or prompt. For a faithful conversion he reads the complete source and traces a request through to the output. If you ask for improvements too, he researches alternatives and distinguishes new behavior from what the original already did.
 
 ```text
 Convert my Cursor rule at .cursor/rules/review.mdc.
 ```
 
-By default you get a new skill beside the source (leaving the original untouched so you can keep running it or compare old versus new in a `bmad-eval` variant eval at hand-off) plus a list of anything that did not carry over. For an in-place conversion, approve the plan first. Smithy runs validation and matching tests from a disposable project, even if the conversion removed all scripts. Smithy then replays a success and a failure against both versions. If a check fails or a replay is unavailable or regresses, the original stays in place. Otherwise you can review the diff and approve the switch while keeping a backup. Converted skills typically gain a reliable trigger description, portable paths, project config reads, and module registration.
+By default you get a new skill beside the source (leaving the original untouched so you can keep running it or compare old versus new at hand-off) plus a list of anything that did not carry over. For an in-place conversion, approve the plan first. Smithy checks the staged files and runs only trusted tests in an environment isolated from live project data and credentials. Missing required checks block replacement. Smithy then replays a success and a failure against both versions. If a check fails or a replay is unavailable or regresses, the original stays in place. Otherwise you can review the diff and approve the switch while keeping a backup. Smithy checks the delivered files against the tested copy and reuses matching evidence. Converted skills typically gain a reliable trigger description, portable paths, project config reads, and module registration.
 
 ## Review
 
 Every depth traces at least one claim to its actual data source and output. A high review also examines applicable installation, override and update interactions. Smithy writes only the report. Rendering and any execution of trusted target scripts or tests take place in disposable copies outside the project to keep generated files and caches out of the source tree.
 
-Review reads a single skill, a whole module folder, or a skill diff and reports verified findings without changing any files. For deleted skills, Smithy examines the base revision and checks current callers and registration. For modules, Smithy starts at each member skill and checks the record separately, including help routing, the agent roster and document templates.
+Review a single skill, a whole module folder or a skill diff. For deleted skills, Smithy examines the base revision and checks current callers and registration. For modules, Smithy checks each skill and the record, including help routing, the agent roster and document templates.
 
 ```text
 Review skills/acme-release-notes.
@@ -81,7 +83,7 @@ Use Edit to reconsider the design. Cut shortens prose while protecting decisions
 Cut this skill down. Keep the safety section word for word.
 ```
 
-The trigger description, an agent's persona, and any passage you mark as protected stay verbatim. When a skill has been underperforming in real runs, Smithy also asks briefly what broke so the rewrite preserves the rules that address it. A checker compares each shortened file against the original, and Smithy restores anything whose removal would change what the model does. Nothing is committed automatically: you receive a table of tokens saved per file, inspect the diff, optionally run a `bmad-eval` variant comparison of the `<before>` copy against the rewritten skill, and commit what you accept.
+Smithy keeps the trigger description, persona and protected passages verbatim. After you approve the plan, he saves a copy of the original in `reports_folder`, compares the files and checks for lost decisions. You get the diff, per-file token estimates and an offer to compare behavior with BMad Eval. The changes stay uncommitted.
 
 ## Package
 
@@ -95,7 +97,7 @@ Smithy presents one plan covering the module code, prefix, setup questions, and 
 
 ## Validate
 
-Validate reports anything that would stop a skill or module from installing, loading, or firing, without editing any files. Point Smithy at a skill, a module, or a whole repository.
+Validate reports anything that would stop a skill or module from installing, loading, or firing, without editing any files. Point Smithy at a skill, a module, or a whole repository. Descriptions that begin with `Deprecated` and skills with `disable-model-invocation: true` can omit the trigger phrase.
 
 ```text
 Validate skills/acme-release-notes.

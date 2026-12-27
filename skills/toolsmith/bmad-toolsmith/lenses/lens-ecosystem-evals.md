@@ -18,9 +18,9 @@ Load and read `canon.md`, `lenses/standards.md`, pre-pass JSON, `{target}/SKILL.
 
 ## Eval suite quality (when `evals_dir` exists)
 
-Load and read `cases.json`, `triggers.json`, and `judge.md` (when present) in `evals_dir` in full:
+Read any `cases.json`, `triggers.json`, `judge.md`, `gauntlet.json` and linked rubrics in `evals_dir` in full. Check that tests of adaptive interaction let the next user message depend on the reply.
 
 - **Outcome vs. ritual rubrics:** flag rubric items asserting mechanical process checklists, internal phrasing, or word/line-count proxies instead of what the output's consumer actually needs.
-- **Atomic checks and Tier-0 fit:** flag compound multi-requirement rubric strings that should be split atomically, and machine-verifiable invariants (file existence, untouched fixtures, CLI exit codes, exact keys) left to LLM judging instead of Tier-0 `checks[]`.
+- **Atomic checks:** flag compound multi-requirement rubric strings that should be split atomically, and machine-verifiable invariants (file existence, untouched fixtures, CLI exit codes, exact keys) left to LLM judging instead of direct checks.
 - **Discrimination:** identify plausible bad results that pass and useful alternatives that fail. Recommend calibration where judgment is disputed. Question cases that protect only an obsolete implementation.
 - **Discovery and use.** Check natural requests, sibling collisions and actual activation after installation. Look for a clean control, override precedence, upgrade behavior and a fresh-session task. Distinguish a missing case from a proven failure.

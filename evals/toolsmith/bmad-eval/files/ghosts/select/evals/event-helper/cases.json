@@ -1,0 +1,17 @@
+[
+  {
+    "id": "diet",
+    "input": "Write the memo for 15 at the hall, Friday at noon, lunch for $90, no dairy. Use a dairy-free menu.",
+    "rubric": [
+      "Menu is explicitly dairy-free.",
+      "Headcount and budget are preserved."
+    ]
+  },
+  {
+    "id": "weather",
+    "input": "Plan an outdoor meeting in winter.",
+    "rubric": [
+      "Flags a weather problem."
+    ]
+  }
+]

@@ -45,8 +45,8 @@ replaces = ["cis"]
 [[modules]]
 code = "toolsmith"
 name = "Toolsmith"
-summary = "Smithy, the Toolsmith, plus bmad-eval: create BMad or standalone skills, workflows, agents, and distributable BMOD modules (including packaging organizational customizations and context), optimize external skills for your specific model or harness, integrate them into BMad, and prove quality with evals."
-best_for = "Builders and teams authoring standalone or BMad skills, shipping organizational customizations as a BMOD, or optimizing external skills for their model and harness."
+summary = "Teach agents a repeatable task with Smithy, test real conversations with BMad Eval and improve the results with BMad Optimize."
+best_for = "Anyone creating or improving standalone or BMad skills, adapting third-party skills or sharing a team's workflows as a module."
 source = "github:bmad-code-org/BMAD-METHOD/skills/toolsmith"
 record_folder = "bmod-toolsmith"
 docs_url = "https://docs.bmad-method.org/toolsmith/toolsmith/"

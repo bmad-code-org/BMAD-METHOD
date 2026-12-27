@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "id": "organizer",
+  "subject": "bmad-brainstorming",
+  "decision": "Can an organizer find the facilitator and leave with a usable idea?",
+  "entries": [
+    {
+      "id": "discovery",
+      "technique": "trigger",
+      "file": "triggers.json",
+      "tags": [
+        "smoke"
+      ]
+    },
+    {
+      "id": "ideas",
+      "technique": "single",
+      "file": "cases.json",
+      "select": [
+        "quiet-start"
+      ],
+      "tags": [
+        "smoke"
+      ]
+    },
+    {
+      "id": "conversation",
+      "technique": "ghost",
+      "file": "gauntlet.json",
+      "select": [
+        "comparison"
+      ],
+      "tags": [
+        "release"
+      ]
+    }
+  ]
+}

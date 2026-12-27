@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "triggers.schema.json",
+  "title": "BMad Eval 1.0 — Isolated trigger queries",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "query",
+      "should_trigger"
+    ],
+    "properties": {
+      "query": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "should_trigger": {
+        "type": "boolean"
+      }
+    }
+  }
+}

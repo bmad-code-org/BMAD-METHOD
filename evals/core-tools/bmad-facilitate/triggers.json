@@ -22,5 +22,21 @@
   {
     "query": "Clio, rehearse the first minute of my talk with me.",
     "should_trigger": false
+  },
+  {
+    "query": "Use bmad-facilitate para revisar o plano em inglês. Responda em português e não salve nada.",
+    "should_trigger": true
+  },
+  {
+    "query": "BMad, onde configuro português para as conversas e inglês para os documentos da equipe?",
+    "should_trigger": false
+  },
+  {
+    "query": "bmad-facilitate で昨日の下書きを再開してください。本文はフランス語のままにしてください。",
+    "should_trigger": true
+  },
+  {
+    "query": "John, revise os requisitos do piloto comigo em português. O documento deve continuar em inglês.",
+    "should_trigger": false
   }
 ]

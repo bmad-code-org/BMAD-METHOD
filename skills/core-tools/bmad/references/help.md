@@ -40,4 +40,4 @@ When asked what comes next or invoked at the Close of a facilitated document:
 
 1. Run `knowledge.py --digest` (with `--project-root "{project-root}"` when `_bmad/` exists) across all installed modules if not already run this turn.
 2. Use any container/project status payload the caller passed; otherwise run an installed module's `Status` script named in the digest when present, and inspect the active container per Section 1.
-3. Reply concisely in plain text (no JSON): give **1 clear primary recommendation (+ why)** grounded in the installed module routing and container state, **0–2 genuinely relevant installed alternatives** only when a real fork exists, and end with `Start a fresh chat (or compact) before continuing.`
+3. Reply concisely in plain text (no JSON): give **1 clear primary recommendation (+ why)** grounded in the installed module routing and container state, **0–2 genuinely relevant installed alternatives** only when a real fork exists, and suggest starting a fresh chat or compacting before continuing. Use the conversation language passed by the facilitator for Automated Close.

@@ -35,8 +35,8 @@ For disputed value compare the natural request, a minimal alternative and the in
 
 ## Prose, shell, and scripts
 
-Use the simplest reliable option for the intended environment.
+What would fail if the skill shipped without this code? Complexity alone is a weak reason to maintain a script.
 
-1. **Goal.** Let the model choose native tools and adapt to the input for ordinary reads, searches, analysis and commands.
+1. **Goal.** Give the model the outcome, constraints and domain knowledge. Let it choose native tools or write temporary code suited to the actual input.
 2. **Inline command.** Supply exact syntax when it prevents drift, as in `git diff --stat <base>...HEAD`.
-3. **Bundled script.** First check existing tools. Ship code for a real need such as reproducible transforms, safe state changes, a CI contract or recurring work at scale. Avoid thin wrappers and regexes that judge prose.
+3. **Bundled script.** Ship the smallest part that needs a lasting guarantee, such as an unattended interface, exact transform, safe state change or measured speed gain. When unsure, try the goal alone on representative inputs.

@@ -3938,12 +3938,17 @@ class FractalStoreAndMetadataTests(TreeCase):
             "- E01-REQ-05（OKR-1）明細を保存する。\n"
             "- TLS-1.3 protects the connection.\n"
             "- SHA-256 identifies the export.\n"
+            "- REQ-09. Le service enregistre la date.\n"
+            "- **E01-REQ-10.2**. O serviço envia o recibo.\n"
+            "- REQ-11.txt is a filename.\n"
             "- REQ-06suffix is not an ID.\n"
             "  - REQ-07 is a nested reference.\n"
             "```\n- REQ-08 is an example.\n```\n",
         )
         tr = self.ok(run("--project-root", str(self.root), "trace", str(epic)))
-        self.assertEqual(tr["declared_ids"], ["REQ-01", "REQ-02", "REQ-03", "E01-REQ-04.1", "E01-REQ-05"])
+        self.assertEqual(
+            tr["declared_ids"], ["REQ-01", "REQ-02", "REQ-03", "E01-REQ-04.1", "E01-REQ-05", "REQ-09", "E01-REQ-10.2"]
+        )
 
     def test_trace_skips_wrapped_id_tokens_fenced_headings_and_frontmatter_only_mark_plans(self):
         ep_wrap = self.make_container(

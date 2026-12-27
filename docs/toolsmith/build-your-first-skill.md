@@ -2,7 +2,7 @@
 title: 'Build Your First Skill'
 description: 'Build a skill with Smithy from an idea to a working single-skill module, then add a second skill to make a module.'
 sidebar:
-  order: 2
+  order: 4
 ---
 
 In this tutorial you build a skill with Smithy (`bmad-toolsmith`), set it up with BMad, and try it on a real request. You then add a second skill, which grows it into a multi-skill module. The example creates release notes from merged pull requests, but any repeatable job works the same way.
@@ -10,25 +10,26 @@ In this tutorial you build a skill with Smithy (`bmad-toolsmith`), set it up wit
 ## What You'll Learn
 
 - How to give Smithy what he needs to design a skill
-- How to read and adjust his execution plan before any files are written
-- What a single-skill module is, and why it is the default
+- How to settle the important design choices
+- When a single-skill module helps your audience
 - How to test that a skill loads on the right prompts
+- How to test a conversation and compare a proposed improvement
 - How one skill expands into a multi-skill module
 
 :::note[Prerequisites]
 - BMad installed in your project ([How to Install BMad](../start/install-bmad.md))
-- Toolsmith installed ([Install Toolsmith](toolsmith.md#install-toolsmith))
+- Toolsmith installed ([Install Toolsmith](install-toolsmith.md))
 - A repeatable job you have done with an AI tool more than once
-- A real input to test the skill on, such as a recent pull request
+- An input to test the skill on, such as a local copy of a recent pull request
 :::
 
 :::tip[Quick Path]
-Describe the job to Smithy, answer his follow-up questions, approve the execution plan, run `bmad setup <code>`, and test the skill on one real request.
+Describe the job to Smithy, answer his follow-up questions, run `bmad setup <code>`, and test the skill on one real request.
 :::
 
 ## Understanding What Smithy Builds
 
-By default, Smithy registers a standalone skill as a single-skill module so `bmad` can set it up, recommend it in help, and check it for updates. One skill does not need a separate wrapper folder; three files inside the skill's folder handle everything:
+For this BMad team, Smithy recommends registering the skill as a single-skill module so `bmad` can set it up, recommend it in help, and check it for updates. One skill does not need a separate wrapper folder; three files inside the skill's folder handle everything:
 
 | File | What it is for |
 | --- | --- |
@@ -44,7 +45,7 @@ Start `bmad-toolsmith` (or speak to Smithy by name) and describe the job in plai
 Build a skill that turns the pull requests merged since the last tag into release notes for our customers.
 ```
 
-If you have already thought through the details, say so and Smithy moves straight to confirming what you gave him. If the idea is still thin, he pushes back on the gaps before writing anything.
+If you have already thought through the details, say so and Smithy can build from your brief. If the idea is still thin, he pushes back on the gaps before writing anything.
 
 ## Step 2: Fill the Gaps
 
@@ -62,9 +63,9 @@ If the benefit is uncertain, Smithy can compare your request with and without th
 
 That last question matters because when more skills are planned, Smithy settles a shared module code and prefix right away so nothing needs renaming later. If you describe several skills at once, he plans the whole module first. See [Modules and Registration](modules.md#three-ways-to-register).
 
-## Step 3: Approve the Execution Plan
+## Step 3: Check the Design
 
-Smithy shows what he plans to build and waits for your approval. Read every line carefully, because this is the cheapest moment to adjust the design.
+If you want to review the design first, ask Smithy to show it before writing. Your brief can already cover these choices.
 
 :::note[Example]
 | Field | Value |
@@ -82,9 +83,9 @@ Use a prefix of your own rather than `bmad-`, which is reserved for official BMa
 
 ## Step 4: Let Smithy Build It
 
-After approval Smithy builds the agreed files without a second routine confirmation. Try a normal input and an exception. Ask for a draft first if you prefer more guidance.
+Smithy reads relevant skills and release-writing guides before building. Ask for a draft first if you prefer more guidance.
 
-Next, Smithy runs deterministic checks over the skill and performs a lean craft check against the authoring standard (using one fresh-context reviewer for multi-file skills). He fixes clear defects, trims instructions a capable model already follows unasked, validates the files, and reports what changed. Before applying any finding that changes what the skill does or how it sounds, he lists it and asks you first.
+Smithy tries the draft on a realistic task, checks what the support team would receive and retests any fixes. He also checks the files against the authoring standard. At handoff he shows you what changed, the sources behind those choices and any gaps in testing.
 
 ## Step 5: Set Up and Try the Skill
 
@@ -100,7 +101,21 @@ Check that the skill loaded, and judge the output from the perspective of the pe
 
 ## Step 6: Test That It Fires
 
-At the end of a build, Smithy offers an eval conversation through `bmad-eval` to decide what is worth testing (trigger accuracy, a bare-model baseline, or key failure cases). For any skill you expect to load automatically from natural language, take a trigger eval: `bmad-eval` reads the full skill, aligns with you on real user phrasings and near-miss boundaries, confirms a compact coverage plan before writing `triggers.json`, and runs the queries through your AI tool. See [Eval Runner](bmad-eval.md).
+The draft trial checks the work itself. To check discovery, ask [BMad Eval](bmad-eval.md) to test realistic requests and nearby requests that should go elsewhere. For example, “write release notes” should load the skill. “Tag this release” should leave it alone.
+
+### Try a release that needs a conversation
+
+One pull request says “New dashboard merged.” Only the release manager knows that customers can't use it yet. A test that supplies the rollout date up front skips an important question. Ask for a [Ghost Eval](ghost-evals.md) to see if the skill asks it.
+
+```text wrap
+Smithy, test acme-release-notes with a simulated release manager. Use a sample pull request for a merged dashboard. Only the manager knows it's still staff-only. Have them explain that if asked who can use it. Show me what customers would read and how the skill decided what to announce.
+```
+
+Check that the manager had a reason to reveal the restriction. Look for what customers would understand from the final copy. If the draft promises a dashboard customers can't open, try [BMad Optimize](bmad-optimize.md).
+
+```text wrap
+Compare the original with a version that checks availability when the pull request leaves it unclear. Try the manager again, then try a release where every feature is clearly marked live. Can we prevent the false announcement without adding questions to the straightforward release?
+```
 
 ## Step 7: Add a Second Skill
 
@@ -154,7 +169,7 @@ No. Tell Smithy you want no module record and he builds a plain skill. It still 
 
 ### What if my project has no `_bmad` folder?
 
-Smithy builds a plain skill. You can add a module record later through [convert mode](modes.md#convert).
+Tell Smithy who will install the skill. He can build a standalone skill anywhere or package it for BMad users even when your current folder has no BMad setup.
 
 ### Can I write the skill myself?
 
@@ -171,8 +186,8 @@ No. A one-off task needs no skill. A skill earns its place when it saves you ret
 - [Open an issue](https://github.com/bmad-code-org/BMAD-METHOD/issues) for a bug.
 
 :::tip[Key Takeaways]
-- Smithy writes nothing until you approve the execution plan.
-- One skill defaults to a single-skill module unless you ask for a plain skill with no record.
+- Ask for a plan first if you want to review the design before Smithy writes files.
+- For BMad users, Smithy recommends a module. You can also ask for a standalone skill.
 - Tell Smithy early when more skills are planned so the module prefix is settled up front.
 - The description decides whether a skill loads; test it with a trigger eval before relying on it.
 :::

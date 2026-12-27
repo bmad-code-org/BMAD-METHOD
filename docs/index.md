@@ -40,6 +40,7 @@ Every path runs the same loop. Work with more moving parts or shared decisions e
 | Working code with no written decisions | [Change an Existing Codebase](./scenarios/change-an-existing-codebase.md) |
 | Raw notes, a vague idea, or doubts that it is worth building | [Clarify the Idea](./clarify/clarify-the-idea.md) |
 | A team with its own rules and practices | [Customize BMad](./customize/customize-bmad.md) and [Adopt BMad Across a Team](./customize/adopt-bmad-across-a-team.md) |
+| A prompt you keep repeating or an AI skill you want to improve | [BMad Toolsmith](./toolsmith/toolsmith.md) to build a reusable skill and test it with simulated users |
 
 [Pick a Route](./start/how-bmad-works.md#pick-a-route) lists additional routes, and the same page describes [the example app](./start/how-bmad-works.md#the-example-app) that these guides share.
 
@@ -51,7 +52,7 @@ Optional modules extend the BMad ecosystem across software quality, startups, cr
 
 | Module | Agent / Tool | What it covers |
 | --- | --- | --- |
-| [Toolsmith](./toolsmith/toolsmith.md) | Smithy, the Toolsmith | Building, evaluating, and packaging your own BMad skills, agents, and organizational or community modules |
+| [BMad Toolsmith](./toolsmith/toolsmith.md) | Smithy, BMad Eval and BMad Optimize | Build skills and agents in any field, test real conversations with simulated users and measure improvements |
 | [Founder](./founder/founder.md) | Nadia, the Founder Advisor | Startup discovery, financial modeling, fundraising, and keeping one business record |
 | [Creative](./creative/creative.md) | Clio, the Creative Director | Voice-grounded writing, talks, fiction, visual decks, and non-code ideation |
 | [Test Architect (TEA)](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/) | Murat, the Test Architect | Risk-based test strategy, automation, test review, traceability, and release-gate decisions |

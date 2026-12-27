@@ -2,7 +2,7 @@
 title: 'Write a Good Skill'
 description: 'The standard Smithy writes to and reviews against: outcomes over steps, what to cut, the description as the trigger, loading only what a run needs, and when to use a script.'
 sidebar:
-  order: 6
+  order: 22
 ---
 
 A skill is paid for on every run, in tokens and in the model's attention. A good skill holds what the model cannot work out for itself and little else. This page explains the standard Smithy writes to and reviews against, for when you write or judge a skill yourself.
@@ -72,11 +72,13 @@ description: 'Writes customer release notes from merged pull requests. Use when 
 
 An agent is the exception on length: its `Use when` starts with asking for it by name and then lists the phrases of every capability inside it. The validator enforces a ceiling of 1024 characters.
 
-When a description fails, adjust its situations and boundaries rather than pasting the failed query into it. See [Eval Runner](bmad-eval.md#trigger-evals).
+When a description fails, adjust its situations and boundaries rather than pasting the failed query into it. See [BMad Eval](bmad-eval.md#trigger-evals).
 
 ## Load Only What a Run Needs
 
-`SKILL.md` is read on every run, while a reference file is read only when its branch is reached, so the metric that matters is how much a single run loads rather than total folder size. Move content that only some routes need into a reference file, and keep an entry whole when every run needs all of it. A complex workflow stays fast at any total size when each branch lives in its own file.
+The agent reads `SKILL.md` on every run. Measure what it needs to read for a particular request. Move specialized guidance into a reference the agent can open at the point of use.
+
+[Blender Cinematographer](https://github.com/bmad-code-org/bmad-blender-cinematographer/blob/main/skills/blender-cinematographer/SKILL.md) gives the user one director. A conversation about a childhood memory can use the [style guide](https://github.com/bmad-code-org/bmad-blender-cinematographer/blob/main/skills/blender-cinematographer/references/style-and-era.md). Planning when the toy car hits a switch calls for [motion checks](https://github.com/bmad-code-org/bmad-blender-cinematographer/blob/main/skills/blender-cinematographer/references/motion-verification.md). The person directing the shot never has to choose which guide to open.
 
 - Split by relevance rather than arbitrary line count, placing branch-only rules in references.
 - Keep references one level deep so one reference never chains into another.
@@ -87,13 +89,13 @@ When a description fails, adjust its situations and boundaries rather than pasti
 
 ## Choose Between Prose, Shell Commands, and Scripts
 
-Check what the supported environment already provides. A model exploring a new input may use a temporary helper without needing a permanent one.
+Ask what would fail without a bundled script. For example, a model can write temporary code to group a shop’s returns by fault. The skill should explain which records count and what to redact. If a nightly job also consumes a fixed export, keep that interface and test it separately.
 
 | Rung | Use it when | Write |
 | --- | --- | --- |
-| 1. Goal-only prose | Routine file reads, code searches, or running repo tests where the host's native tools or shell work out of the box | State the goal and consumer; do not dictate which tool to call |
+| 1. Goal-only prose | The model can adapt native tools or temporary code to the input | Give the goal, constraints and domain rules |
 | 2. Inline shell command | Exact flags or output shape prevent drift or wasted turns (`git diff --stat`, `gh pr view --json`, `rg`, `jq`) | Put the exact one-line shell command directly in prose, with zero script maintenance |
-| 3. Bundled Python script | A reproducible transform, safe state change, CI contract or recurring operation at scale that existing tools cannot reliably handle | A standalone PEP 723 script under `scripts/` paired with deterministic tests |
+| 3. Bundled Python script | An exact transform, safe state change, automation contract or measured performance need that existing tools cannot reliably meet | A standalone PEP 723 script under `scripts/` paired with deterministic tests |
 
 Never bundle thin wrappers around standard CLIs or mechanical regex parsers for work that needs judgment. When a script earns its place, keep judgment in `SKILL.md` and follow these rules:
 
@@ -119,4 +121,4 @@ When the benefit is unclear, compare the natural request, a minimal version and 
 | The small one is rougher but recovers in a turn or two | Decide whether saving those corrections is worth the extra guidance |
 | The small one stays materially worse | The structure earned its place, for now |
 
-Before retiring a skill, compare saved explanations, predictable handoffs and rare failure handling. Use a baseline or variant run in [Eval Runner](bmad-eval.md) and keep the same policy facts available to both versions.
+Before retiring a skill, compare saved explanations, predictable handoffs and rare failure handling. Use a baseline or variant run in [BMad Eval](bmad-eval.md) and keep the same policy facts available to both versions.

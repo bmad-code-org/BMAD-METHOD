@@ -2,7 +2,7 @@
 title: 'Migrate an Old Module'
 description: 'Convert a module written for the module.yaml format into a bmod with Smithy.'
 sidebar:
-  order: 12
+  order: 28
 ---
 
 Use Smithy's migrate mode to convert an older `module.yaml` module into the current `bmod` format in place. Modules built before the `bmod` format rely on a dedicated setup skill, `module.yaml`, and `module-help.csv`, which do not work with `bmad setup`.

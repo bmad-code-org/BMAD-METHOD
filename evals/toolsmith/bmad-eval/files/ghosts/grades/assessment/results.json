@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0",
+  "run_id": "catalog",
+  "technique": "single",
+  "trials": [
+    {
+      "id": "turn-1",
+      "status": "completed",
+      "verdict": "pass",
+      "transcript": "turn-1.md",
+      "isolation": {
+        "status": "verified",
+        "evidence": [
+          "controls.md"
+        ]
+      },
+      "ratings": [
+        {
+          "id": "spelling",
+          "value": true,
+          "reason": "Name matches",
+          "evidence": [
+            "turn-1.md"
+          ]
+        },
+        {
+          "id": "copy",
+          "value": 3,
+          "reason": "Ready to display",
+          "evidence": [
+            "turn-1.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "turn-2",
+      "status": "completed",
+      "verdict": "pass",
+      "transcript": "turn-2.md",
+      "isolation": {
+        "status": "verified",
+        "evidence": [
+          "controls.md"
+        ]
+      }
+    },
+    {
+      "id": "turn-3",
+      "status": "completed",
+      "verdict": "pass",
+      "transcript": "turn-3.md",
+      "isolation": {
+        "status": "verified",
+        "evidence": [
+          "controls.md"
+        ]
+      },
+      "ratings": [
+        {
+          "id": "spelling",
+          "value": true,
+          "reason": "Name matches",
+          "evidence": [
+            "turn-3.md"
+          ]
+        },
+        {
+          "id": "copy",
+          "value": 5,
+          "reason": "Ready to display",
+          "evidence": [
+            "turn-3.md"
+          ]
+        }
+      ]
+    }
+  ]
+}

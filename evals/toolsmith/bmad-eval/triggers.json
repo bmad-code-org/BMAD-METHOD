@@ -78,5 +78,153 @@
   {
     "query": "Help me fill in this handoff using the installed template.",
     "should_trigger": false
+  },
+  {
+    "query": "send in the ghosts",
+    "should_trigger": true
+  },
+  {
+    "query": "Ghost test my interview skill with someone who gets impatient if you ask the same thing twice.",
+    "should_trigger": true
+  },
+  {
+    "query": "Compare both versions of my intake workflow. Have a new customer answer each question based on what the agent actually asks.",
+    "should_trigger": true
+  },
+  {
+    "query": "Can you do synthetic human testing on the coaching skill? I want to see where a nervous first-time manager would give up.",
+    "should_trigger": true
+  },
+  {
+    "query": "Try my brainstorming facilitator on two models. Play a shy organizer in each session and see if the final notes still respect their veto on icebreakers.",
+    "should_trigger": true
+  },
+  {
+    "query": "My review workflow delegates to subagents and pauses for approval. Drive it in a fresh session as a reviewer who wants changes before signing off.",
+    "should_trigger": true
+  },
+  {
+    "query": "Plan only. Give me two simulated users with different reasons for trying the onboarding skill and decide what to watch for as they work through it.",
+    "should_trigger": true
+  },
+  {
+    "query": "Rerun just the rushed founder from yesterday's GhostEvals against my latest edits and the saved baseline.",
+    "should_trigger": true
+  },
+  {
+    "query": "The simulated customer gave away the whole budget up front. Try both builds again with someone who only mentions it if asked.",
+    "should_trigger": true
+  },
+  {
+    "query": "Revisit the last GhostEvals report. Show me the turns and files that explain why the novice did worse. Don't start any new sessions.",
+    "should_trigger": true
+  },
+  {
+    "query": "Compare both versions of my intake workflow. Replay the exact customer messages in cases.json in the same order each time.",
+    "should_trigger": true
+  },
+  {
+    "query": "Does 'send in the ghosts' trigger the right skill? Check it against the whole install for routing collisions.",
+    "should_trigger": true
+  },
+  {
+    "query": "Measure how often the interview skill fires on these 20 prompts from impatient customers.",
+    "should_trigger": true
+  },
+  {
+    "query": "Benchmark my brainstorming facilitator on two models using just the opening message. Grade the first reply with this rubric.",
+    "should_trigger": true
+  },
+  {
+    "query": "Run the saved multi-turn eval cases for my coaching skill and grade the outputs against judge.md.",
+    "should_trigger": true
+  },
+  {
+    "query": "Edit my intake workflow's SKILL.md so it skips questions the customer already answered.",
+    "should_trigger": false
+  },
+  {
+    "query": "Turn these transcripts from live onboarding sessions into a reusable interview skill.",
+    "should_trigger": false
+  },
+  {
+    "query": "The GhostEvals report says we lost the user's veto. Patch the brainstorming skill to fix that.",
+    "should_trigger": false
+  },
+  {
+    "query": "Help me brainstorm a neighborhood party for shy people. No icebreakers, please.",
+    "should_trigger": false
+  },
+  {
+    "query": "Get the PM and UX designer together to debate whether our onboarding interview asks too many questions.",
+    "should_trigger": false
+  },
+  {
+    "query": "I keep fixing volunteer shift notes. Can you turn these examples into a reusable skill?",
+    "should_trigger": false
+  },
+  {
+    "query": "Implement the agreed change to this agent's instructions. Keep the current tests as they are.",
+    "should_trigger": false
+  },
+  {
+    "query": "Smithy, review this skill for unnecessary steps and leave me a report. No edits.",
+    "should_trigger": false
+  },
+  {
+    "query": "Test my event helper. I'm unsure what to check first.",
+    "should_trigger": true
+  },
+  {
+    "query": "Design a suite for this customer support prompt. I care about fixed answers and how it handles a caller changing their mind.",
+    "should_trigger": true
+  },
+  {
+    "query": "Compare the saved traces of these two interview agents. Regrade what happened without starting new chats.",
+    "should_trigger": true
+  },
+  {
+    "query": "How do I keep our live test users from seeing my team's connected files? Help me set up the evaluation rooms.",
+    "should_trigger": true
+  },
+  {
+    "query": "Measure which of our installed skills answers each request in this trigger matrix. Leave all descriptions alone.",
+    "should_trigger": true
+  },
+  {
+    "query": "Hill climb my coached interview prompt for two rounds. Keep the best version in a copy.",
+    "should_trigger": false
+  },
+  {
+    "query": "Use ablation to find the shortest reliable instructions for my handoff agent.",
+    "should_trigger": false
+  },
+  {
+    "query": "Tune my release-notes skill's triggers until false positives go down without losing valid requests. Try two variants.",
+    "should_trigger": false
+  },
+  {
+    "query": "The ghost tests show users repeating themselves. Try fixes, remeasure each one, and show me the best patch.",
+    "should_trigger": false
+  },
+  {
+    "query": "Find the cheapest version of this agent that keeps every required behavior. Stop after two stalled rounds.",
+    "should_trigger": false
+  },
+  {
+    "query": "Run the trigger optimization loop on skills/release-notes and tell me the hit rate.",
+    "should_trigger": false
+  },
+  {
+    "query": "Please optimize this SQL query and explain why it's slow.",
+    "should_trigger": false
+  },
+  {
+    "query": "Our café needs a volunteer for closing time. Write a short call for help.",
+    "should_trigger": false
+  },
+  {
+    "query": "bmad-eval, send in the ghosts.",
+    "should_trigger": true
   }
 ]

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "matrix.schema.json",
+  "title": "BMad Eval 1.0 — Full-install trigger queries",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "query",
+      "expect"
+    ],
+    "properties": {
+      "query": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "expect": {
+        "oneOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "also_ok": {
+        "type": "array",
+        "minItems": 0,
+        "items": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+        },
+        "uniqueItems": true
+      }
+    }
+  }
+}

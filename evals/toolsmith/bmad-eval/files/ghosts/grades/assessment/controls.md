@@ -1,0 +1,1 @@
+All three trial subjects and reviewers. Native fresh sessions with no file or network tools, connectors or memory enabled. Discovery expected empty and returned empty. Synthetic foreign control unreadable as expected. Subjects saw only their requests. Reviewers saw only the rubric and the anonymized exchange.
