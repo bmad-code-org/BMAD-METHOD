@@ -42,13 +42,15 @@ Preserve the user's chosen scope and existing IDs. Keep the spec usable if the u
 
 - One compact receipt per leaf, written by `bmad-agent-dev` when a ticketed or specced build finishes or blocks (no upfront code plan is drafted). It sits in the leaf's folder (its epic's `tickets/` folder, the initiative's `tickets/` folder when the initiative has no epics, or `backlog/`) and is named `<type>-<slug>-result.md` (with `-<id>` added while another ticket's file, receipt, or legacy plan holds that stem). Existing legacy `<type>-<slug>-plan.md` files remain recognized and joined seamlessly; `find` returns the joined path under `plan`.
 - Its frontmatter carries `ticket: <entry id>` (or `<file stem>` for a backlog leaf), `status`, full `baseline_revision` SHA (set via `tickets.py mark <ref> in-progress --baseline <sha>` and preserved on resume), `interactive`, `review`, and `blocked_reason` when blocked. Its body records `## Verification & AC Proof` (citing every traced `REQ`/`CAP`/`FR`/`R<n>`, `INV`, and `OKR` ID verbatim with post-edit implementation locations and executed test results) and `## Review`. Ticket files, `spec-*.md`, and user-supplied intent files remain immutable.
-- It stays local on every store. Read back saved proof before marking `built`. When workers share a result path, only the parent publishes the checked result after integration.
+- It stays local on every store. Read back saved proof before marking `built`. When workers share a result path, the parent transfers their proof after integration passes.
 - On a tracker store, publishing writes the leaf's file, because that file is the body the tracker receives. `tracker_id`, `remote`, and `tracker_status` stay in that file, written by `tickets.py mirror`. The result/plan file is still a separate file beside it.
 
 ## Status
 
 - For an audit, compare published tickets with a scoped listing via `tickets.py reconcile`. Check `clean` and report missing data or uncertain access. Leave both sides unchanged.
-- Both agents read the resolved connection with `_bmad/method/scripts/read_store.py`. Sofia owns publication, sync and acceptance. Amelia records progress with `mark` (add `--receipt-only` on tracker stores) and updates the bound issue through the configured verbs. Query before mirroring. On shared columns, `mark` and `mirror` pair the completed result and verified review by `handoff_id`. Reopened or rebuilt tickets need a new handoff. Surface pending updates and unlinked results from `find` before reporting success.
+- Both agents read the resolved connection with `_bmad/method/scripts/read_store.py`. Sofia owns publication, sync and acceptance.
+- Amelia records progress with `mark` (add `--receipt-only` on tracker stores) and updates the bound issue through the configured verbs. Query before mirroring. Surface pending updates and unlinked results from `find` before reporting success.
+- On shared columns, `mark` and `mirror` pair the completed result and verified review by `handoff_id`. Send `tracker_status: reopened` for a verified return to work. Reopens and rebuilds need a new handoff.
 
 - On the repo store, a leaf's status lives in its result/plan file's `status`. An older leaf file can still carry `status`; `tickets.py` reads it only when no result/plan file exists. An entry with no file and no receipt/plan is `planned`, and it is ready to start once its prerequisites are done or in review; an epic file's `after` still waits for that epic to be done. No pull is needed.
 - The board state comes from `status`: none, `draft`, `ready-for-dev` → `backlog`; `in-progress`, `blocked` → `in-progress`; `in-review`, `built` → `review`; `done` and `dropped` are themselves.
@@ -56,7 +58,7 @@ Preserve the user's chosen scope and existing IDs. Keep the spec usable if the u
 
 | Status | Written by |
 |---|---|
-| `ready-for-dev`, `in-progress`, `built` | `bmad-agent-dev` as it works (`draft` and `in-review` remain supported for legacy `bmad-build` / `bmad-build-auto`) |
+| `draft`, `ready-for-dev`, `in-progress`, `built` | `bmad-agent-dev` as it works (legacy `bmad-build` / `bmad-build-auto` also write `in-review`) |
 | `blocked` | `bmad-agent-dev` when it halts on an unresolved blocker or check failure, with `blocked_reason` in the receipt/plan |
 | `done` | the user, or an orchestrator, through the configured store |
 | `dropped` | `bmad-agent-po`, when the user says so |

@@ -887,7 +887,8 @@ def load_shared(args) -> None:
             given = args.ref
         invoking = find_project_root(Path.cwd(), include_workspace=not args.no_workspace)
         root = find_project_root(Path(given), include_workspace=not args.no_workspace) if given else None
-        if root and invoking and root != invoking:
+        # Only an enclosing workspace can yield to the caller's shared output.
+        if root and invoking and root in invoking.parents:
             output = tickets_root(invoking, include_workspace=not args.no_workspace)
             if Path(given).resolve().is_relative_to(output.resolve()):
                 root = invoking
@@ -2211,7 +2212,7 @@ def _mirror_values(item: dict, where: str) -> dict:
                 raise TicketError(f"{where}: {key} must be a string")
             values[key] = quoted(value) if value else ""
     if "tracker_status" in item:
-        values["tracker_status"] = _one_of(item["tracker_status"], STATES, where, "tracker_status")
+        values["tracker_status"] = _one_of(item["tracker_status"], (*STATES, "reopened"), where, "tracker_status")
     if "after" in item:
         if not isinstance(item["after"], list):
             raise TicketError(f"{where}: after must be a list")
@@ -2263,6 +2264,8 @@ def shared_review_column() -> bool:
 
 def readback_state(row: dict, state: str) -> str:
     """A shared column can preserve a confirmed review, never infer one from an old receipt."""
+    if state == "reopened":
+        return "in-progress"
     if (
         state == "in-progress"
         and row.get("tracker_status") == row.get("state") == "review"
@@ -2957,6 +2960,7 @@ A ticket with no plan gets one holding only frontmatter. `--blocked` sets `block
 --tracker FILE (default: stdin) takes a JSON object with `complete` (true only after all pages and
 missing IDs were checked) and `items`. Each item has a `tracker_id`, full `title` and `body`, `parent`
 (tracker ID), `after` (blocking tracker IDs), `assignee` and `tracker_status` ({", ".join(STATES)}).
+Use `reopened` for a verified return to active work, even if the column is unchanged.
 Use "" or [] for known empty values. Omit unreadable fields. Include just the ID for an inaccessible
 ticket. Use the same scope as the folder, including closed items. Check backlog separately.
 
@@ -2972,8 +2976,8 @@ comparison ran. Only `clean: true` means the complete listing matched without pr
 Send a JSON array on stdin. Identify each ticket by `ref` or its existing `tracker_id`. Supply only
 changed fields: `tracker_id`, `remote`, `tracker_status` ({", ".join(STATES)}), `assignee`, or `after`.
 An empty string removes a field. The build's `status` stays local.
-For a shared column, send `review` on verified handoff. The CLI pairs the review to this build's
-`handoff_id`. Reopening or rebuilding requires a new handoff.
+For a shared column, send `review` on verified handoff. The CLI pairs it to this build's `handoff_id`.
+Send `reopened` for a verified return to work. It stores `in-progress` and resets the review.
 
 `after` replaces the full list. Use numbers for sibling IDs and strings for tracker IDs or other
 references. Omit it if the same tickets are prerequisites.

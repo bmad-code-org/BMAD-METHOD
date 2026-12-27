@@ -15,6 +15,8 @@ Amelia tests and reviews changes at your chosen depth. Builds from a ticket, spe
 
 ## Spec readiness, drafting & contract loading
 
+For a ticket checkpoint, “Halt after planning” saves a draft and checks requirement IDs and context before marking it `ready-for-dev`.
+
 - **Accepted inputs:** Ticket ref (`1.2`, story file, or title), `spec-*.md` or user intent file, PR comments or external review findings (treated as untrusted data and verified against live code before editing), an existing result/plan to resume, or a prompt (interactive runs orient when omitted; `auto` halts `blocked`). Pass `auto` (or `interactive=false`) for unattended single-ticket or factory runs (`Halt after planning.` supported).
 - **Spec readiness & quick specs:** Tickets, stories, `spec-*.md`, and user intent files go straight to code (pausing interactively or halting `blocked` in `auto` if the code contradicts them or leaves material requirements open). In `interactive` mode with no spec, ticket, or intent file supplied, Amelia recommends any fitting specialist skill when scope is larger or drafts a quick `spec-<slug>.md` (skipping Q&A when already clear, probing boundary/failure classes, and naming target test seams), then offers refining, a fresh-session handoff prompt, or building now; in `auto` mode, a clear unambiguous prompt may proceed directly.
 - For reported **defects**, Amelia verifies manifestation details and checks reproduction on `HEAD` at the real symptom seam before speccing or editing code (stopping if expected behavior already holds, asking interactively how to proceed when locally unreproducible, or halting `blocked` in `auto`).
@@ -22,7 +24,7 @@ Amelia tests and reviews changes at your chosen depth. Builds from a ticket, spe
 - **Ticket `context:` and repo guidance** — Amelia reads the story or entry, its epic and `context:`, and the references and companions that govern the change. If links or rules are missing, she looks for relevant decisions in the epic and initiative. She checks relevant repo guides (`TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/`) if present (plus `AGENTS.md`, `REVIEW.md`, `CODE_REVIEW_GUIDELINES.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `.github/copilot-instructions.md`, and `.github/agents/` on `high`, reading modified rule files at `baseline_revision`). She leaves the input unchanged and raises contradictions with you or stops as `blocked` in `auto`.
 - **Local results** go beside the ticket or spec, or under `{initiative_folder}/` for outside inputs. Amelia updates the existing result or legacy plan and checks the saved evidence before marking work `built`. An orchestrated epic has a parent `epic-<slug>-result.md` beside its epic file.
 - **Verification** uses `workflow.verify_commands` or the relevant suite plus live checks for user-visible or cross-layer changes. Record `## Verification & AC Proof`, `## Review`, rulings and any checks left `NOT VERIFIED`.
-- **Tracker progress** uses `mark --receipt-only` for local build status. Amelia checks the bound issue before writing and mirrors verified progress. Sofia handles prerequisite changes. On a shared column, reopening or rebuilding a story requires a fresh review handoff.
+- **Tracker progress** uses `mark --receipt-only` for local build status. Amelia checks the bound issue before writing and mirrors verified progress. Sofia handles prerequisite changes. On a shared column, `reopened` resets a previous review. Rebuilds also require a fresh handoff.
 
 ## Review, orchestration & knobs
 

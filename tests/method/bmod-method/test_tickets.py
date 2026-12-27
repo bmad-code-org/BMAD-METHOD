@@ -1890,6 +1890,11 @@ covers = ["R2", "R3"]
         self.assertEqual((row["state"], row["assignee"], row["tracker_id"]), ("done", "ann", "OPS-8"))
         self.assertEqual([r["id"] for r in self.next()["ready_to_start"]], [2, 3])
 
+    def share_review_column(self):
+        (self.root / "_bmad/custom/ticketing-store-config.toml").write_text(
+            '[tickets]\nstore = "linear"\n[tickets.status]\nreview = "In Progress"\n'
+        )
+
     def test_shared_column_preserves_verified_review_until_reopened(self):
         self.write_store("linear")
         self.breakdown_epic()
@@ -1898,9 +1903,7 @@ covers = ["R2", "R3"]
         progress = [{"tracker_id": "OPS-8", "tracker_status": "in-progress"}]
         self.assertEqual(self.mirror(progress).returncode, 0)
         self.assertEqual(self.next("--synced")["ready_to_start"], [])
-        (self.root / "_bmad/custom/ticketing-store-config.toml").write_text(
-            '[tickets]\nstore = "linear"\n[tickets.status]\nreview = "In Progress"\n'
-        )
+        self.share_review_column()
         review = [{"tracker_id": "OPS-8", "tracker_status": "review"}]
         self.assertEqual(self.mirror(review).returncode, 0)
         for _ in range(2):
@@ -1919,18 +1922,28 @@ covers = ["R2", "R3"]
         self.assertEqual(self.mirror(progress).returncode, 0)
         self.assertEqual(self.next("--synced")["ready_to_start"], [])
 
-    def test_shared_column_pending_start_cannot_reuse_a_previous_builds_review(self):
-        self.write_store("linear")
+    def test_verified_reopen_between_refreshes_overrides_the_shared_column(self):
+        self.share_review_column()
         self.breakdown_epic()
-        (self.root / "_bmad/custom/ticketing-store-config.toml").write_text(
-            '[tickets]\nstore = "linear"\n[tickets.status]\nreview = "In Progress"\n'
-        )
+        self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="review"))
+        self.add("story-scaffold-result.md", plan(1, "built"))
+        reopened = dict(tracker_id="OPS-8", tracker_status="reopened")
+        report = run("reconcile", str(self.epic), stdin=json.dumps({"items": [reopened]}))
+        self.assertEqual(json.loads(report.stdout)["changed"]["OPS-8"], ["tracker_status"])
+        self.assertEqual(self.mirror([reopened]).returncode, 0)
+        self.assertEqual(self.status_rows(self.epic)[0]["tracker_status"], "in-progress")
+        self.assertEqual(self.mirror([dict(reopened, tracker_status="in-progress")]).returncode, 0)
+        self.assertEqual(self.next("--synced")["ready_to_start"], [])
+
+    def test_shared_column_pending_start_cannot_reuse_a_previous_builds_review(self):
+        self.share_review_column()
+        self.breakdown_epic()
         self.add("story-scaffold.md", ticket("", 1, tracker_id="OPS-8", tracker_status="in-progress"))
         args = ("--receipt-only", str(self.epic), "1")
         review = [{"tracker_id": "OPS-8", "tracker_status": "review"}]
         active = [{"tracker_id": "OPS-8", "tracker_status": "in-progress"}]
+        leaf = tk(self.epic) / "story-scaffold.md"
         for _ in range(2):
-            leaf = tk(self.epic) / "story-scaffold.md"
             previous = leaf.read_bytes()
             self.mark(*args, "in-progress", "--baseline", "abc")
             self.assertEqual(self.status_rows(self.epic)[0]["state"], "in-progress")
@@ -2771,6 +2784,17 @@ class ActiveInitiativeTests(TreeCase):
         self.assertEqual(
             self.ok(run("--project-root", str(self.root), "status", str(self.epic), cwd=app))["store"], "repo"
         )
+
+    def test_an_explicit_project_inside_the_output_keeps_its_own_store(self):
+        app = self.root / "out" / "storefront"
+        (app / "_bmad/custom").mkdir(parents=True)
+        (app / "_bmad/custom/ticketing-store-config.toml").write_text('[tickets]\nstore = "linear"\n')
+        target = app / "out" / self.epic.name
+        shutil.copytree(self.epic, target)
+        result = run("mark", str(target), "1", "done", cwd=self.root)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertFalse(list(target.rglob("*-result.md")))
+        self.assertEqual(self.ok(run("status", str(target), cwd=self.root))["store"], "linear")
 
     def test_external_parent_path_survives_pull_and_move(self):
         project = Path(self.elsewhere())

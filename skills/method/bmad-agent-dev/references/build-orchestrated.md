@@ -53,7 +53,7 @@ Tell workers to return any incidental finding with evidence to the parent. Worke
 {% else %}
   Let child workers run without nested subagent reviews where possible, keeping review gates in this parent at depth 1.
 {% endif %}
-  - When workers share a ticket store, give each a private proof path in its own worktree. Keep the shared result in progress until integration passes per `ticket-progress.md`.
+  - When workers share a ticket store, give each a private proof path in its own worktree. After integration passes, transfer their proof to the shared results and verify each before marking it built per `ticket-progress.md`.
   - Require a compact fenced `json` summary and at most 10 lines of prose from each worker.
   - Run tightly coupled items sequentially on the integration branch.
 {% if workflow.commit == "local" %}

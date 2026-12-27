@@ -11,7 +11,7 @@ Read the ticket before changing it. For published work, match the saved `remote`
 - `find`'s `<ref>` is `<epic id>.<entry id>`, an entry id with its epic folder, a tracker id, a file name, or an unbroken title phrase; for looser words, pick from `status`, asking when several fit. Its `story_file` is null until pulled; `plan` is the result/plan path (`<type>-<slug>-result.md`, or legacy `*-plan.md`), existing or not.
 - `tickets.py next [<folder>]` groups open tickets by next step; `tickets.py status [<folder>]` lists every ticket.
 - `<folder>` is an epic folder name, `backlog`, or the container, by default the active one, where `next` and `status` add a `backlog` key to show. On a program or parent initiative they list its child initiatives under `initiatives`.
-- For tracker readiness, refresh the relevant tickets and prerequisites per Tracker sync before passing `--synced` to `next`. Flag incomplete data.
+- Before `next --synced`, refresh the relevant tickets and prerequisites per Tracker sync. Hold work with unverified status or dependencies. Offer independent work whose data is complete.
 
 Act with the user on any non-empty key:
 
@@ -50,7 +50,7 @@ With the user's approval, start it: on a tracker, publish it if needed, `write` 
 
 The local result or legacy plan records build progress. On a tracker, mirrored `tracker_status` drives board state. A ticket can be done with a `built` result.
 
-`bmad-agent-dev` writes `ready-for-dev`, `in-progress`, `built`, and `blocked` (legacy `bmad-build` / `bmad-build-auto` also write `draft` and `in-review`); an orchestrator may accept work as `done`. Sofia sets `done`, `dropped`, or an assignee only when the user says so (a ticket done or dropped, or a person working it by hand).
+`bmad-agent-dev` writes `draft`, `ready-for-dev`, `in-progress`, `built`, and `blocked`. Legacy builds may also write `in-review`. An orchestrator may accept work as `done`. Sofia sets `done`, `dropped`, or an assignee only when the user says so (a ticket done or dropped, or a person working it by hand).
 
 - **Repo store.** `tickets.py mark [<folder>] <ref> <status> [--assignee <who>] [--blocked <reason>]`, then commit. `mark` writes only the plan; the checks here are yours.
 - **Tracker.** Use `write` for the requested board state via `[tickets.status]` or assignment, then query and mirror. Keep build results local.
@@ -75,7 +75,7 @@ For an audit, report differences and stop without changing the tree or tracker. 
 - Show title, body, parent and prerequisite differences. Ignore only verified formatting changes. Group decisions and ask before resolving conflicts, moving tickets or importing unmatched items. Settle identity before proposing dependent changes. Leave unresolved items untouched, including in headless runs.
 - On approval, move per Close, drop, move. To adopt, use `tickets.py add <parent folder>` with type, title, a short description and prerequisites, then mirror its new `ref` and put the full body in the pulled file. Adopt prerequisites first.
 - Refresh verified status and assignee on matched leaves. Query back each authorized `write`. Pipe verified changes to `tickets.py mirror [<folder>]` as a JSON array of `ref` or `tracker_id` plus changed fields (`tracker_id`, `remote`, `tracker_status`, `assignee`, `after` as tracker ID strings). Omitted fields stay unchanged.
-- Map `tracker_status` back to a BMad state. For a shared column, mirror verified review only for the current build. Treat reopened work as active. Report container differences separately and respect the closure check.
+- Map `tracker_status` to a BMad state. On a shared column, mirror `review` only for a verified handoff. Send `reopened` if history confirms a return to work, even when the column looks unchanged. Report container differences separately and respect the closure check.
 - If a call fails, report what remains unsynced and offer to check access or adjust the configured verb per `store-setup.md`.
 
 {{ workflow.board_after }}

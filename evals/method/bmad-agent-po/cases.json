@@ -554,6 +554,10 @@
           "to": "_bmad/config.toml"
         },
         {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
           "to": "_bmad/scripts/render_skill.py"
         },

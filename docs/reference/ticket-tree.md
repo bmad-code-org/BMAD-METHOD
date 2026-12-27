@@ -182,7 +182,7 @@ On the repository store, a ticket's live `status` lives in its local result file
 | Status | Written by | Board state |
 | --- | --- | --- |
 | No result/plan and no leaf file (bare entry) | Nobody yet | `planned` |
-| Leaf file with no result/plan yet; then `draft`, `ready-for-dev` | Sofia (leaf file); then Build on checkpoints (`draft` is legacy) | `backlog` |
+| Leaf file with no result/plan yet; then `draft`, `ready-for-dev` | Sofia creates the leaf. Amelia saves a draft and checks its coverage before marking it ready. | `backlog` |
 | `in-progress` | Build (`tickets.py mark <ref> in-progress --baseline <sha>`) | `in-progress` |
 | `blocked` | `bmad-agent-dev` when it halts on an unresolved blocker or check failure, with `blocked_reason` | `in-progress` |
 | `in-review`, `built` | `bmad-agent-dev` writes `built` as its final status (`in-review` is written by legacy `bmad-build` / `bmad-build-auto`) | `review` |
@@ -207,20 +207,20 @@ On tracker stores, `tickets.py mark --receipt-only` records the build under the 
 
 On a tracker, mirrored status and assignment take precedence over an older local result. Switching to `repo` restores local status and assignment without erasing the binding.
 
-If review shares the active column, `mark` gives each completed build a local `handoff_id`. After verifying review, `mirror` copies that ID to the ticket. An active refresh preserves review only for the matching build. Reopening or rebuilding the ticket holds dependents until a new handoff, even if the tracker was offline when the build started.
+If review shares the active column, `mark` gives each completed build a local `handoff_id`. After verifying review, `mirror` copies that ID to the ticket. An active refresh preserves review only for the matching build. If history confirms a return to work between reads, send `tracker_status: reopened` to `mirror` or `reconcile`. This means `in-progress` even if the column still looks the same. Reopens and rebuilds hold dependents until a fresh handoff.
 
 ## What Is Ready
 
-Ask Sofia "what's next?" or run `tickets.py next` (with `--synced` on tracker stores after mirroring status):
+Ask Sofia “what’s next?” or run `tickets.py next`. On a tracker, `--synced` tells the command to trust local data. Refresh the tickets and prerequisites first. If any are inaccessible, hold the affected work even if it appears ready.
 
 | List | Included when |
 | --- | --- |
-| **Blocked** | The result/plan is `blocked`; a prerequisite is not yet `in-review`, `built`, or `done`; a whole epic it waits on is not `done`; a prerequisite was `dropped`; or an unblocked `unknown` exists when no refinement is pending |
-| **In progress** | The result/plan is `in-progress`, `in-review`, or `built` |
+| **Blocked** | The build is blocked, a prerequisite is unmet or dropped, or an `unknown` remains after refinement |
+| **In progress** | The board state is `in-progress` or `review` |
 | **Ready to refine** | A bug, an unattached ticket, or an entry with `refine = true` that lacks an approved Refined Story file (`tickets/story-<slug>.md` missing or carrying `refined: false`) |
-| **Ready to start** | Any other open ticket whose prerequisites are satisfied (`in-review`, `built`, or `done`), including entries with `refine = true` whose Refined Story file has `refined: true` |
+| **Ready to start** | Any other open ticket whose prerequisites and refinement requirements are met |
 
-A story at `built` satisfies entry-level `after` prerequisites for downstream stories so implementation can proceed without waiting for final closure.
+A ticket prerequisite is met at `review` or `done`. On the repo store, `built` counts as review. A tracker uses the verified board state. An epic prerequisite always waits for `done`.
 
 ## Container Status Metadata
 
@@ -261,7 +261,7 @@ A `draft` or `ready-for-dev` plan with a body must carry the story’s `context`
 
 If `trace` finds no declarations in a container that needs them, it flags `unchecked_spec`. Check the team's actual requirements against the children, including promises with no story. The command checks local paths and lists external links under `unchecked_context` for you or your configured tools to verify. Either condition prevents a clean trace.
 
-For a ticket folder outside the repository, run from the project or pass `--project-root <project>` before the subcommand. That project’s connection applies to paths under its configured `output_folder`, even when a surrounding workspace has its own settings.
+Run from the project to use its connection for a shared `output_folder` inside a surrounding workspace. An explicit ticket path inside another project uses that project’s connection. Pass `--project-root <project>` before the subcommand to choose the project directly.
 
 Commands that rewrite a file keep its line endings (CRLF when most of its lines use CRLF) and its UTF-8 byte-order mark; files they create use LF on every platform.
 

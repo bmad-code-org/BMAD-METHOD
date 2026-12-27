@@ -32,7 +32,7 @@ Full acceptance criteria ("Reviewing or refining an existing ticket" says when) 
 - Story and bug criteria use flat atomic EARS clauses (one obligation per line (`shall` in English), active voice naming the acting actor or service, never bundling distinct responses with `and`, zero vague qualifiers), each provable without pointing at code, together failing any wrong build; spikes follow `spike-template.md`'s numbered criteria and `Verify:` lines. List binding invariants only by short handle (`INV-N — handle`) under `Invariants & Boundaries` rather than copying parent prose.
 {% endif %}
 - Short plain sentences in the project's vocabulary, no invented terms. Offer the user a rewrite where their text breaks this.
-- Read `tickets.reference` from the store config (`read_store.py -k tickets`) before drafting. For References, open the nearest document and cite `type — location, section`.
+- Follow `tickets.reference` when configured (`read_store.py -k tickets`). For References, open the nearest document and cite `type — location, section`.
 - No source-code paths or snippets unless the snippet is the decision; a path the user wants kept goes in Notes.
 - Give the builder `context:` links to the exact contracts this story needs, including relevant companions that also appear in `sources:`. Leave background reading out.
 - For UI work include the governing flows, screens and design decisions. If user-facing work has no UX design yet (at real stakes), offer Sally (`bmad-agent-ux-designer`). If declined, warn that the builder will guess layout and states unless Notes supplies them.

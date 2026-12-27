@@ -27,4 +27,4 @@ Setup checks the destination, hierarchy, transitions and both ends of a dependen
 
 ## Handoff to `bmad-agent-dev`
 
-Ask to build a story here (`"build story 1.2"`), or run `ORCHESTRATE` (`"orchestrate this epic"`) to coordinate ready stories across fresh workers and worktrees. Amelia (`bmad-agent-dev`) reads the story or entry, its epic and the contracts that apply to this change, including external links in `context:`. She checks the saved proof in `<slug>-result.md` before marking it `built`. On shared storage the parent publishes worker results after integration passes.
+Ask to build a story here (`"build story 1.2"`), or run `ORCHESTRATE` (`"orchestrate this epic"`) to coordinate ready stories across fresh workers and worktrees. Amelia (`bmad-agent-dev`) reads the story or entry, its epic and the contracts that apply to this change, including external links in `context:`. She checks the saved proof in `<slug>-result.md` before marking it `built`. After integration passes, the parent copies worker proof to shared storage and verifies it before marking the result built.
