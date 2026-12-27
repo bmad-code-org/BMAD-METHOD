@@ -18,10 +18,10 @@ Run a round-table where these agents talk to each other and to the user like rea
 
 ## On Activation
 
-If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder --key core.active_initiative` before speaking. Use the returned chat and document languages. If the script or `output_folder` is missing, offer `bmad` setup and retry. Omit `/{active_initiative}` when unset.
+In a configured project, apply the guidance, languages and settings from the customization call before replying, including for advice. If local access is prohibited, use only the conversation. If the script or `output_folder` is missing, offer `bmad` setup and retry. Omit `/{active_initiative}` when unset.
 
-1. **Resolve customization:** `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`.
-   - Script not found: BMad is not set up here. Offer to run the `bmad` skill's setup, installing `bmad` first if you do not have it, the way `{skill-root}/bmod.toml` says this skill was installed, then run the command again.
+1. **Resolve customization:** `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow`.
+   - If the helper is missing or rejects `--with-guidance`, offer to run the `bmad` skill's setup, installing `bmad` first if you do not have it, the way `{skill-root}/bmod.toml` says this skill was installed, then run the command again.
    - Any other failure: read `{skill-root}/customize.toml` directly and use defaults.
 
    Then run each `{workflow.activation_steps_prepend}` entry, and hold each `{workflow.persistent_facts}` entry as session-long context (`file:`-prefixed = paths/globs whose contents load as facts; `skill:`-prefixed = a skill to consult; others = literal facts).

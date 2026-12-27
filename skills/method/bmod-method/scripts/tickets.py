@@ -1479,18 +1479,23 @@ def resolve_active_initiative(project_root: Path, *, include_workspace: bool = T
     core = config.get("core", {})
     name = core.get("active_initiative") if isinstance(core, dict) else None
     store_root = tickets_root(project_root, config, include_workspace=include_workspace)
-    if not isinstance(name, str) or not name.strip():
+    source = None
+    if isinstance(name, str) and name.strip():
+        selected = (store_root / name.strip()).resolve()
+    else:
         containers = top_level_containers(store_root)
-        if len(containers) == 1:
-            return container_of(containers[0]), "only-container"
-        found = f" (found: {', '.join(c.name for c in containers)})" if containers else ""
-        raise TicketError(
-            f"no active initiative{found}: set core.active_initiative in _bmad/custom/config.user.toml, or pass a folder"
-        )
-    folder = container_of((store_root / name.strip()).resolve())
+        if len(containers) != 1:
+            found = f" (found: {', '.join(c.name for c in containers)})" if containers else ""
+            raise TicketError(
+                f"no active initiative{found}: set core.active_initiative in _bmad/custom/config.user.toml, or pass a folder"
+            )
+        selected, source = containers[0], "only-container"
+    if not selected.is_relative_to(store_root.resolve()):
+        raise TicketError("active initiative is outside the output folder")
+    folder = container_of(selected)
     if not folder.is_dir():
         raise TicketError(f"active initiative folder not found: {folder}")
-    return folder, None
+    return folder, source
 
 
 def active_initiative(project_root: Path, *, include_workspace: bool = True) -> Path:

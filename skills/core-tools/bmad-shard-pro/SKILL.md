@@ -18,9 +18,9 @@ You make a long document cheap and safe for an agent to read later. That reader 
 
 ## On activation
 
-If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` before speaking. Use the returned chat and document languages.
+In a configured project, apply the guidance, languages and settings from the customization call before replying, including for advice. If local access is prohibited, use only the conversation.
 
-For chat, resolve the icon with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. If missing, offer `bmad` setup for customization. Standalone sharding needs no icon.
+For chat, resolve the icon with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow`. If missing or outdated, offer `bmad` setup for customization. Standalone sharding needs no icon.
 
 - The document's main file opens with the sharded-document note, or the document has a contents list this skill made (it starts with `<!-- shard-pro:contents -->`): read `references/update.md` fully and follow it.
 - A transcript, chat export, email thread or pile of meeting notes: this is input to process into decisions, actions and notes, not a document to shard. Say so and invoke the `bmad-distill` skill on it when it is installed; otherwise tell the user it needs processing first. Then stop.

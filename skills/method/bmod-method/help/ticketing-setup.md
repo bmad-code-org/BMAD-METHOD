@@ -16,12 +16,12 @@ related: [method/ticketing-and-epics, method/monorepo-and-polyrepo, method/worki
 | Prompt | Action |
 |---|---|
 | `"Split this initiative into epics"` | Adopts PRD Epic Map verbatim (or cohesive capabilities) into thin `epic-*.md` stubs (`refined: false`). |
-| `"Refine the <name> epic"` | Checks open discovery (fresh-chat John `prd-epic` if open, else fills SOT) and offers Sally (`ux-epic`) / Winston (`arch-epic`). |
-| `"Plan the first epic's stories"` | Slices chunky stories in `tickets.toml` + drafts Refined Stories (`story-*.md`) by default. |
+| `"Refine the <name> epic"` | Checks open discovery (John `prd-epic` if open, else fills SOT) and offers Sally (`ux-epic`) / Winston (`arch-epic`). |
+| `"Plan the first epic's stories"` | Proposes independently verifiable stories. On approval, records entries and details the ones you need now. |
 | `"Refine story 1.2"` / `"File a bug: ..."` | Authors/updates `story-*.md` ACs or creates a `backlog/` leaf. |
 | `"What's ready?"` / `"What's next?"` | Reports `ready_to_refine`, `ready_to_start`, `in_progress`, `blocked` (with recursive program rollup). |
 | `"Mark story 1.2 done"` | Updates result/plan status via `tickets.py mark` (`done` is always human/orchestrator-marked). |
 
 ## Handoff to `bmad-agent-dev`
 
-Start a fresh chat per story (`"build story 1.2"`), or run `ORCHESTRATE` (`"orchestrate this epic"`) to coordinate ready stories across fresh workers and worktrees. Amelia (`bmad-agent-dev`) reads the Refined Story, epic, and linked UX/arch companions directly, implements and verifies the work, writes `<slug>-result.md` (plus `epic-<slug>-result.md` when orchestrated), and advances status to `built`.
+Ask to build a story here (`"build story 1.2"`), or run `ORCHESTRATE` (`"orchestrate this epic"`) to coordinate ready stories across fresh workers and worktrees. Amelia (`bmad-agent-dev`) reads the Refined Story, epic, and linked UX/arch companions directly, implements and verifies the work, writes `<slug>-result.md` (plus `epic-<slug>-result.md` when orchestrated), and advances status to `built`.

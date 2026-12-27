@@ -80,7 +80,7 @@ Never write to a ticket file, and never run `pull` or `mark`. The one exception:
    - Present detected distinct goals as a bullet list.
    - Explain briefly (2–4 sentences): why each goal qualifies as independently shippable, any coupling risks if split, and which goal you recommend tackling first.
    - HALT and give the user a choice:
-     - **Split** — pick first goal, defer the rest (or promote multi-story / multi-capability work to Sofia or John in a fresh chat).
+     - **Split** — pick first goal, defer the rest (or promote multi-story / multi-capability work to Sofia or John).
      - **Keep all goals** — accept the risks.
    - If the user chooses **Split**: For each deferred goal, append one new entry to `{{ initiative_folder }}/deferred-work.md` using this format. Do not modify existing entries or look for duplicates. Narrow scope to the first-mentioned goal. Continue routing.
      ```markdown

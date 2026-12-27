@@ -42,7 +42,7 @@ Running `bmad setup` writes prompted team answers and seeds `[bmod.config_defaul
 | `core.communication_language` | Personal only | Conversation, progress, questions and approval options |
 | `core.document_output_language` | Team / Personal | Prose in new documents, including drafts and companion files |
 | `core.project_name` | Team | Project name (defaults to the folder name) |
-| `core.active_initiative` | Personal | Active initiative, standalone epic, or child initiative under a program |
+| `core.active_initiative` | Personal | Active initiative, standalone epic, or child initiative under a program. Ask BMad to switch or clear it. Your other settings stay in place. |
 | `core.standalone` | Team / Personal | Set to `true` in a repository's central config to ignore any outer parent or linked workspace `_bmad/` layer and resolve only that repository's own `_bmad/` |
 | `core.models` / `core.models.<harness>` | Personal | Ordered model preference lists per semantic tier (`quick`, `standard`, `deep`, optional `router` for System-1 decisioning/routing models such as Gemini Decision or Jev); entries may be plain model names or `{ model, tool }` tables for models delivered over a CLI or MCP; unlike generic list appends, a higher-priority layer or harness table replaces the list for that tier (and an explicit empty list `[]` clears it before fallback to `standard`, where empty `standard` means the active session model); tracks `seen_models` deltas per harness |
 | `core.capabilities` / `core.capabilities.<harness>` | Personal | Interactive harness flags (`subagents`, `inline_visuals`, `computer_use`, `browser_interaction`) with optional per-harness overrides |
@@ -85,6 +85,24 @@ If you use a skill without BMad Core, set your preferences in your own instructi
 A one-time request leaves both files alone. Changing chat alone preserves your chosen document language. Existing documents keep their language unless you ask for translation. Asking for a translation changes only that document. BMad keeps the conversation in your preferred language. Frontmatter keys at every level, machine values, commands, IDs, quoted evidence and headings read by scripts stay intact.
 
 Ask BMad to show the settings and their sources, or run `uv run _bmad/scripts/resolve_config.py --resolve-languages` from the project. The command shows saved values or fallback rules. Rendered workflows distinguish personal settings from team settings even when both specify the same language. Only the live conversation can supply a host preference or one-time request. Use `--check` separately to diagnose invalid settings.
+
+## Personal Working Preferences
+
+Ask “Remember that I like a draft first” to set a preference across modules and initiatives in this installation. You can also edit the note in `_bmad/custom/config.user.toml`.
+
+```toml
+[core]
+working_preferences = """
+Show me a draft first.
+Talk me through decisions that would be hard to reverse.
+"""
+```
+
+“Walk me through this one” changes the current task. Ask BMad to remember, revise or forget a preference for a lasting change. Your preferences guide what BMad tackles first, the order of work and when it involves you. When you leave those choices open, BMad recommends an approach based on the task. A preference grants no permission to act or skip team requirements.
+
+BMad reads the note only from the personal layer. Shared values are ignored. The note stays out of ordinary configuration output, render caches, documents and handoffs. In Git, the writer checks that the file is ignored and untracked. If the check fails, the preference still applies in chat. Forgetting removes only the local note. BMad tells you if a workspace or main checkout preference still applies. It leaves that source untouched.
+
+A linked worktree without its own `config.user.toml` can read the main checkout's file. Saving creates a local copy that keeps the other settings. A local file takes precedence as a whole. Independent installations start with their own preferences.
 
 ## Multi-Repo Workspaces, Worktrees, and Layer Stacking
 

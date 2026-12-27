@@ -15,18 +15,18 @@ BMad installed. Tickets kept in your repository (the default) need no setup; to 
 
 ### 1. Point Sofia at What You Have
 
-Sofia sizes new work before creating folders so you never get more hierarchy than you need:
+Keep one spec when the work belongs together, even if it covers several capabilities. Sofia recommends a split when parts can deliver value, have separate owners, or be verified or delivered independently. You decide whether to split and what to track.
 
-- One end-to-end behavior or bug fix stays a standalone ticket.
-- Several stories for a single capability stay a standalone epic (`epic-<slug>/`).
-- Multiple related capabilities become an initiative (`initiative-<slug>/`).
-- Several coordinated initiatives roll up into a program (`program-<slug>/`) that nests each child initiative inside its own `tickets/` folder.
+- One behavior or bug fix can stay a standalone ticket.
+- A standalone epic (`epic-<slug>/`) can hold a cohesive spec or several stories.
+- An initiative (`initiative-<slug>/`) can group related epics.
+- A program (`program-<slug>/`) can coordinate initiatives inside its `tickets/` folder.
 
 Tell Sofia what you want and name your inputs: "write the initiative from prd-check-in/", "distill this PRD", or "write the requirements from these notes". She accepts a PRD, a brief, a PRFAQ (Press Release / FAQ), call notes, UX designs, or a plain paragraph, and she can combine multiple inputs at once. When no active initiative is set yet, she creates the folder and records it as active.
 
 From your inputs, Sofia writes the initiative's description, intended outcome, completion checks, capabilities or EARS (structured `WHEN`/`IF ... shall`) requirements, binary invariants, and boundaries (what is explicitly out of scope). Every capability (`CAP-N`), requirement (`E0X-REQ-xx` / `REQ-NN`), invariant (`INV-N`), and key result (`OKR-N`) keeps its upstream tracking ID verbatim without renumbering (legacy `R<n>` trees remain supported). Supporting tables, diagrams, and documents from other specialists stay beside the ticket as linked references rather than being copied and duplicated.
 
-When your input is detailed, she extracts the spec without interrogating you. When your input is sparse, she names the missing pieces and walks through them with you; if you prefer to move forward and decide later, she records each unanswered point as an open question. If the idea still needs product discovery before writing requirements, she recommends starting a fresh chat with [John](../agents/john-pm.md) for a PRD. For very long source documents (past about 50 KB), prepare them first with [Prepare Long Documents for Agents](./prepare-long-documents-for-agents.md).
+When your input is detailed, she extracts the spec without interrogating you. When your input is sparse, she names the missing pieces and walks through them with you; if you prefer to move forward and decide later, she records each unanswered point as an open question. If the idea still needs product discovery before writing requirements, she offers to bring in [John](../agents/john-pm.md) for a PRD. For very long source documents (past about 50 KB), prepare them first with [Prepare Long Documents for Agents](./prepare-long-documents-for-agents.md).
 
 ### 2. Settle What She Could Not
 
@@ -46,9 +46,9 @@ Ask Sofia to split the initiative into epics, and mention your own preferred bre
 
 If the initiative came from a PRD with an epic map, Sofia adopts that map directly and shows it once for your confirmation. Otherwise, she confirms the overall scope and proposes the epics, their build order, and what each epic depends on from earlier ones. Once you approve, she saves the ordered list in `tickets/tickets.toml`, creates an initial outline file for each epic (holding its description, outcome, boundaries, and known completion checks, marked as not yet refined), and runs `tickets.py trace` to verify every parent capability and OKR traces cleanly to an epic. Detailed epic requirements wait until that epic's turn arrives: an epic with open product questions gets an epic PRD from John, while a straightforward epic is refined directly by Sofia.
 
-Each epic should represent one cohesive capability that a user can see working on its own. If describing an epic takes an "and" joining two independent behaviors, it belongs as two epics. External systems that your work only configures or calls do not get their own epics; Sofia lists them as touch points in the initiative's boundaries along with which epic owns the integration.
+Each epic should represent one cohesive capability that a user can see working on its own. A list of behaviors alone does not require a split. External systems that your work only configures or calls do not get their own epics; Sofia lists them as touch points in the initiative's boundaries along with which epic owns the integration.
 
-After creating the epics, Sofia highlights any visual experience or shared technical decisions that span multiple epics, such as a design system, API contract, data format, or shared state rules. She offers fresh chats with [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) for UI-heavy initiatives without a UX design yet, and with [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) to settle shared technical decisions. If you decline shared architecture, Sofia turns each shared technical decision into an explicit task in the opening epic that later epics wait on. Every slicing choice and declined recommendation is logged as a dated decision in the initiative's notes. See [Design UX and Architecture](./design-ux-and-architecture.md).
+After creating the epics, Sofia highlights any visual experience or shared technical decisions that span multiple epics, such as a design system, API contract, data format, or shared state rules. She offers to bring in [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) for UI-heavy initiatives without a UX design yet, and [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) to settle shared technical decisions. If you decline shared architecture, Sofia flags each unresolved decision and the epics that depend on it. Every slicing choice and declined recommendation is logged as a dated decision in the initiative's notes. See [Design UX and Architecture](./design-ux-and-architecture.md).
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app:
@@ -75,7 +75,7 @@ In the [room booker](../start/how-bmad-works.md#the-example-app), an office meet
 
 **You:** Facilities confirmed 15 minutes. Split this initiative into epics.
 
-**Sofia:** Two epics, taken from the PRD's epic map: 1 Door check-in, then 2 Free no-show rooms, which needs check-ins to exist. Both depend on where the no-show timer runs. Want to settle that with Winston (`bmad-agent-architect`) in a fresh chat, or design the tablet screens with Sally (`bmad-agent-ux-designer`) first?
+**Sofia:** Two epics, taken from the PRD's epic map: 1 Door check-in, then 2 Free no-show rooms, which needs check-ins to exist. Both depend on where the no-show timer runs. Want to settle that with Winston (`bmad-agent-architect`) here, or design the tablet screens with Sally (`bmad-agent-ux-designer`) first?
 :::
 
 ## What You Get

@@ -7,6 +7,8 @@ related: [core-tools/team-adoption, bmad-facilitate/facilitate]
 
 # How Customization Works
 
+Ask BMad to “remember that I prefer a draft first” to save a private note across skills and initiatives in this installation. Ask to revise or forget it at any time. “Walk me through this one” changes just the conversation. The note lives in `[core].working_preferences` in the gitignored `_bmad/custom/config.user.toml`. A team setting cannot supply it. Forgetting removes only the local note. BMad tells you if a workspace or main checkout preference still applies. It leaves that source untouched.
+
 For Portuguese chat and English documents, set `communication_language = "Português"` under `[core]` in `_bmad/custom/config.user.toml` and `document_output_language = "English"` there or in team `config.toml`. Removing a personal choice restores inheritance. One-off requests need no edit.
 
 Set `agent.icon` for the speaker (👑 for the BMad Agent) or `workflow.icon` for the active workflow. A personal or team override can use emoji, a short label or `""` to hide that part. Remove the override to inherit again. A session request for no icons needs no file change.

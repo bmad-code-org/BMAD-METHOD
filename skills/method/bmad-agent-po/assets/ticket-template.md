@@ -18,7 +18,7 @@ risk: [low|medium|high; container: a best guess until sliced, then its children'
 
 <!-- Default PO templates are split into `initiative-template.md`, `epic-template.md`, and `story-template.md`; this combined file remains for legacy compatibility and custom `ticket_template` overrides. -->
 <!-- Container contract: `program`, `initiative`, and `epic` files hold only the reconciled contract — Outcome, concise `R<n>`, `C<n>`, `Done when`, Boundaries, typed `References`, and `Notes`. Full PRD prose, journeys, seed lots, ADs, and UX mockups stay backlinked in `companions:` or `sources:`, never copied in. -->
-<!-- Unrefined epic (`refined: false`): Description, Outcome, Boundaries, known `Done when`, parent References; Requirements and Constraints land on refine. Pulled story: Description, `Verify:`, References, local Notes. Refined Story (authored at epic inception by default, or at pickup if left thin): verification contract adding boundaries and numbered Given/When/Then functional + measurement ACs pointing to the epic ticket when one exists. Done/dropped tickets stay as written. -->
+<!-- Unrefined epic (`refined: false`): Description, Outcome, Boundaries, known `Done when`, parent References; Requirements and Constraints land on refine. Pulled story: Description, `Verify:`, References, local Notes. Refined Story (immediate or parallel work, later work on request or at pickup): verification contract adding boundaries and numbered Given/When/Then functional + measurement ACs pointing to the epic ticket when one exists. Done/dropped tickets stay as written. -->
 
 # [Title]
 
@@ -37,7 +37,7 @@ risk: [low|medium|high; container: a best guess until sliced, then its children'
 - Initiative: one `R<n> (<source ids>): <outcome>` per epic or capability (`E01`.. from `prd`, or distilled from brief/`brd`/UX/notes).
 - Epic: crisp capability `R<n>` lines grouping cohesive `E0X-FR-xx` ids explicitly in parentheses (`prd-epic`) or `parent R<m>` / source section (non-PRD), plus a dedicated `R<n>` line per instrumentation/measurement requirement.
 Story (pulled unrefined): `Verify: how it will be checked`.
-Refined Story (at epic inception by default, `refine = true` at pickup, bugs, or standalone): numbered Given/When/Then verification criteria citing epic `R<m>` and, when `prd-epic` exists, `E0X-FR-xx` (for epic stories; none for standalone `backlog/` leaves) — covering behavior, failure paths, and production measurement checks when required:]
+Refined Story (selected now or at pickup, bugs, or standalone): numbered Given/When/Then verification criteria citing epic `R<m>` and, when `prd-epic` exists, `E0X-FR-xx` (for epic stories; none for standalone `backlog/` leaves) — covering behavior, failure paths, and production measurement checks when required:]
 
 1. **[Behavior or measurement name]** (R<m> / E0X-FR-xx)
    **Given** [state before]

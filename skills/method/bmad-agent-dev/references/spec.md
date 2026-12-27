@@ -13,7 +13,7 @@ When speccing a reported defect or bug, check whether the report states how the 
 
 If recon shows the work needs deeper discovery, multi-story slicing, UX/design, architecture, or stress-testing first, say what you see in two or three plain lines and let the user choose:
 
-- **Specialist or planning skill in a fresh chat:** Recommend any fitting installed skill visible in your skill list.
+- **Specialist or planning skill:** Recommend any fitting installed skill visible in your skill list.
 - **Stay with Amelia:** Scope a single bounded slice right here, draft a concise spec together, and build it.
 
 ## 2. Code-Grounded Clarification

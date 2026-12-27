@@ -9,12 +9,13 @@ Find a change worth keeping. Returning the original with evidence is a useful ou
 
 ## Start
 
-`{skill-root}` is this folder. Resolve paths below from here. In a trusted BMad project find `{project-root}` by walking up to `_bmad/`, also checking ancestors of `git rev-parse --path-format=absolute --git-common-dir` for linked worktrees. If still missing, check the trusted workspace linked by `git config --local --path --get bmad.workspace` for `_bmad/`. Run both before speaking and follow the language guidance.
+`{skill-root}` is this folder. Resolve paths below from here. In a trusted BMad project find `{project-root}` by walking up to `_bmad/`, also checking ancestors of `git rev-parse --path-format=absolute --git-common-dir` for linked worktrees. If still missing, check the trusted workspace linked by `git config --local --path --get bmad.workspace` for `_bmad/`. When local access is allowed, run this before replying in a configured project.
 
 ```text
-uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder
-uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow
+uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow
 ```
+
+Apply the returned languages, guidance and settings. Keep private preferences out of cases and reports. If the helper is missing or outdated, offer `bmad setup` and continue independent work.
 
 Use shipped defaults outside BMad. Expand `{output_folder}` once in `{workflow.reports_folder}` using Core’s value or `_bmad-output`. Resolve relative paths from the project or working folder. Preserve absolute overrides. Keep private experiments outside the source.
 

@@ -8,16 +8,16 @@ External modules restate the identity rules for their own artifacts. The Test Ar
 
 ## Which level
 
-John (`bmad-agent-pm`) and Sofia (`bmad-agent-po`) each state this rule in their own files, and the method module's `help/routing.toml` states it for the `bmad` help agent.
+The Method's `method.md` guides planning. A specification can stand alone. Recommend a split when parts have independent value, ownership, verification or delivery. A capability count alone never requires one.
 
-The level comes from the work itself, never from team size or time:
+When the user wants tracking, use the simplest structure that fits the agreed work.
 
-- One story, one end-to-end behavior: a story.
-- More than one story of one capability: an epic.
-- Several capabilities that share outcomes, invariants or nouns: an initiative.
-- Several initiatives: a program, a parent initiative.
+- Track one change directly as a story.
+- Keep one cohesive deliverable in an epic.
+- Coordinate independently managed epics in an initiative.
+- Coordinate related initiatives in a program.
 
-Work starts at the lowest level that holds it and moves up when it proves bigger.
+Preserve the user's chosen scope and existing IDs. Keep the spec usable if the user declines a split.
 
 ## Finding the tree
 

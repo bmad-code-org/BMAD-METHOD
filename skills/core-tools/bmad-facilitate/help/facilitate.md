@@ -9,6 +9,8 @@ related: [bmad-customize/customization, core-tools/team-adoption]
 
 Tell `bmad-facilitate` or the agent you're working with what you want to accomplish. The facilitator coaches you toward that goal, using a template for guidance when one fits. It can challenge an assumption and rethink its own advice as it learns from you.
 
+An installed module can guide the first recommendation, even when you choose its template directly or extend it. You can ask for more coaching or a faster draft at any point. Personal preferences and module instructions stay out of the document.
+
 You can ask for Portuguese coaching and an English plan. Questions, progress, choices and review findings come back in Portuguese. The plan uses English from the first preview through the saved draft, companions and HTML view. Previewing it in chat saves nothing.
 
 When you resume, existing files keep their language unless you ask for translation. Translating one file leaves chat and other files alone. Unattended runs return a single JSON object with literal keys and status values, without Markdown fences.

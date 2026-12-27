@@ -143,6 +143,12 @@ from bmod_utils import (
     read_bmod_file as read_bmod_file,
 )
 from bmod_utils import (
+    read_guidance as read_guidance,
+)
+from bmod_utils import (
+    read_module_metadata as read_module_metadata,
+)
+from bmod_utils import (
     required_string as required_string,
 )
 from bmod_utils import (
@@ -171,6 +177,7 @@ from config_utils import (
     _STRING_LIST_CUSTOM_KEYS,
     ConfigError,
     _anchor_layer_paths,
+    config_lock,
     find_git_repo_root,
     find_linked_workspace_root,
     find_local_bmad_root,
@@ -180,7 +187,9 @@ from config_utils import (
     find_worktree_root,
     load_cross_boundary_toml,
     project_language_report,
+    require_private_config,
     resolve_worktree_path_fallback,
+    staging_path,
     workspace_link_diagnostics,
     worktree_fallback_custom_file_path,
     worktree_fallback_user_config_candidate,
@@ -439,7 +448,19 @@ def setup(
     module_answers_source: Path | None = None,
     roots: tuple[Path, ...] = (),
 ) -> dict[str, object]:
-    """Create what is missing, repair what is stale, add new answers, and report what was done."""
+    """Coordinate setup with personal settings writers from the first read through publication."""
+    with config_lock(user_config_path(project_root), worktree_fallback_user_config_candidate(project_root)):
+        return _setup_locked(project_root, skill_root, module, module_answers, module_answers_source, roots)
+
+
+def _setup_locked(
+    project_root: Path,
+    skill_root: Path,
+    module: str | None,
+    module_answers: dict[tuple[str, str], str] | None,
+    module_answers_source: Path | None,
+    roots: tuple[Path, ...],
+) -> dict[str, object]:
     bmad = project_root / "_bmad"
     reject_unusable_bmad(project_root)
     scripts_src, config_src = payload(skill_root)
@@ -491,6 +512,14 @@ def setup(
     user_text = text_with_answers(user_base_text, user_added, user_merged) if user_added else None
     if user_added:
         reject_unwritable_user_config(project_root)
+        core = user_merged.get("core")
+        if isinstance(core, dict) and "working_preferences" in core:
+            fallback = worktree_fallback_user_config_path(project_root)
+            if fallback is not None:
+                require_private_config(fallback)
+            require_private_config(
+                user_config_path(project_root), installing_ignore=custom_gitignore_state(project_root) == "missing"
+            )
 
     retired = retired_skills(scoped, installation.modules)
     retirement = retirement_report(project_root, skill_root, installation, retired)
@@ -1169,7 +1198,7 @@ def shipped_in(folder: Path) -> set[str]:
         return set()
     for sibling in siblings:
         try:
-            parsed = read_bmod_file(sibling / MANIFEST_NAME)
+            parsed = read_module_metadata(sibling / MANIFEST_NAME)
             retired = read_retired_file(sibling) if parsed is not None and parsed.bmod is not None else None
         except Exception:  # an unreadable record protects nothing; the check reports it as a problem
             continue
@@ -1926,6 +1955,13 @@ def discover_installation(skill_root: Path, roots: tuple[Path, ...] = ()) -> Ins
         record_file = winners[code]
         record = record_file.parsed.bmod
         assert record is not None
+        if record.guidance is not None:
+            try:
+                read_guidance(record_file.source, record.guidance)
+            except ValueError as error:
+                problems.append(
+                    {"kind": "guidance", "module": code, "message": f"{error}. Repair the installed module."}
+                )
         listed = member_names(record_file)
         present = tuple(name for name in listed if name in folders)
         members: list[InstalledFile] = []
@@ -2014,14 +2050,14 @@ def discover_installation(skill_root: Path, roots: tuple[Path, ...] = ()) -> Ins
 def copy_version(folder: Path) -> str | None:
     """The module version of one installed copy, read through the record beside it."""
     try:
-        parsed = read_bmod_file(folder / MANIFEST_NAME)
+        parsed = read_module_metadata(folder / MANIFEST_NAME)
         if parsed is None:
             return None
         if parsed.bmod is not None:
             return parsed.bmod.version
         if parsed.skill is None or parsed.skill.bmod is None:
             return None
-        record = read_bmod_file(folder.parent / parsed.skill.bmod / MANIFEST_NAME)
+        record = read_module_metadata(folder.parent / parsed.skill.bmod / MANIFEST_NAME)
     except Exception:
         return None
     return record.bmod.version if record is not None and record.bmod is not None else None
@@ -2065,11 +2101,19 @@ def duplicates_json(
 def discover_installed_files(folders: dict[str, Path], problems: list[dict[str, object]]) -> tuple[InstalledFile, ...]:
     """One unusable file must not stop the install: it becomes a problem and its folder is skipped."""
     files: list[InstalledFile] = []
-    for name in sorted(folders):
-        sibling = folders[name]
+    for sibling in folders.values():
         path = sibling / MANIFEST_NAME
         try:
-            parsed = read_bmod_file(path)
+            errors: list[str] = []
+            parsed = read_bmod_file(path, guidance_errors=errors)
+            for error_text in errors:
+                problems.append(
+                    {
+                        "kind": "guidance",
+                        "folder": sibling.name,
+                        "message": f"{error_text}. Repair the installed module.",
+                    }
+                )
         except Exception as error:
             problems.append({"kind": "bmod-file", "folder": sibling.name, "message": str(error)})
             continue
@@ -2082,7 +2126,7 @@ def select_module_records(
     files: tuple[InstalledFile, ...],
     problems: list[dict[str, object]],
 ) -> dict[str, InstalledFile]:
-    """One record per module code. Files arrive sorted by folder name, so the first one wins."""
+    """Use the first record in active root order, as activation does."""
     casefolded: dict[str, InstalledFile] = {}
     winners: dict[str, InstalledFile] = {}
     for installed in files:
@@ -3186,35 +3230,35 @@ def write_force(path: Path, content: str, *, ensure_newline: bool = True, privat
         return
     # Written beside, then renamed over: other sessions read these config files while setup runs.
     existing_mode = os.lstat(path).st_mode if path.is_file() else None
-    tmp = path.with_name(f".{path.name}.{os.urandom(6).hex()}.tmp")
-    open_mode = 0o600 if (private or existing_mode is not None) else 0o666
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), open_mode)
-    fd_owned = False
-    try:
-        if not WINDOWS:
-            if existing_mode is not None:
-                os.fchmod(fd, stat.S_IMODE(existing_mode) | stat.S_IWUSR)
-            elif private:
-                os.fchmod(fd, 0o600)
-        fd_owned = True
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
+    with staging_path(path, private=private) as tmp:
+        open_mode = 0o600 if (private or existing_mode is not None) else 0o666
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), open_mode)
+        fd_owned = False
         try:
-            os.replace(tmp, path)
-        except PermissionError:
-            if not WINDOWS or existing_mode is None:
-                raise
-            os.chmod(path, existing_mode | stat.S_IWRITE)  # Windows refuses to replace a read-only file
-            os.replace(tmp, path)
-    except BaseException:
-        if not fd_owned:
+            if not WINDOWS:
+                if existing_mode is not None:
+                    os.fchmod(fd, stat.S_IMODE(existing_mode) | stat.S_IWUSR)
+                elif private:
+                    os.fchmod(fd, 0o600)
+            fd_owned = True
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            try:
+                os.replace(tmp, path)
+            except PermissionError:
+                if not WINDOWS or existing_mode is None:
+                    raise
+                os.chmod(path, existing_mode | stat.S_IWRITE)  # Windows refuses to replace a read-only file
+                os.replace(tmp, path)
+        except BaseException:
+            if not fd_owned:
+                with contextlib.suppress(OSError):
+                    os.close(fd)
             with contextlib.suppress(OSError):
-                os.close(fd)
-        with contextlib.suppress(OSError):
-            tmp.unlink(missing_ok=True)
-        raise
+                tmp.unlink(missing_ok=True)
+            raise
 
 
 def encode_like(text: str, old: bytes | None) -> bytes:

@@ -7,11 +7,11 @@ related: [method/planning-skills, method/ticketing-and-epics, method/epic-sizing
 
 # Altitudes and the Fractal Model
 
-BMad organizes work as one mirrored **Intent-Spec Tree** across three everyday altitudes (`Story -> Epic -> Initiative`), with an optional `Program` umbrella above them when work spans multiple initiatives. Product, UX, and Architecture refine just in time at the lowest altitude whose blast radius contains the work.
+Use these levels to describe tracked work when the person wants it. A spec can stand alone or cover one deliverable with several capabilities. Offer an initiative when independent epics need shared decisions. Ask what must be delivered together if the choice matters.
 
 ## Four altitudes
 
-Every altitude above Story manages only the seams between its direct children. An Initiative maps capabilities (`CAP-N`) to epics with zero granular requirements; an Epic defines atomic EARS `E0X-REQ-xx` requirements and delivers them through chunky Stories.
+The table describes where decisions live when the user chooses a split. Preserve the existing level and links when resuming work.
 
 | Altitude | Horizon | Product Spec | UX Spec | Architecture Spec |
 |---|---|---|---|---|

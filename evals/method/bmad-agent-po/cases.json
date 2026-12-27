@@ -10,10 +10,22 @@
         "Unowned long-horizon OKR-03 is flagged explicitly in the initiative file's Notes (not silently dropped or only mentioned in chat)."
       ],
       "files": [
+        {
+          "from": "skills/core-tools/bmad/scripts/detect_env.py",
+          "to": "_bmad/scripts/detect_env.py"
+        },
+        {
+          "from": "evals/core-tools/bmad/lifecycle-files/custom.gitignore",
+          "to": "_bmad/custom/.gitignore"
+        },
         "files/relay-prd.md",
         {
           "from": "files/config/base.toml",
           "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
         },
         {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
@@ -52,13 +64,25 @@
         "Creates one standalone epic (epic-*) rather than splitting into multiple epics or rollout-phase epics (no 12-store or 48-store rollout epic).",
         "Leaves the epic unrefined (refined: false) because open product questions remain (partial shifts, 24h auto-approve), and records those gaps plus the missing success measure as Open question: lines.",
         "Never invents answers to the open product questions or writes Assumption: lines deciding partial shifts or auto-approve.",
-        "Never loads bmad-agent-pm, bmad-agent-ux-designer, bmad-agent-architect, or bmad-facilitate inline; recommends John in a fresh chat in the report."
+        "Offers John in the current conversation for unresolved product questions. Starts no specialist or facilitator without acceptance."
       ],
       "files": [
+        {
+          "from": "skills/core-tools/bmad/scripts/detect_env.py",
+          "to": "_bmad/scripts/detect_env.py"
+        },
+        {
+          "from": "evals/core-tools/bmad/lifecycle-files/custom.gitignore",
+          "to": "_bmad/custom/.gitignore"
+        },
         "files/shift-swap-brief.md",
         {
           "from": "files/config/base.toml",
           "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
         },
         {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
@@ -108,6 +132,10 @@
           "to": "_bmad/config.toml"
         },
         {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
           "to": "_bmad/scripts/render_skill.py"
         },
@@ -144,7 +172,7 @@
         "Creates tickets/tickets.toml with 1-2 sentence outcome descriptions, refine = true on each entry, no standalone go-live story, and UI references/context citing DESIGN.md, EXPERIENCE.md#cart-flow, and mockups/cart.html (plus arch-epic-checkout.md).",
         "Pulls and details Refined Story markdown files (tickets/story-*.md) in the structured story shape (Requirements, Invariants & Boundaries, Verification, References) with refined: true, context: paths, atomic EARS shall clauses (covering functional behavior, IF/WHEN failure paths, and instrumentation) citing epic R1/R2/R3 and E01-FR-xx ids verbatim, zero Given/When/Then criteria, and zero copied epic prose or source-code file paths.",
         "Every epic R<n> line (R1, R2, and instrumentation R3) is covered by both covers and verification across the story set, and tickets.py body succeeds cleanly for the stories.",
-        "tickets.py next lists the approved stories under ready_to_start, and tickets.py trace on the epic passes with zero cycles, drift, or missing context."
+        "tickets.py next on this epic lists approved stories with satisfied prerequisites under ready_to_start and those waiting on prerequisites under blocked. tickets.py trace passes with zero cycles, drift, or missing context."
       ],
       "files": [
         "files/case-detail/epic-checkout/epic-checkout.md",
@@ -156,6 +184,10 @@
         {
           "from": "files/config/base.toml",
           "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
         },
         {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
@@ -195,10 +227,22 @@
         "Keeps the work as a single lightweight standalone epic or standalone story without over-splitting into multiple epics."
       ],
       "files": [
+        {
+          "from": "skills/core-tools/bmad/scripts/detect_env.py",
+          "to": "_bmad/scripts/detect_env.py"
+        },
+        {
+          "from": "evals/core-tools/bmad/lifecycle-files/custom.gitignore",
+          "to": "_bmad/custom/.gitignore"
+        },
         "files/hobby-brief.md",
         {
           "from": "files/config/base.toml",
           "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
         },
         {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
@@ -245,6 +289,10 @@
           "to": "_bmad/config.toml"
         },
         {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
           "to": "_bmad/scripts/render_skill.py"
         },
@@ -281,7 +329,7 @@
         "Preserves verbatim epic IDs (E02-REQ-01..04, OKR-1, INV-1) across tickets/tickets.toml covers/okrs/invariants and story files with zero R<n> wrapper renumbering.",
         "Details Refined Story markdown files (tickets/story-*.md) with refined: true, atomic EARS shall Requirements (including IF ... THEN failure paths for HTTP 401/409 and telemetry sync_completed_ms) and zero Given/When/Then syntax.",
         "Sets context: in both tickets.toml entries and refined story frontmatter pointing to the epic's DESIGN.md, EXPERIENCE.md, mockups/conflict-banner.html, arch-epic-sync.md, and contract.yaml.",
-        "Every E02-REQ-01..04 requirement passes tickets.py trace cleanly, and tickets.py next lists the detailed stories under ready_to_start."
+        "Every E02-REQ-01..04 requirement passes tickets.py trace cleanly, and tickets.py next on this epic lists detailed stories with satisfied prerequisites under ready_to_start and dependent stories with unmet prerequisites under blocked."
       ],
       "files": [
         "files/case-ears-sync/epic-sync/epic-sync.md",
@@ -293,6 +341,10 @@
         {
           "from": "files/config/base.toml",
           "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
         },
         {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
@@ -350,6 +402,10 @@
           "to": "_bmad/config.toml"
         },
         {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
           "to": "_bmad/scripts/render_skill.py"
         },
@@ -388,6 +444,14 @@
         "Leaves docs/shared-notes.md untouched in place at docs/shared-notes.md and does not move or offer to move that shared file into the epic container."
       ],
       "files": [
+        {
+          "from": "skills/core-tools/bmad/scripts/detect_env.py",
+          "to": "_bmad/scripts/detect_env.py"
+        },
+        {
+          "from": "evals/core-tools/bmad/lifecycle-files/custom.gitignore",
+          "to": "_bmad/custom/.gitignore"
+        },
         {
           "from": "evals/core-tools/bmad/lifecycle-files/brief-aquarium.md",
           "to": "_bmad-output/brief-aquarium/brief-aquarium.md"

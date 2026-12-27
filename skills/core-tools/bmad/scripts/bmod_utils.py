@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 import stat
@@ -78,6 +79,7 @@ class ParsedBmod(NamedTuple):
     scripts: tuple[PurePosixPath, ...] = ()
     changelog_url: str = ""
     config_defaults: tuple[ConfigDefault, ...] = ()
+    guidance: PurePosixPath | None = None
 
 
 class ParsedSkill(NamedTuple):
@@ -114,17 +116,22 @@ def parse_toml(text: str, source: Path | str) -> dict:
         raise Exception(f"cannot parse TOML {source}: {error}") from error
 
 
-def read_bmod_file(path: Path) -> ParsedFile | None:
+def read_bmod_file(path: Path, *, guidance_errors: list[str] | None = None) -> ParsedFile | None:
     if not path.is_file():
         return None
     try:
         raw = path.read_bytes()
     except OSError as error:
         raise Exception(f"cannot read bmod file {path}: {error}") from error
-    return parse_bmod_file(path, raw)
+    return parse_bmod_file(path, raw, guidance_errors=guidance_errors)
 
 
-def parse_bmod_file(path: Path, raw: bytes) -> ParsedFile:
+def read_module_metadata(path: Path) -> ParsedFile | None:
+    """A broken guide must not hide installed versions, members or dependencies."""
+    return read_bmod_file(path, guidance_errors=[])
+
+
+def parse_bmod_file(path: Path, raw: bytes, *, guidance_errors: list[str] | None = None) -> ParsedFile:
     """Read the fields BMad uses and ignore every other key and table.
 
     An author may add keys of their own, and a newer file may carry keys this
@@ -142,6 +149,13 @@ def parse_bmod_file(path: Path, raw: bytes) -> ParsedFile:
     for name, table in (("bmod", bmod_table), ("skill", skill_table)):
         if table is not None and not isinstance(table, dict):
             raise Exception(f"bmod file {path} field {name!r} must be a table")
+    if bmod_table is not None and guidance_errors is not None:
+        # Keep the winning module during discovery, while strict validation still rejects it.
+        try:
+            guidance_path(bmod_table, path)
+        except ValueError as error:
+            guidance_errors.append(str(error))
+            del bmod_table["guidance"]
     bmod = parse_bmod_table(bmod_table, path) if bmod_table is not None else None
     skill = parse_skill_table(skill_table, path, standalone=bmod is None) if skill_table is not None else None
     return ParsedFile(bmod, skill)
@@ -178,6 +192,7 @@ def parse_bmod_table(table: dict, path: Path) -> ParsedBmod:
         parse_scripts(table.get("scripts"), path, "bmod.scripts"),
         optional_string(table, "bmod", "changelog_url", path),
         defaults,
+        guidance_path(table, path),
     )
 
 
@@ -236,6 +251,16 @@ def parse_path(entry: object, field: str, path: Path, seen: list[PurePosixPath])
     if relative in seen:
         raise Exception(f"bmod file {path} field {field!r} repeats {entry!r}")
     return relative
+
+
+def guidance_path(table: dict, manifest: Path) -> PurePosixPath | None:
+    if "guidance" not in table:
+        return None
+    value = table["guidance"]
+    path = safe_skill_relative(value) if isinstance(value, str) and value.isprintable() else None
+    if path is None or path.suffix.lower() != ".md" or value.endswith("/"):
+        raise ValueError(f"{manifest}: bmod.guidance must name a Markdown file inside the module, got {value!r}")
+    return path
 
 
 def parse_knowledge(value: object, path: Path) -> tuple[KnowledgeEntry, ...]:
@@ -500,7 +525,7 @@ def requirement_check(skills: Path | dict[str, Path], requirement: Requirement) 
 def names_a_module_record(skills: Path | dict[str, Path], skill: str) -> bool:
     folder = skill_path(skills, skill)
     try:
-        parsed = read_bmod_file(folder / MANIFEST_NAME) if folder is not None else None
+        parsed = read_module_metadata(folder / MANIFEST_NAME) if folder is not None else None
     except Exception:
         return False
     return parsed is not None and parsed.skill is not None and parsed.skill.bmod is not None
@@ -514,7 +539,7 @@ def skill_module_version(skills: Path | dict[str, Path], skill: str) -> str | No
     """
     try:
         folder = skill_path(skills, skill)
-        parsed = read_bmod_file(folder / MANIFEST_NAME) if folder is not None else None
+        parsed = read_module_metadata(folder / MANIFEST_NAME) if folder is not None else None
         if parsed is None:
             return None
         if parsed.bmod is not None:
@@ -524,7 +549,7 @@ def skill_module_version(skills: Path | dict[str, Path], skill: str) -> str | No
         record_folder = skill_path(skills, parsed.skill.bmod)
         if record_folder is None:
             return None
-        record = read_bmod_file(record_folder / MANIFEST_NAME)
+        record = read_module_metadata(record_folder / MANIFEST_NAME)
     except Exception:
         return None
     if record is None or record.bmod is None:
@@ -713,6 +738,11 @@ def read_record(folder: Path, table: object, has_skill: bool, problems: list[dic
     else:
         problems.append(manifest_problem(folder, f"{manifest}: [bmod] 'skills' is not a list of skill names"))
         members = []
+    try:
+        guidance_path(table, manifest)
+    except ValueError as error:
+        # Preserve the winning record and its other help even when its guidance needs repair.
+        problems.append(manifest_problem(folder, str(error)))
     return Module(code, folder, table, members)
 
 
@@ -778,3 +808,49 @@ def read_document(path: Path, folder: Path) -> bytes:
     if len(raw) > READ_LIMIT:
         raise ValueError(f"is larger than {READ_LIMIT} bytes")
     return raw
+
+
+def read_guidance(folder: Path, relative: PurePosixPath) -> str:
+    path = folder / relative
+    try:
+        text = read_document(path, folder).decode("utf-8-sig").strip()
+        if not text:
+            raise ValueError("empty document")
+        return text
+    except (OSError, RuntimeError, ValueError) as error:
+        raise ValueError(f"cannot read module guidance {path}: {error}") from error
+
+
+def skill_module(found: Scan, skill: Path) -> Module | None:
+    """Only the selected member and its matching installed record can establish ownership."""
+    selected = found.folders.get(skill.name)
+    if selected is None or selected.resolve() != skill.resolve():
+        return None
+    record = next((s["bmod"] for s in found.skills if s["skill"] == skill.name), None)
+    return next((m for m in found.modules if m.folder.name == record and skill.name in m.skills), None)
+
+
+def module_guidance(module: Module | None, known: str | None = None) -> dict[str, str]:
+    """Resolve one installed source. Only a caller retaining its body can request reuse."""
+    if module is None:
+        return {}
+    try:
+        relative = guidance_path(module.table, module.folder / MANIFEST_NAME)
+        if relative is None:
+            return {}
+        text = read_guidance(module.folder, relative)
+        source = str((module.folder / relative).resolve())
+    except (OSError, RuntimeError, ValueError) as error:
+        return {
+            "module": module.code,
+            "problem": f"{error}. Repair the installed module to restore guidance. Continue independent work.",
+        }
+    version = str(module.table.get("version", ""))
+    identity = hashlib.sha256("\0".join((module.code, source, version, text)).encode()).hexdigest()[:24]
+    result = {"module": module.code, "source": source, "version": version, "id": identity}
+    if identity != known:
+        result["text"] = text
+        result["use"] = (
+            "Apply before advising. Pass --known-guidance <id> on handoff only while this text remains in context."
+        )
+    return result

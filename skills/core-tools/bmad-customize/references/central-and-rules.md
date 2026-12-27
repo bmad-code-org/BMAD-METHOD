@@ -2,6 +2,22 @@
 
 Use this reference when the user wants to configure settings under `[core]` or `[modules.<code>]`, or apply one rule across multiple skills through `_bmad/custom/`.
 
+## Working preferences
+
+Apply a change of pace immediately. Only an explicit request to remember, revise or forget it authorizes a personal edit. Respect chat-only, read-only and no-save instructions. Keep the note out of shared files and handoffs.
+
+Use `activation.working_preferences` from preflight. Preserve unrelated preferences. If the intended change is unclear, confirm just that change. Run the following command from the active project, supplying JSON on stdin with `previous` (the original string) and `value` (the complete revised string). Use `null` for an absent original or to clear the note.
+
+```sh
+uv run "{skill-root}/scripts/working_preferences.py" --project-root "{project-root}"
+```
+
+Forgetting clears only the local note. Report whether `removed` is true. If `effective_source` still names a workspace or main checkout, explain that its preference still applies. Leave the source untouched.
+
+The writer verifies the local `_bmad/custom/config.user.toml` and the saved result. If preflight or the write fails, keep the change in conversation, explain why it wasn't saved and offer repair. Never bypass the writer or edit a main-checkout fallback.
+
+## Other settings
+
 Show the exact TOML change (or diff against the existing file), wait for an explicit confirmation, write under `{project-root}/_bmad/custom/`, and run the verification command before finishing.
 
 ## Language preferences

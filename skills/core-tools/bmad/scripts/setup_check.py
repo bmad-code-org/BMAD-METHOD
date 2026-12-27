@@ -46,7 +46,7 @@ def owed(skill_dir: Path, project_root: Path | None, roots: tuple[Path, ...] = (
     import bmod_utils as hub
     from config_utils import ConfigError, load_central_config
 
-    parsed = hub.read_bmod_file(skill_dir / MANIFEST_NAME)
+    parsed = hub.read_module_metadata(skill_dir / MANIFEST_NAME)
     if parsed is None or parsed.skill is None:
         return []
     skill = parsed.skill
@@ -69,7 +69,7 @@ def owed(skill_dir: Path, project_root: Path | None, roots: tuple[Path, ...] = (
             pass
     if record is None and not viewed:
         other_dir = skill_dir.parent / skill.bmod
-        other = hub.read_bmod_file(other_dir / MANIFEST_NAME)
+        other = hub.read_module_metadata(other_dir / MANIFEST_NAME)
         if other is not None:
             record = other.bmod
             record_dir = other_dir
@@ -126,7 +126,7 @@ def owed(skill_dir: Path, project_root: Path | None, roots: tuple[Path, ...] = (
 
 def record_in_view(hub, name: str, folders: dict[str, Path]):
     folder = hub.skill_path(folders, name)
-    other = hub.read_bmod_file(folder / MANIFEST_NAME) if folder is not None else None
+    other = hub.read_module_metadata(folder / MANIFEST_NAME) if folder is not None else None
     return other.bmod if other is not None else None
 
 

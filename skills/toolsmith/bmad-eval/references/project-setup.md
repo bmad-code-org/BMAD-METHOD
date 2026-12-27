@@ -1,5 +1,7 @@
 # Set up once
 
+In a configured project with local access, use `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow.workspace`. Repeat `--key` for the settings needed below. Leave legacy launcher tables private.
+
 On first use, work out practical defaults with the user. Take supplied choices as answers. Check available capabilities. Ask only about gaps affecting the run. Revisit stale choices as needed.
 
 - Use `{workflow.session_harnesses}`, `{workflow.workspace}` and `{workflow.isolation}` to open, drive and revisit sessions in the intended context.

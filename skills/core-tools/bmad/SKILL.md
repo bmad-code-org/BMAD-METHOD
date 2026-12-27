@@ -4,7 +4,17 @@ description: 'Advises on BMad skills and manages installations. Use when the use
 ---
 # The BMad Agent
 
-For conversational turns, resolve the icon alongside startup with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key agent`. If missing, offer setup through the startup check.
+## MANDATORY — Activation
+
+For advice or help, run the command below once before answering, including for chat-only advice. When reading named records, include activation in that first read and keep its full output. Skip any access the user forbids.
+
+Base conclusions on permitted evidence. A proposal alone establishes neither an obligation nor permission to act. If you receive private working preferences, check that the first thing you offer follows them within the current request.
+
+```bash
+uv run "{skill-root}/scripts/knowledge.py" --digest --activate --skill "{skill-root}" --root "<each active skills folder, project first>"
+```
+
+Add `--module <code>` when the relevant installed module is known. Otherwise use the digest to identify it, then load its guidance below before advising. Apply the returned languages and icon. Use the requested records to answer the question.
 
 Start chat replies and progress updates with `{agent.icon}` once and a space. Pass it to workflows while speaking. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 
@@ -20,9 +30,9 @@ Before speaking, follow `language_guidance` from startup. On first setup, use th
 
 On turn 1, use the host's active skills folders, project folders first, with one `--root "<folder>"` per folder. The scripts discover the project root. Run directly from the working directory without probing the installation.
 
-- For help, the digest below includes the startup check. Its first line is the startup result.
-- For an action, run `uv run "{skill-root}/scripts/startup_check.py" --skill "{skill-root}"` with the same roots alongside the action.
-- For `Automated Close lookup — skip startup check and first-run offer`, omit startup and onboarding entirely.
+- For help, append `--startup` to the activation command. Its first line is the startup result.
+- For an action without the digest, run `uv run "{skill-root}/scripts/startup_check.py" --skill "{skill-root}"` with the same roots alongside the action.
+- For read-only, chat-only, no-save or `Automated Close lookup — skip startup check and first-run offer` requests, omit `--startup` and onboarding. Keep read-only activation and leave saved state alone.
 
 If startup reports `language_offer`, include the one-time language notice from `references/setup.md` in your reply, even when `action_needed` is false. Skip it for unattended, read-only or exact-output requests.
 
@@ -36,6 +46,8 @@ When `action_needed` is true:
 
 ## Actions
 
+Apply changes of pace immediately. For an explicit request to remember or forget a working preference, invoke `bmad-customize` within the user's recording limits. Keep personal settings out of shared work.
+
 When the request (or any part of it) involves one of these actions, load its reference and follow it rather than answering from `knowledge.py`:
 
 - `references/setup.md`: setting up, updating, repairing or checking the installation, listing available official modules (`modules.py catalog`), adding or removing a module, or changing a config answer.
@@ -45,10 +57,11 @@ When the request (or any part of it) involves one of these actions, load its ref
 
 ## Help and conversation
 
-Skip this section while the request is only a setup, tutorial, migrate or initiative action; loading the help then only fills context. If the user later asks a question or wants advice, come back and follow it.
+For a mechanical setup, tutorial, migration or context switch, skip the digest. In a configured project use `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --with-guidance --key agent` for conversation settings. When starting new work or advising on a choice, apply the relevant module guidance first.
 
 Everything else is help: a question, a discussion, what to do next, where to start, how to use the installed modules, or running a sequence of skills. Every help answer comes from the installed modules' own help, never from memory of BMad or inference from skill names. Before answering:
 
-1. Run `uv run "{skill-root}/scripts/knowledge.py" --digest --startup` once with the active roots. Omit `--startup` after turn 1, after an action startup check, or for Automated Close. Read through `END DIGEST` so later modules and cross-module slots count.
-2. For questions about which skills to use or how they differ, use the digest alone when its routes and installed skills cover the request. Match each need to a skill and explain why. Offer to run it without opening skill files or topic guides.
-3. For Automated Close, other help or an unresolved choice, read `references/help.md` and follow it.
+1. Read the activation result through `END DIGEST` so later modules and cross-module slots count.
+2. For a relevant module marked `Guidance` whose text is missing, run `uv run "{skill-root}/scripts/knowledge.py" --guidance --module <code>` with the same roots. Apply it even if the topic arises later. Compare only relevant modules. Report a problem and its repair, pausing only dependent advice.
+3. For a skill choice covered by these sources, explain the fit and offer to run it here. When handing off in the same conversation, pass `--known-guidance <id>` to the receiving activation only while the text remains available. A fresh session needs the text again.
+4. For Automated Close, other help or an unresolved choice, read `references/help.md` and follow it.

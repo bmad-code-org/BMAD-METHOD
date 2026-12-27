@@ -14,6 +14,6 @@ Edit `cases.json` directly. Each Single Eval includes its request, rubric, compa
 
 Stage only each case’s specified companions and fixtures alongside the target. Compare pinned builds on the same cases with an independent judge and three repetitions per case.
 
-For retrieval criteria, check the actual catalog root, complete digest, tool budget and unnecessary lookups in the original session. Treat incomplete traces or uncertain catalog origin as unknown. Judge closing advice by meaning in the conversation language.
+For retrieval criteria, check the actual catalog root, complete digest, tool budget and unnecessary lookups in the original session. Allow one extra call only for a targeted `knowledge.py --guidance --module` lookup where the rubric permits it. Treat incomplete traces or uncertain catalog origin as unknown. Judge closing advice by meaning in the conversation language.
 
 To revisit an older run, give Eval its frozen cases, original transcripts, outputs and grades. Preserve the archive and record any new assessment separately.

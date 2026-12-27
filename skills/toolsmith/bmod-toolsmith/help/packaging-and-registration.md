@@ -18,6 +18,8 @@ related: [toolsmith/shapes, core-tools/modules]
 
 Tell Smithy who will use the skill and what they might ask for. He recommends a fit and shows how BMad Help could guide a newcomer to the right skill.
 
+When several skills need the same practices from the first recommendation, ship a short guide in the module record. A registered skill can load it alongside its own customization. Keep document-specific instructions with the template.
+
 ## Naming & prefixes
 
 - Use your own org/module prefix (`acme-release-notes`, `acme-agent-reviewer`, record `bmod-acme`) so custom skills stay visually and operationally distinct from official `bmad-*` skills.

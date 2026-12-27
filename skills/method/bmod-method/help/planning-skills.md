@@ -11,6 +11,8 @@ When you plan together, you can share rough notes and decisions in any order, ev
 
 The plan can use a different language from the conversation. Requirements and invariants express conditions and obligations in the document language. IDs and headings read by scripts stay literal. Validation and no-save requests also apply to the agent’s startup actions.
 
+Your preferred way of working can shape where you start and when you review decisions. Where you leave that open, BMad recommends a next step and a way to check it. A proposed checkpoint in a draft agreement takes effect only when accepted or independently required.
+
 ## Sofia — Product Owner (`bmad-agent-po`)
 
 Sofia owns the **Minimal Altitude SOT** (`program-*.md`, `initiative-*.md`, `epic-*.md`), slicing, Epic Inception orchestration, Refined Story authoring, and board management (`method/ticketing-and-epics`).
@@ -31,7 +33,8 @@ Sally coaches UX-first or PRD-backed UI systems, branding, websites, external de
 
 Winston owns ticket-tree technical spines/epics (`arch-enterprise`, `arch-spine`, `arch-epic`) and standalone RFCs, tech evaluations, APIs, agent-readiness, and security/production reviews (`bmad-agent-architect/architect`).
 
-## Slicing & Epic Inception rules
+## Refinement and splitting
 
-- Slicing an initiative adopts the PRD Epic Map verbatim (or cohesive capabilities — never rollout phases) into thin epics (`refined: false`).
-- At **Epic Inception**, Sofia checks open product questions (fresh-chat John `prd-epic` if open, else fills epic SOT directly), reads live code alongside `GLOSSARY.md` and `docs/adr/` when present, offers fresh-chat Sally (`ux-epic`) for UI epics at real stakes and Winston (`arch-epic`) for shared contracts/migrations, then slices chunky journey stories (using expand–contract slices for wide migrations) into `tickets.toml` + `story-<slug>.md` (skipping standalone setup/go-live stories unless requested). For bug tickets, Sofia checks reproduction on `HEAD` before filing (creating nothing if expected behavior already holds, or asking whether to gather details or file `refined: false` with attempted checks when locally unreproducible; reproduction stays required before `refined: true`).
+Sofia reuses the selected spec, code, glossary and decisions. Offer John for open product choices, Sally for interaction gaps or Winston for shared contracts. The person can continue here.
+
+An approved split preserves stable IDs from the map. Keep later epics thin. Offer stories for separately managed parts, subject to the applicable tracking rules. Check a reported bug on the current revision before filing it. If it already works, show the evidence. If reproduction is blocked, explain the gap before creating an unrefined ticket.

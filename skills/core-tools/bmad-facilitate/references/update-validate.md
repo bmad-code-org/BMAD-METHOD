@@ -2,9 +2,11 @@
 
 Set `{run}` to the destination folder and identify the primary file. Check relevant sources and prior decisions. For an authoring draft keep the authoring template active. The draft's ID belongs to the future offering.
 
-Resolve a recorded `template_source` with `--exact` per `template-selection.md`. Resolve relative pins from the project root. Repeat `--extension <file-or-URL>` in recorded order for `template_extensions`. Omit `--with-extensions` to avoid adding newer library rules. A path alone cannot prove its contents stayed the same. If a source or extension is missing or conflicts with the recorded selection, stop before editing. Offer restoration or explicit migration to a verified selection.
+Resolve a recorded `template_source` with `--exact` per `template-selection.md`. Resolve relative pins from the project root. Pass `--folder <template_folder>` when recorded. Verify the selected file still belongs to that library before using its guidance. Repeat `--extension <file-or-URL>` in recorded order for `template_extensions`. Omit `--with-extensions` to avoid adding newer library rules.
 
-For unpinned work use the participant's choice or the recorded ID. Check version changes. Keep the original primary and layout even if the ID now specifies another primary. For a retired ID or untemplated file use the existing structure and agreed requirements. Migrate only by explicit agreement.
+If a source or extension is missing or conflicts with the recorded selection, stop before editing. Offer restoration or explicit migration to a verified selection.
+
+Without a source pin, use the participant's choice or look up the recorded ID with its `--folder` when present. Check version changes. Keep the original primary and layout even if the ID now specifies another primary. For a retired ID or untemplated file use the existing structure and agreed requirements. Migrate only by explicit agreement.
 
 ## Inspect without writing
 

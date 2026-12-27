@@ -106,6 +106,12 @@ class ValidatorCase(unittest.TestCase):
 
 
 class CleanTreeTests(ValidatorCase):
+    def test_declared_guidance_must_ship_with_the_record(self):
+        self.method_record("[bmod]", '[bmod]\nguidance = "practices.md"')
+        self.assertIn("practices.md", self.problems())
+        write(self.skills / "bmod-method/practices.md", "# How to work\n")
+        self.assertEqual(self.problems(), "")
+
     def test_clean_tree_has_no_problems_and_reports_its_records(self):
         report = vm.check_repo(self.root)
         self.assertEqual(report.problems, ())

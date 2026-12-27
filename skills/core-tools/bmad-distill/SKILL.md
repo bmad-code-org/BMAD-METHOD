@@ -8,7 +8,7 @@ If no input was supplied, follow the guidance from `uv run "{project-root}/_bmad
 - In an interactive session, ask what to distill.
 - In a headless or unattended run, report the missing input and stop.
 
-With input, run this command once from the current working directory before speaking.
+With input, run this command before speaking. Add `--in-memory` for no-save requests. If local access is prohibited, use only the conversation.
 
 If the user or caller specifies a purpose, append the matching option to the command.
 
@@ -19,9 +19,9 @@ Replace `{project-root}` with the nearest folder containing `_bmad/`, from the w
 Replace `{skill-root}` with the absolute path to this skill's directory.
 
 ```bash
-uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 4
+uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 5 --root "<each active skills folder, project first>"
 ```
 
-- The command prints the skill's workflow: follow it. `HALT: <reason>`: report the reason and stop.
-- If the script does not exist, or it halts over `--require-version`, BMad is missing or out of date in this project. Offer to set it up using the `bmad` skill, then run the command again. If you do not have the `bmad` skill, offer to install it first.
+- Follow the printed workflow and guidance. `HALT: <reason>`: report the reason and stop.
+- If the script does not exist, or it reports an unsupported version or startup flag (including `--in-memory` or `--known-guidance`), BMad is missing or out of date in this project. Offer to set it up using the `bmad` skill, then run the command again. If you do not have the `bmad` skill, offer to install it first.
 - On any other output or failure, including `uv` being unavailable, report the command output and stop. Do not run any workflow source directly.

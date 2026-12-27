@@ -1,11 +1,6 @@
 # Slicing
 
-The altitude comes from the work itself, never from team size or time:
-
-- **Story:** a standalone single-story capability stays a story, never an epic.
-- **Epic:** one cohesive capability (`epic-<slug>/`, standalone or inside an initiative); inside a multi-epic initiative (or from a PRD map), an epic may hold one story or a few.
-- **Initiative:** multiple capabilities sharing outcomes, invariants, or nouns.
-- **Program:** bounded initiatives under one portfolio (`program-<slug>/` nesting child initiatives under `tickets/`).
+Use the selected work. Agree on what needs separate tracking before creating children. If the person declines, keep the spec usable as a whole and stop slicing.
 
 When a `prd-program` Initiative Map (`INIT-01`..), `prd` Capabilities Matrix / Epic Map (`CAP-N`, `E01`..), or `prd-epic` `Chunky story slice map` exists, adopt its names, verbatim IDs (`INIT-01..`, `CAP-N`, `E01..`, `E0X-REQ-xx`, `INV-N`, `OKR-N`), boundaries, and scope without minting `R<n>` wrappers (while `tickets.toml` `id`s use integers from `next_id`). Flag only real code, invariant, or scope conflicts to the user rather than renaming or moving scope on your own.
 
@@ -25,7 +20,7 @@ Where the code or an existing ADR contradicts a Requirements line, add a `Source
 
 ## One message, then revise
 
-Before the draft is revised, one message holds what the spec and code show, any open slicing or ordering question with your pick (strictly on slicing, ordering, or dependency mechanics — never product or UX decisions), and the draft in build order. Revise it in place until approved. If open product or UX questions block the split, stop and recommend John or Sally in a fresh chat unless the user explicitly says skip and supplies the call.
+Before the draft is revised, one message holds what the spec and code show, any open slicing or ordering question with your pick (strictly on slicing, ordering, or dependency mechanics — never product or UX decisions), and the draft in build order. Revise it in place until approved. If open product or UX questions block the split, offer to continue with John or Sally here unless the user explicitly says skip and supplies the call.
 
 A split taken verbatim from a PRD Initiative Map, Epic Map, or `Chunky story slice map` carries no slicing questions: show it once for confirmation. Record each slicing choice, declined suggestions included, as a dated `Decision:` line in the container's Notes.
 
@@ -40,14 +35,14 @@ On approval, create each child under `tickets/initiative-<slug>/` (`type: initia
 {% else %}
 On approval, create each child under `tickets/initiative-<slug>/` (`type: initiative`) from `{{ workflow.initiative_ticket_template }}` with the program file in `sources:`.
 {% endif %}
-Do not invent or write a child initiative's requirements before its own discovery/PRD; when a child is taken up with open product questions, recommend John (`prd`) in a fresh chat unless the user explicitly skips. Commit; to work a child, set `core.active_initiative` to `<program-slug>/tickets/<initiative-slug>` per `workflow.md` (`tickets.py status` on the program rolls up every child).
+Do not invent or write a child initiative's requirements before its own discovery/PRD; when a child is taken up with open product questions, offer John (`prd`) unless the user explicitly skips. Commit; to work a child, set `core.active_initiative` to `<program-slug>/tickets/<initiative-slug>` per `workflow.md` (`tickets.py status` on the program rolls up every child).
 
 ## Initiative into epics
 
 Revise or drop existing epics per `board.md`; add only when the user confirms the need.
 
-- **With a `prd` Epic Map:** the split is settled — adopt one epic per entry verbatim in the map's order, using its outcome for `description` and its dependencies for `after`.
-- **Without a PRD:** enforce 1 capability = 1 epic (each something a person can see working by itself; a standalone single-story capability stays a story, never an epic, and a single-capability product stays a standalone `epic-<slug>/`; never mix `[[epic]]` and `[[entry]]` in one `tickets.toml`). Never cut rollout or pilot phases as epics — fold phased rollout into adaptive rollout/verification checks.
+- **With a `prd` Epic Map:** once approved, adopt one epic per entry verbatim in the map's order, using its outcome for `description` and its dependencies for `after`.
+- **Without an approved map:** propose independently useful deliverables. One epic can cover several related capabilities. Keep a standalone story separate from the epic list. Never mix `[[epic]]` and `[[entry]]` in one `tickets.toml`. Treat rollout or pilot phases as verification checks.
 
 Either way:
 
@@ -63,7 +58,7 @@ On approval, create each new epic under `tickets/epic-<slug>/` from `{{ workflow
 On approval, create each new epic under `tickets/epic-<slug>/` from `{{ workflow.epic_ticket_template }}`, written thin: Description, Outcome, OKRs, Invariants, Boundaries, known `Done when`, parent References, `covers`, `okrs`, `invariants`, `after`, `refined: false`, and no Requirements. Commit (on a tracker, publish) per `board.md`.
 {% endif %}
 
-Offer Winston (`bmad-agent-architect`, `arch-spine`) in a **fresh chat** when no architecture spine exists (and Sally `bmad-agent-ux-designer`, `ux-system` in a **fresh chat** for UI initiatives lacking UX). If an architecture spine is declined, shared cross-epic decisions become `story` entries (`hitl = true`) in the opening epic's `tickets.toml` with adopting epics adding `after = [{ epic = <opening>, needs = <the decision> }]`.
+If shared decisions remain open, offer Winston (`bmad-agent-architect`, `arch-spine`) or Sally (`bmad-agent-ux-designer`, `ux-system`). Preserve a declined offer. Keep unresolved dependencies visible to the affected epics.
 
 Stop here unless the user wants to refine an epic now.
 
@@ -73,27 +68,27 @@ An epic with `refined: false` has its scope agreed, not its detail; refine it on
 
 **PRD judgment gate (never a mechanical rule):** Evaluate explicitly whether the parent ticket, its companions (`prd`, `ux-*`, `arch-*`), and saved epic notes already settle how it works for users, its business rules/edge cases/failure paths, and what proves its target OKR band. Give **one clear recommendation with reasons** (never a neutral coin toss):
 
-- **Open product discovery remains (at real stakes):** stop and recommend a **fresh chat with John (`bmad-agent-pm`)** to create or update `prd-epic`, giving him the epic file, parent PRD (if any), and `<epic-folder>/prd-epic-<slug>/` (or the existing `prd-epic` run) as output. Never load John or `bmad-facilitate` inside Sofia's chat.
+- **Open product discovery remains (at real stakes):** name what needs settling. Offer John (`bmad-agent-pm`) here with the epic, parent PRD and any existing `prd-epic`. Pause only dependent decisions.
 {% if workflow.ticket_template %}
 - **Settled by parent + saved notes + companions, hobby stakes, or user explicitly skips `prd-epic`:** explain why no epic PRD is needed, derive the epic ticket via `spec.md` (recording any user skip of open questions as a dated `Decision:`), and re-read Outcome and `Done when`. Run `tickets.py trace <epic-folder>` alongside `tickets.py status`, set `refined: true` once requirements pass in the configured template's format with zero blocking open questions or conflicts, then commit (or publish) per `board.md`.
 {% else %}
 - **Settled by parent + saved notes + companions, hobby stakes, or user explicitly skips `prd-epic`:** explain why no epic PRD is needed, derive the epic ticket via `spec.md` (recording any user skip of open questions as a dated `Decision:`), and re-read Outcome and `Done when`. Run `tickets.py trace <epic-folder>` alongside `tickets.py status`, set `refined: true` once EARS Requirements pass with zero blocking open questions or conflicts, then commit (or publish) per `board.md`.
 {% endif %}
 
-**Unprompted UX & Architecture offers before slicing:** Before planning stories on any refined or unrefined epic at real stakes lacking these companions for **this epic** (a parent `ux-system` does not replace `ux-epic`, and with no prior decline recorded in Notes):
+**Before a requested split**, use existing evidence and respect prior declines. Offer help with consequential gaps:
 
-- **UI-bearing epic lacking `ux-*`:** unpromptedly offer a **fresh chat with Sally (`bmad-agent-ux-designer`, `ux-epic`)** so screen flows, states, `DESIGN.md`, `EXPERIENCE.md#<section>`, and mockups are settled before stories slice.
-- **Shared non-trivial contracts, schemas/migrations, API/event payloads, or state flows lacking `arch-*`:** unpromptedly offer a **fresh chat with Winston (`bmad-agent-architect`, `arch-epic`)** against live code when present.
+- **Unsettled interactions:** offer Sally (`bmad-agent-ux-designer`, `ux-epic`) to clarify flows, states and acceptance examples.
+- **Open contracts, migrations or state flows:** offer Winston (`bmad-agent-architect`, `arch-epic`) to check them against existing code.
 - Record any user decline as a dated `Decision:` in the epic's Notes. At hobby or personal stakes, skip unprompted specialist offers unless asked.
 
 ## Epic into stories
 
-After the epic file, read its breakdown, child tickets, `companions:`, and `unadopted_runs` (reconciling final unadopted runs via `spec.md` first). Run any unprompted UX or architecture offer above before drafting `tickets.toml`, and settle each blocking unknown per `board.md` (`unknown` on blocked entries, or spiked if requested).
+After the epic file, read its breakdown, child tickets, `companions:`, and `unadopted_runs` (reconciling final unadopted runs via `spec.md` first). Before drafting `tickets.toml`, settle each blocking unknown per `board.md` (`unknown` on blocked entries, or spiked if requested).
 
 **Story sizing and slice source:**
 
 - **With `prd-epic` `Chunky story slice map`:** adopt its story names, boundaries, verbatim `E0X-REQ-xx` / `REQ-NN` coverage, `(OKR-N)` measurements, and binding `INV-N` assignments verbatim (flagging only real code/invariant conflicts).
-- **Without a `Chunky story slice map`:** slice by cohesive end-to-end journeys sized by verifiability in one sitting and clean review/context fit. Active epics typically hold 1–3 chunky stories (no fixed quota or cap; more may mean the epic is too large), never horizontal layers or topics (a migration, endpoint, screen, validation, or isolated config). Merge slices too small to verify as a real outcome; split only when independent workflows or failure domains cannot be verified together, or promote a second capability into a new epic.
+- **Without a `Chunky story slice map`:** propose journeys that can be verified end to end. Group related changes across layers. Separate independent workflows or failure domains when they need different ownership, verification or delivery.
 - **Wide schema or API migrations (exception to no standalone migration slices):** use expand–contract slices (additive compatibility -> migrate callers -> remove old path) only when an atomic single-story migration is unsafe, ensuring each slice lands and verifies end-to-end as a standalone runnable outcome.
 - **No standalone setup or go-live stories:** fold setup and platform baselines into the first journey story that needs them, each `hitl` step onto the first story needing it, and validation, error handling, instrumentation, tests, and production delivery into the journeys they serve (deployment into the final journey story unless explicitly requested).
 - **Shared code lane:** stories touching the same code form one ordered lane; offer a closing end-to-end suite only if a test plan calls for it or the user asks.
@@ -107,12 +102,13 @@ Draft `tickets/tickets.toml` from `{{ workflow.tickets_template }}`, run the Dep
 
 With the draft, name parallel work and deferred scope. A split while planning adds an epic (folder, envelope, `[[epic]]` with `after`) and moves its `covers` ids and entries without renaming files.
 
+Detail the stories selected for immediate or parallel work, or the full set on request. Leave later entries at `refine = true` for pickup.
 {% if workflow.ticket_template %}
-**Detail every story by default (at epic inception):** Pull and refine each entry into `tickets/story-<slug>.md` from `{{ workflow.ticket_template }}` per `ticket.md` in this chat (suggesting a fresh chat if context grows heavy). Open every referenced file to confirm paths and `#section` anchors resolve.
+Pull each selected entry into `tickets/story-<slug>.md` from `{{ workflow.ticket_template }}` per `ticket.md`.
 {% else %}
-**Detail every story by default (at epic inception):** Pull and refine each entry into `tickets/story-<slug>.md` from `{{ workflow.story_ticket_template }}` per `ticket.md` in this chat (suggesting a fresh chat if context grows heavy). Write flat atomic EARS clauses, binding `INV-N`, `context:` paths, and compact I/O verification, opening every referenced file to confirm paths and `#section` anchors resolve.
+Pull each selected entry into `tickets/story-<slug>.md` from `{{ workflow.story_ticket_template }}` per `ticket.md`. Write flat atomic EARS clauses, binding `INV-N`, `context:` paths and compact I/O verification.
 {% endif %}
-The user approves each story (`refined: true`), or may opt to detail only the next story now and leave the rest as thin `refine = true` entries (which stay in `ready_to_refine`, not `ready_to_start`, until detailed at pickup).
+Open each referenced file to confirm paths and `#section` anchors resolve. Mark each approved story `refined: true`.
 
 {% if workflow.ticket_template %}
 Re-run the Set check in `validate.md`, `tickets.py status`, and `tickets.py trace <epic-folder>` across the approved story set so every epic requirement, invariant, and `(OKR-N)` measurement passes with zero gaps and results satisfy `Done when`.
@@ -121,7 +117,7 @@ Re-run the Set check in `validate.md`, `tickets.py status`, and `tickets.py trac
 {% endif %}
 Then repoint any `blocks` entries waiting on this epic to the exact entry, clear any `unpinned_after`, `undeclared_after`, or `order_conflict`, and commit — or on a tracker, offer to publish **after** the stories are approved (`board.md`) so each story is sent once and complete.
 
-Report the `ready_to_start` approved stories (and any `ready_to_refine` stories left thin), inviting the user to start a fresh chat for `bmad-agent-dev`.
+Run `tickets.py next <epic-folder>` (for trackers sync first and add `--synced` per `board.md`). Report actual groups, including `blocked` with unmet prerequisites. Offer to refine `ready_to_refine` here or continue on `ready_to_start` with `bmad-agent-dev`.
 
 ## Re-slicing
 
