@@ -1,5 +1,6 @@
 """Installed guidance through the public entry points, without a live session."""
 
+import io
 import json
 import os
 import shutil
@@ -8,11 +9,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[3] / "skills/core-tools/bmad/scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import bmod_utils  # noqa: E402
+import render_skill  # noqa: E402
 
 
 def write(path, text):
@@ -240,6 +243,18 @@ class ModuleGuidanceTests(unittest.TestCase):
         repair = self.cli(*args)
         self.assertIn("Repair", repair)
         self.assertIn("# Alice", repair)
+
+    def test_in_memory_asset_preserves_line_breaks_on_windows_stdout(self):
+        asset = self.skill / "assets/raw.toml"
+        asset.parent.mkdir()
+        asset.write_bytes(b"key = 1\r\nnext = 2\r\n")
+        argv = ["render_skill.py", "--project-root", str(self.project), "--root", str(self.root)]
+        argv.extend(map(str, self.render[1:]))
+        argv.extend(["--in-memory", "--section", "assets/raw.toml"])
+        output = io.StringIO(newline="\r\n")
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(sys, "stdout", output):
+            self.assertEqual(render_skill.main(), 0)
+        self.assertEqual(output.getvalue(), "key = 1\r\nnext = 2\r\n")
 
     def test_in_memory_assets_require_a_text_file_in_assets(self):
         args = (*self.render, "--in-memory", "--section")

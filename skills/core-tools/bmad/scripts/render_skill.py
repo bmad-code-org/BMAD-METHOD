@@ -1059,7 +1059,8 @@ def main() -> int:
                     asset = _load_assets(skill_dir.resolve(), only=name).get(name)
                     if asset is None or b"\0" in asset:
                         raise RenderError("unknown rendered section or non-text asset")
-                    section = asset.decode("utf-8-sig")
+                    # Windows stdout translates LF to CRLF, so feed it one LF per line break.
+                    section = asset.decode("utf-8-sig").replace("\r\n", "\n")
                 sys.stdout.write(section)
                 return 0
             workflow = entry.documents["workflow.md"]
