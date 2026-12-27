@@ -59,7 +59,7 @@ For a conversation, `knowledge.py --digest --activate --skill <agent-folder>` co
 
 Plain skills use `resolve_customization.py --with-guidance` with the same roots. One call returns customization, languages, the selected work and any `activation.module_guidance`. Add `--config-key modules.<code>.<key>` for additional settings.
 
-`render_skill.py --require-version 5` includes guidance and [personal preferences](configuration.md#personal-working-preferences) automatically in the printed workflow. Treat the response as private. Only the workflow itself goes into a snapshot. For advice, add `--in-memory` to avoid creating a snapshot. Follow a `rendered://` link by repeating the same command with `--section references/example.md` using the relative path after the skill name. Refresh older helpers through `bmad setup`.
+`render_skill.py --require-version 5` includes guidance and [personal preferences](configuration.md#personal-working-preferences) automatically in the printed workflow. Treat the response as private. Only the workflow itself goes into a snapshot. For advice, add `--in-memory` to avoid creating a snapshot. With renderer version 6, pass the whole `rendered://` link to `--section` or use a relative path such as `references/example.md`. This also works for text assets, including TOML templates. Refresh older helpers through `bmad setup`.
 
 During a handoff, pass `--known-guidance <id>` only while the caller still has the full text in context. A match omits the body. A change of module, source, version or content returns fresh text. Start a new conversation without an ID.
 

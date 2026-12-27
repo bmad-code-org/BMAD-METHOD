@@ -23,7 +23,7 @@ The PRD is the product contract the organization owns. [John](../agents/john-pm.
 
 - [Sally](../agents/sally-ux-designer.md) (`bmad-agent-ux-designer`) writes `DESIGN.md` and `EXPERIENCE.md` beside the PRD for shared product UX, and adds epic-level `EXPERIENCE.md` (plus local `DESIGN.md` overrides only when needed) for specific epics.
 - [Winston](../agents/winston-architect.md) (`bmad-agent-architect`) writes the shared architecture: the technical decisions that keep independently built epics compatible.
-- Sofia writes the initiative's requirements from the PRD and slices thin epic outlines in build order. When an epic is next up to build, Sofia runs epic inception (expanding the epic just in time, recommending fresh chats with John, Sally, or Winston if epic-level product, UX, or architecture detail is missing, slicing ordered stories with refined story files, and publishing the approved set to your tracker).
+- Sofia writes the initiative's requirements from the PRD and slices thin epic outlines in build order. When an epic is next up to build, Sofia runs epic inception (expanding the epic just in time, offering to bring in John, Sally, or Winston if epic-level product, UX, or architecture detail is missing, ordering stories, detailing immediate and parallel work, and publishing to your tracker on request).
 - Sofia tracks each story's status alongside its local result file (or legacy build plan).
 
 Nothing downstream reinterprets the PRD silently. If a story or epic needs a product answer the PRD does not cover, add the answer to the PRD first and re-run Sofia afterward. If the PRD and a ticket's requirements ever disagree, Sofia flags the contradiction so you decide how to reconcile them.
@@ -87,7 +87,7 @@ Requirements will change during delivery. Route every mid-flight change through 
 
 1. Ask John to update the PRD with the new requirement or constraint. He highlights any conflicts with earlier decisions before editing the file.
 2. Tell Sofia what changed. She maps the epics, stories, and linked documents it touches, and you decide the scope.
-3. If UX designs or architecture no longer hold, she lists fresh chats in order, Sally then Winston, with a ready-to-paste brief for each, and waits for those updates.
+3. If UX designs or architecture no longer hold, she offers the relevant specialist in the same conversation and pauses only work that depends on those updates.
 4. Sofia then updates the affected requirements with their IDs kept stable, re-slices the unstarted stories in each affected epic, and lists which stories are now stale. Unaffected stories, completed plans, and build history stay as they are.
 
 ## What You Get

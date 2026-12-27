@@ -14,7 +14,7 @@ Identify the decision, the target skill or install, and the evidence that could 
 In a trusted project with `_bmad/` and local access, use the following settings before replying. Keep private preferences out of test cases and reports.
 
 ```text
-uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow
+uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow.icon --key workflow.reports_folder
 ```
 
 Apply the returned languages and guidance.
@@ -30,7 +30,7 @@ Find `{project-root}` by walking up to `_bmad/`, falling back in linked worktree
 
 If project helpers are missing or outdated, offer `bmad` setup and retry. Install core first if needed from `github:bmad-code-org/BMAD-METHOD/skills/core-tools`. Expand `{skill-path}` and `{output_folder}` in `workflow.reports_folder`. For a matrix with a skill-relative default or customization output inside the subject, use `{project-root}/.eval-results`. Honor explicit external paths. Standalone runs skip project setup, use `--harness <json>` and default to `~/bmad-evals`.
 
-Use `workflow.harness` or repeat `--harness-name <name>` for named entries. For missing commands read `references/harness.md`, prove one case after confirmation and record through `bmad-customize`. Non-interactive runs require a recorded harness. If missing, show the required table and stop.
+For approval preview only the chosen command with `uv run "{skill-root}/scripts/eval_common.py" --project-root "{project-root}"`. Pass the selected `--harness <json>` or repeat the preview per `--harness-name <name>`. Leave environment values to the runner. For missing commands read `references/harness.md`, prove one case after confirmation and record through `bmad-customize`. Non-interactive runs require a recorded harness. If missing, show the required table and stop.
 
 Before any live call, including a proof, confirm the target, cases, modes, repetitions, output, commands and cost with the user unless explicitly running non-interactively. Warn that permission prompts are bypassed and there is no sandbox unless the command supplies one. Keep runs private, agree on retention before capturing personal settings and inspect artifacts before sharing.
 

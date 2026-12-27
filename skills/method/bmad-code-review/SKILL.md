@@ -17,5 +17,5 @@ uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root 
   - `workflow.interactive=false` when clearly unattended (`non-interactive`, `auto`, `unattended`, `headless`, `-H`, `--headless`, bot, CI job, workflow, or asked not to prompt; omit when in doubt)
   - `workflow.fixes=apply|handoff` (`no-code`, `read-only`, `report`, `report-only`, `just review`, `don't fix`, `don't edit`, or `post to PR` map to `handoff`; `fix`, `apply`, or `patch` map to `apply`; when setting `interactive=false` from an inline prompt keyword or targeting a PR without an explicit fix request or configured pipeline, pass `workflow.fixes=handoff` so ad-hoc runs never edit code unasked)
 - Follow the printed workflow and guidance. On `HALT: <reason>`, report the reason and stop.
-- If the script is missing or halts over `--require-version`, offer to invoke the `bmad` skill to set up or update BMad, then re-run (install `bmad` first if absent).
+- If the script is missing or reports an unsupported version or startup flag (including `--known-guidance`), offer to invoke the `bmad` skill to set up or update BMad, then re-run (install `bmad` first if absent).
 - On any other failure, report the output and stop rather than running workflow source directly.

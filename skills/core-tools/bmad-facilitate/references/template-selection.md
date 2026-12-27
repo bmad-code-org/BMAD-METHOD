@@ -36,7 +36,7 @@ Before advising on a choice, apply each relevant candidate’s `guidance_module`
 
 Honor a deliberate choice even outside the caller’s offerings. Omit the agent filter when necessary. A comparison ends with advice.
 
-For a requested document with several variants, use the smallest one that covers the facts. If scope is unclear, ask about the work in the person’s terms. Once a variant fits, follow its capture setting and the user’s limits without asking them to confirm the template.
+For a requested document with several variants, use the smallest one that covers the facts and respects the requested structure. A document name alone leaves the variant open. If every variant imposes a structure the person declined, use **No fit**. If scope is unclear, ask about the work in the person’s terms. Once a variant fits, follow its capture setting and the user’s limits without asking them to confirm the template.
 
 **No fit.** Stay in the caller’s voice and keep working together. Follow the person’s question or produce the requested result within scope. Leave out template roles, progress and output defaults. No substitute selection is needed.
 

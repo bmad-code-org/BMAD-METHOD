@@ -64,4 +64,4 @@ Offer once — never run unasked or repeat if declined — a full review (`modes
 
 On yes to an eval, invoke the `bmad-eval` skill with every built or changed file and any pain points already raised, so it aligns across the whole skill and confirms a compact coverage plan before writing `cases.json` or `triggers.json`. Confirm any resulting description revision before applying (adjusting contexts and anchors, never pasting failed queries verbatim).
 
-When `{reports_folder}/bmod-<code>-build/plan.md` exists (recover `{reports_folder}` via `SKILL.md` activation steps 1 and 5 if it left context), mark this member built there, verify the record with `check_skill.py`, and offer the next member in build order.
+When `{reports_folder}/bmod-<code>-build/plan.md` exists (recover `{reports_folder}` using the customization and reports folder instructions in `SKILL.md` if it left context), mark this member built there, verify the record with `check_skill.py`, and offer the next member in build order.

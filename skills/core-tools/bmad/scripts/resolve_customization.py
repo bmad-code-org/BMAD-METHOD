@@ -22,6 +22,7 @@ try:
         find_project_root,
         has_matching_custom_rule,
         load_customization_for_roots,
+        load_toml,
         worktree_fallback_custom_file_path,
     )
 except ModuleNotFoundError as error:
@@ -185,7 +186,19 @@ def main() -> int:
             report = check_customization(roots, skill_dir)
             write_json_stdout(report)
             return 0 if report["ok"] else 1
-        merged = load_customization_for_roots(roots, skill_dir)
+        defaults = skill_dir / "customize.toml"
+        if args.with_guidance and not defaults.exists():
+            merged = {}
+        else:
+            try:
+                merged = load_customization_for_roots(roots, skill_dir)
+            except ConfigError:
+                if not args.with_guidance:
+                    raise
+                merged = load_toml(defaults, required=True)
+                sys.stderr.write(
+                    f"Using shipped defaults for {skill_dir.name}. Skipped its overrides. Run --check for details.\n"
+                )
         if args.with_guidance:
             guidance = activation_guidance(Path(args.skill).absolute(), roots, tuple(args.root), args.known_guidance)
             settings = activation_config(roots, tuple(args.root), args.config_key)

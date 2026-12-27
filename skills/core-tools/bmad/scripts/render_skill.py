@@ -56,7 +56,7 @@ class _ArgumentParser(argparse.ArgumentParser):
 _PARAMETER = r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*"
 # Bump when a skill comes to depend on new renderer behavior, and raise the
 # `--require-version` its SKILL.md passes, so a stale project copy halts.
-RENDERER_VERSION = 5
+RENDERER_VERSION = 6
 _WINDOWS = os.name == "nt"
 # MAX_PATH (260) less the 12 characters Windows keeps free when it creates a folder.
 _WINDOWS_PATH_LIMIT = 248
@@ -228,10 +228,25 @@ def _require_keyed_tables(value: Any, label: str, key: str) -> list[dict[str, st
     return result
 
 
+def _standalone_guide(skill_dir: Path) -> Path | None:
+    """A combined skill and module ships its guide next to its workflow."""
+    from bmod_utils import guidance_path
+
+    manifest = skill_dir / "bmod.toml"
+    try:
+        record = load_toml(manifest).get("bmod")
+        relative = guidance_path(record, manifest) if isinstance(record, dict) else None
+    except (ConfigError, ValueError):
+        # Discovery and activation report invalid declarations.
+        return None
+    return (skill_dir / relative).resolve() if relative else None
+
+
 def _load_sources(skill_dir: Path) -> dict[str, str]:
+    guide = _standalone_guide(skill_dir)
     sources: dict[str, str] = {}
     for candidate in sorted(skill_dir.rglob("*.md")):
-        if candidate.name == "SKILL.md":
+        if candidate.name == "SKILL.md" or (guide and candidate.resolve() == guide):
             continue
         name = candidate.relative_to(skill_dir).as_posix()
         if name.startswith(".eval-results/"):
@@ -250,16 +265,19 @@ def _load_sources(skill_dir: Path) -> dict[str, str]:
     return sources
 
 
-def _load_assets(skill_dir: Path) -> dict[str, bytes]:
+def _load_assets(skill_dir: Path, only: str | None = None) -> dict[str, bytes]:
     """Non-Markdown files under assets/ are copied into the generation unchanged, so a
     customization value's `{skill-root}` (bound to the generation) reaches them too."""
     assets: dict[str, bytes] = {}
+    guide = _standalone_guide(skill_dir)
     for candidate in sorted((skill_dir / "assets").rglob("*")):
-        if candidate.suffix == ".md" or not candidate.is_file():
+        if candidate.suffix == ".md" or (guide and candidate.resolve() == guide) or not candidate.is_file():
             continue
         name = candidate.relative_to(skill_dir).as_posix()
+        if only is not None and name != only:
+            continue
         path = candidate.resolve(strict=True)
-        if not path.is_relative_to(skill_dir):
+        if not path.is_relative_to(skill_dir / "assets" if only is not None else skill_dir):
             raise RenderError(f"render asset escapes skill directory: {name}")
         try:
             assets[name] = path.read_bytes()
@@ -959,7 +977,7 @@ def _conversation(workflow: str, guidance: dict, entry: Path | _InMemory) -> str
     if isinstance(entry, _InMemory):
         blocks.append("## Selected work\n\n" + json.dumps(entry.selected, ensure_ascii=False))
         blocks.append(
-            "For rendered:// links repeat this command with --section and the relative path after the skill name. "
+            "For rendered:// links repeat this command with --section followed by the full link or the relative path after the skill name. "
             "Use the requested records and continue the user's task within their recording limits."
         )
     if not blocks:
@@ -982,7 +1000,7 @@ def main() -> int:
     parser.add_argument(
         "--in-memory", action="store_true", help="print rendered instructions without writing a snapshot"
     )
-    parser.add_argument("--section", help="relative rendered Markdown source to read with --in-memory")
+    parser.add_argument("--section", help="relative rendered document or UTF-8 asset to read with --in-memory")
     parser.add_argument("--known-guidance", help="ID of module text still present in this conversation")
     parser.add_argument(
         "--require-version",
@@ -1034,10 +1052,15 @@ def main() -> int:
             in_memory=args.in_memory,
         )
         if isinstance(entry, _InMemory):
-            if args.section is not None and args.section != "workflow.md":
-                if args.section not in entry.documents:
-                    raise RenderError("unknown rendered section")
-                sys.stdout.write(entry.documents[args.section])
+            name = (args.section or "").removeprefix(f"rendered://{skill_dir.resolve().name}/")
+            if args.section is not None and name != "workflow.md":
+                section = entry.documents.get(name)
+                if section is None:
+                    asset = _load_assets(skill_dir.resolve(), only=name).get(name)
+                    if asset is None or b"\0" in asset:
+                        raise RenderError("unknown rendered section or non-text asset")
+                    section = asset.decode("utf-8-sig")
+                sys.stdout.write(section)
                 return 0
             workflow = entry.documents["workflow.md"]
         else:

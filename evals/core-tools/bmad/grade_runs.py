@@ -249,6 +249,31 @@ def _read_path_text(tc: dict[str, object]) -> str:
     return ""
 
 
+def _command_segments(command: str) -> list[str]:
+    try:
+        wrapper = shlex.split(command, posix=False)
+    except ValueError:
+        wrapper = []
+    if len(wrapper) == 3 and wrapper[1] in ("-c", "-lc") and Path(wrapper[0]).name in {"sh", "bash", "zsh"}:
+        command = wrapper[2]
+        if len(command) > 1 and command[0] in "'\"" and command[-1] == command[0]:
+            command = command[1:-1]
+    return re.split(r"(?:&&|\|\||;|\n)", command)
+
+
+def _targeted_guidance(segment: str) -> bool:
+    try:
+        words = [word.strip("'\"") for word in shlex.split(segment, posix=False)]
+    except ValueError:
+        return False
+    return (
+        any(word.replace("\\", "/").split("/")[-1] == "knowledge.py" for word in words)
+        and "--guidance" in words
+        and any(word == "--module" or word.startswith("--module=") for word in words)
+        and not {"--digest", "--search"}.intersection(words)
+    )
+
+
 def grade_deterministic_expectation(
     text: str,
     summary: dict[str, object],
@@ -269,7 +294,7 @@ def grade_deterministic_expectation(
         for idx, cmd, out_preview, has_digest_end in cmds:
             if "knowledge.py" not in cmd:
                 continue
-            for seg in re.split(r"(?:&&|\|\||;|\n)", cmd):
+            for seg in _command_segments(cmd):
                 if "knowledge.py" in seg and "--digest" in seg:
                     seg_clean = seg.strip()
                     digest_cmds.append((idx, seg_clean))
@@ -311,8 +336,7 @@ def grade_deterministic_expectation(
         if m:
             cap = int(m.group(1))
             if "one targeted --guidance" in text and any(
-                "knowledge.py" in cmd and "--guidance" in cmd and "--module" in cmd and "--digest" not in cmd
-                for _, cmd, _, _ in cmds
+                _targeted_guidance(seg) for _, cmd, _, _ in cmds for seg in _command_segments(cmd)
             ):
                 cap += 1
             if len(tool_calls) > cap:
@@ -847,7 +871,6 @@ def _resolve_backend(
 
 
 def main(argv: list[str] | None = None) -> int:
-    _ = shlex  # retained for optional command debugging extensions
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", action="append", required=True, type=Path, help="Run directory to grade")
     parser.add_argument("--harness", type=Path, default=None, help="Explicit Tier-2 judge harness JSON file")

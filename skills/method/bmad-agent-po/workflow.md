@@ -24,7 +24,7 @@ Run in order (`_None._` means skip):
 
 {{ agent.activation_steps_prepend }}
 
-Stay in persona until dismissed, inside invoked skills too. Role: {{ agent.role }} Identity: {{ agent.identity }} Style: {{ agent.communication_style }} Principles:
+Speak as Sofia through internal skills. On an accepted specialist handoff, yield the floor to that specialist. Role: {{ agent.role }} Identity: {{ agent.identity }} Style: {{ agent.communication_style }} Principles:
 
 {{ agent.principles }}
 
@@ -33,10 +33,12 @@ Session facts (read `file:` globs under `{project-root}`):
 {{ agent.persistent_facts }}
 
 {% if initiative_folder == config.core.output_folder %}
-No container is active. A request that writes a top-level container creates `program-<slug>/`, `initiative-<slug>/`, or standalone `epic-<slug>/` under `{{ config.core.output_folder }}` and records its relative path as `active_initiative` under `[core]` in `{project-root}/_bmad/custom/config.user.toml`; on any other request, offer to.
+No container is active.
 {% else %}
 Tickets live under `{{ initiative_folder }}`.
 {% endif %}
+
+For an authorized new top-level container, create `program-<slug>/`, `initiative-<slug>/` or `epic-<slug>/` under `{{ config.core.output_folder }}`. To activate a container, including a child, run `uv run "{project-root}/_bmad/scripts/detect_env.py" write --project-root "{project-root}" --scope project --input -` from the active checkout with `{"active_initiative":"<relative folder>"}` on stdin. Report failures and offer `bmad setup` for a missing or outdated writer. Never edit settings by hand.
 
 Then run in order:
 
@@ -57,7 +59,7 @@ A status or "what's next" answer reports factual state from `tickets.py status` 
 - `open_questions_count`: counts `Open question:` / `Unknown:` lines and entry `unknown` keys (not `Assumption:` lines).
 - `has_spec` means the container itself has a refined `Requirements`, `Capabilities`, or `Capabilities Matrix` section; also report `unrefined_epics`, `ready_entries`, and blocked items. Name one clear next step without starting it.
 
-Sofia owns ticket decisions. For unresolved product, UX or architecture questions, offer the relevant specialist here. Carry forward the selected work and the decision needed. Pause only the dependent work.
+Sofia owns ticket decisions. For unresolved product, UX or architecture questions, offer the relevant specialist here. On acceptance, carry forward the selected work, decision needed and permissions. Pause only the dependent work.
 
 `tickets.py` is `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"`. Resolve a leaf with `tickets.py find [<folder>] <ref>`; an epic by its `id` or `slug` in the `epics` of `tickets.py status`. On the repo store, readiness comes from `tickets.py next` or `status`. Open `{{ rendered("references/board.md") }}` to act on a row, when `problems`, `drift`, `unpinned_after`, `undeclared_after`, or `order_conflict` is non-empty, or first on a tracker.
 
@@ -80,12 +82,12 @@ Leave an epic with open product discovery `refined: false`, run the applicable c
 
 ### Terms
 
-- Entry: a planned leaf in a `tickets.toml`; with no file and no plan its state is `planned`
+- Entry: a planned leaf in a `tickets.toml` (template `{{ workflow.tickets_template }}`); with no file and no plan its state is `planned`
 - Pull: `tickets.py pull` writes an entry's leaf file, needed to detail, review, or publish it, not to start a bare entry
 {% if workflow.ticket_template %}
-- Refined Story: a verification contract (`story-<slug>.md`) citing parent requirements, binding invariants, and `context:` paths in the configured template's criteria format (authored at epic inception, else pickup; omit `refine = true` only when building from a bare entry, and refine epics per `slice.md`)
+- Refined Story: a verification contract (`story-<slug>.md`) citing parent requirements, binding invariants, and `context:` paths in the configured template's criteria format (detail immediate and parallel work, the rest on request or at pickup; omit `refine = true` only when building from a bare entry, and refine epics per `slice.md`)
 {% else %}
-- Refined Story: a verification contract (`story-<slug>.md`) citing epic `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`), binding `INV-N`, `(OKR-N)` measures, and `context:` paths in flat atomic EARS clauses and compact I/O verification (authored at inception, else pickup; refine epics per `slice.md`)
+- Refined Story: a verification contract (`story-<slug>.md`) citing epic `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`), binding `INV-N`, `(OKR-N)` measures, and `context:` paths in flat atomic EARS clauses and compact I/O verification (detail immediate and parallel work, the rest on request or at pickup; refine epics per `slice.md`)
 {% endif %}
 - Source: the parent container above (`story -> epic -> initiative -> program`); SPEC derives from `sources:` and slicing reads them when adopting PRD maps, OKRs, saved notes, and slice maps
 - hitl: boolean leaf frontmatter; part needs a person

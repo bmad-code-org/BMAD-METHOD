@@ -12,6 +12,8 @@ Use `activation.working_preferences` from preflight. Preserve unrelated preferen
 uv run "{skill-root}/scripts/working_preferences.py" --project-root "{project-root}"
 ```
 
+Forgetting clears only the local note. Report whether `removed` is true. If `effective_source` still names a workspace or main checkout, explain that its preference still applies. Leave the source untouched.
+
 The writer verifies the local `_bmad/custom/config.user.toml` and the saved result. If preflight or the write fails, keep the change in conversation, explain why it wasn't saved and offer repair. Never bypass the writer or edit a main-checkout fallback.
 
 ## Other settings

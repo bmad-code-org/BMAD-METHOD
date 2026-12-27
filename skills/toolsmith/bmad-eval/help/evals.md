@@ -9,6 +9,8 @@ related: [bmad-eval/eval-best-practices, toolsmith/modes-and-approaches, toolsmi
 
 Use `bmad-eval` to design tests, compare skill behavior or grade results. Inspect an override locally before running a comparison.
 
+Before a live run, BMad previews the selected command with `scripts/eval_common.py`. The preview leaves environment values private and creates no run folder.
+
 ## The six modes
 
 | Mode | Question answered | Use when |

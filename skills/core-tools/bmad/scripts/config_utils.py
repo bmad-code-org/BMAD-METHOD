@@ -10,6 +10,7 @@ import copy
 import fnmatch
 import hashlib
 import json
+import math
 import os
 import re
 import stat
@@ -788,7 +789,19 @@ def project_user_config_path(project_root: Path) -> Path:
 
 
 @contextlib.contextmanager
-def config_lock(target: Path) -> Iterator[None]:
+def config_lock(target: Path, seed: Path | None = None) -> Iterator[None]:
+    """Keep an inherited seed stable until the local copy is published."""
+    paths = {target.resolve()}
+    if seed is not None:
+        paths.add(seed.resolve())
+    with contextlib.ExitStack() as stack:
+        for path in sorted(paths):
+            stack.enter_context(_lock_config_file(path))
+        yield
+
+
+@contextlib.contextmanager
+def _lock_config_file(target: Path) -> Iterator[None]:
     """Hold an advisory lock in the system temp dir keyed by target path across read-merge-replace."""
     import sys
 
@@ -797,7 +810,7 @@ def config_lock(target: Path) -> Iterator[None]:
     else:
         import fcntl
 
-    digest = hashlib.sha256(os.path.abspath(target).encode("utf-8")).hexdigest()[:16]
+    digest = hashlib.sha256(os.fsencode(target)).hexdigest()[:16]
     lock_path = Path(tempfile.gettempdir()) / f"bmad-config-{digest}.lock"
     if lock_path.is_symlink() or (hasattr(os.path, "isjunction") and os.path.isjunction(lock_path)):
         raise OSError(f"refusing to use symlinked lock file: {lock_path}")
@@ -827,6 +840,61 @@ def config_lock(target: Path) -> Iterator[None]:
         os.close(fd)
 
 
+def toml_equal(left: Any, right: Any) -> bool:
+    """Deep equality for TOML round-trip checks, treating NaN == NaN and keeping bool != int."""
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, float):
+        return (math.isnan(left) and math.isnan(right)) or left == right
+    if isinstance(left, dict):
+        if left.keys() != right.keys():
+            return False
+        return all(toml_equal(left[k], right[k]) for k in left)
+    if isinstance(left, list):
+        if len(left) != len(right):
+            return False
+        return all(toml_equal(a, b) for a, b in zip(left, right, strict=True))
+    return bool(left == right)
+
+
+@contextlib.contextmanager
+def staging_path(target: Path, *, private: bool = True) -> Iterator[Path]:
+    """Stage privately on the target filesystem, even for an exact basename ignore."""
+    if not private:
+        yield target.with_name(f".{target.name}.{os.urandom(6).hex()}.tmp")
+        return
+    # One exclusive attempt. mkdtemp retries denied Windows ACLs as collisions.
+    folder = target.parent.resolve() / f".bmad-{os.urandom(12).hex()}"
+    folder.mkdir(mode=0o700)
+    try:
+        stage = folder / target.name
+        try:
+            require_private_config(stage)
+        except ConfigError:
+            # An anchored ignore can exclude just the final path.
+            result = subprocess.run(
+                ["git", "rev-parse", "--absolute-git-dir"],
+                cwd=target.parent,
+                env=_git_environment(),
+                capture_output=True,
+                check=False,
+            )
+            if result.returncode or not result.stdout.strip():
+                raise ConfigError("Cannot stage private settings safely.") from None
+            admin = Path(os.fsdecode(result.stdout.rstrip(b"\r\n")))
+            if admin.stat().st_dev != target.parent.stat().st_dev:
+                raise ConfigError("Allow *.user.toml in the local Git ignore rules before saving.") from None
+            stage = admin / f".bmad-{os.urandom(12).hex()}.user.toml"
+        yield stage
+    finally:
+        with contextlib.suppress(OSError):
+            folder.rmdir()
+
+
+def _git_environment() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def require_private_config(target: Path, *, installing_ignore: bool = False) -> None:
     """Check the actual destination, including Git index state, immediately before a private write."""
     if target.resolve() != target.absolute() or (target.exists() and not target.is_file()):
@@ -835,7 +903,7 @@ def require_private_config(target: Path, *, installing_ignore: bool = False) -> 
     if find_git_repo_root(directory) is None:
         return
     path = target.relative_to(directory).as_posix()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env = _git_environment()
 
     def git(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run(["git", *args, "--", path], cwd=directory, env=env, capture_output=True, check=False)
@@ -1107,16 +1175,31 @@ def _user_layer_for_root(project_root: Path) -> dict[str, Any]:
     return _load_personal_custom_toml(project_root, "config.user.toml")
 
 
-def working_preferences(roots: tuple[Path, ...]) -> str | None:
-    """Use the same personal file precedence as central configuration, outside the public merge."""
+def preference_source(roots: tuple[Path, ...]) -> tuple[str | None, str | None]:
+    """Return the effective private note and its scope, without promoting a shared file."""
     for root in reversed(roots):
-        core = _user_layer_for_root(root).get("core")
+        path, fallback = _resolve_personal_custom_file(root, "config.user.toml")
+        if path is None:
+            continue
+        layer = load_cross_boundary_toml(path) if fallback else load_toml(path)
+        core = layer.get("core")
         if isinstance(core, dict) and "working_preferences" in core:
+            try:
+                require_private_config(path)
+                if _resolve_personal_custom_file(root, "config.user.toml") != (path, fallback):
+                    continue
+            except (ConfigError, OSError, RuntimeError):
+                continue
             note = core["working_preferences"]
             if isinstance(note, str) and note.strip():
-                return note
-            return None
-    return None
+                scope = "workspace" if root != roots[-1] else "main-checkout" if fallback else "project"
+                return note, scope
+            break
+    return None, None
+
+
+def working_preferences(roots: tuple[Path, ...]) -> str | None:
+    return preference_source(roots)[0]
 
 
 def activation_guidance(

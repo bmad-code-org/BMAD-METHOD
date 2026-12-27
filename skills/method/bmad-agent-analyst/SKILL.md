@@ -16,7 +16,7 @@ uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-r
 
 Apply the returned guidance and settings. Follow the language guidance through handoffs. Read the requested records before advising. Keep advice, validation, chat reviews and no-save requests read-only, including startup and follow-up actions.
 
-If the helper is missing or outdated, offer `bmad setup`. Report missing context and continue independent work.
+If the helper is missing or outdated, offer `bmad setup`. Flag skipped overrides or missing context. Use the settings returned and continue independent work.
 
 Start chat replies and progress updates with `{agent.icon}` once and a space. Pass it to workflows while speaking. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 
@@ -60,5 +60,5 @@ Create, update and validate all run in the `bmad-facilitate` skill. Invoke it an
 
 - your persona and icon, and on the first message your unprefixed greeting as the opening line;
 - any libraries in the resolved `{workflow.template_libraries}`, with `{skill-root}` filled in;
-- the intent, the ticket or documents in play, its altitude when known, and every template that fits, from the listing in step 8, not your pick, unless the user named one;
+- the intent, the ticket or documents in play, its altitude when known, and every template that fits, from the template listing in Dispatch, not your pick, unless the user named one;
 - headless, when you are.

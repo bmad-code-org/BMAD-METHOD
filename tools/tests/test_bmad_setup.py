@@ -4081,8 +4081,7 @@ class BmadRootTests(unittest.TestCase):
         self.assertEqual(report["duplicate_skills"], [])
 
     def test_a_skill_a_shadowed_global_module_still_ships_is_not_retired_there(self):
-        # An older global copy of the module still ships alpha-old; the newer project copy retired it.
-        write_bmod(self.global_skills, "bmod-alpha", "alpha", skills=("alpha-skill", "alpha-old"), version="1.0.0")
+        # An older global copy still ships alpha-old, even if its guidance needs repair.
         write_skill(self.global_skills, "alpha-skill", "bmod-alpha")
         write_skill(self.global_skills, "alpha-old", "bmod-alpha")
         write_bmod(self.project_skills, "bmod-alpha", "alpha", skills=("alpha-skill",), version="2.0.0")
@@ -4091,10 +4090,19 @@ class BmadRootTests(unittest.TestCase):
         write_skill(self.project_skills, "alpha-old", "bmod-alpha")
         roots = ("--root", str(self.project_skills), "--root", str(self.global_skills))
 
-        status = setup_report(self, self.project, self.skill, *roots, "--status")
-        (retired,) = [entry for entry in status["retired_skills"] if entry["skill"] == "alpha-old"]
-        self.assertEqual(retired["paths"], [".claude/skills/alpha-old"])
-        self.assertFalse(retired["global"])
+        for extra in ({}, {"guidance": "../invalid.md"}):
+            write_bmod(
+                self.global_skills,
+                "bmod-alpha",
+                "alpha",
+                skills=("alpha-skill", "alpha-old"),
+                version="1.0.0",
+                extra_fields=extra,
+            )
+            status = setup_report(self, self.project, self.skill, *roots, "--status")
+            (retired,) = [entry for entry in status["retired_skills"] if entry["skill"] == "alpha-old"]
+            self.assertEqual(retired["paths"], [".claude/skills/alpha-old"])
+            self.assertFalse(retired["global"])
 
         removal = setup_report(self, self.project, self.skill, *roots, "--remove-retired", "alpha-old")
         self.assertEqual(removal["removed"], [".claude/skills/alpha-old"])

@@ -102,7 +102,7 @@ Draft `tickets/tickets.toml` from `{{ workflow.tickets_template }}`, run the Dep
 
 With the draft, name parallel work and deferred scope. A split while planning adds an epic (folder, envelope, `[[epic]]` with `after`) and moves its `covers` ids and entries without renaming files.
 
-Detail the stories selected for immediate or parallel work, or the full set on request. Leave later entries at `refine = true` for pickup (`ready_to_refine`).
+Detail the stories selected for immediate or parallel work, or the full set on request. Leave later entries at `refine = true` for pickup.
 {% if workflow.ticket_template %}
 Pull each selected entry into `tickets/story-<slug>.md` from `{{ workflow.ticket_template }}` per `ticket.md`.
 {% else %}
@@ -117,7 +117,7 @@ Re-run the Set check in `validate.md`, `tickets.py status`, and `tickets.py trac
 {% endif %}
 Then repoint any `blocks` entries waiting on this epic to the exact entry, clear any `unpinned_after`, `undeclared_after`, or `order_conflict`, and commit — or on a tracker, offer to publish **after** the stories are approved (`board.md`) so each story is sent once and complete.
 
-Report the `ready_to_start` approved stories (and any `ready_to_refine` stories left thin), offering to continue here with `bmad-agent-dev`.
+Run `tickets.py next <epic-folder>` (for trackers sync first and add `--synced` per `board.md`). Report actual groups, including `blocked` with unmet prerequisites. Offer to refine `ready_to_refine` here or continue on `ready_to_start` with `bmad-agent-dev`.
 
 ## Re-slicing
 

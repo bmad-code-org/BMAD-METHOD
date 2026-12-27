@@ -128,6 +128,44 @@ class EnvIsolationTest(unittest.TestCase):
 
 
 class EachHarnessTest(unittest.TestCase):
+    def test_preview_uses_exact_name_without_disclosing_environment_or_creating_a_run(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp)
+            scripts = project / "_bmad/scripts"
+            scripts.mkdir(parents=True)
+            core = SCRIPTS_DIR.parents[1].parent / "core-tools/bmad/scripts"
+            for name in ("config_utils.py", "resolve_customization.py", "bmod_utils.py"):
+                (scripts / name).write_bytes((core / name).read_bytes())
+            (project / "_bmad/config.toml").write_text("[core]\n")
+            custom = project / "_bmad/custom"
+            custom.mkdir()
+            (custom / "bmad-eval.user.toml").write_text(
+                '[workflow.harnesses."model-2.1"]\ncommand=["runner","{prompt}"]\nenv={TOKEN="Private"}\n'
+                '[workflow.harnesses.model-2.1]\ncommand=["other","{prompt}"]\n'
+            )
+            env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+            before = set(project.rglob("*"))
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    SCRIPTS_DIR / "eval_common.py",
+                    "--project-root",
+                    project,
+                    "--harness-name",
+                    "model-2.1",
+                ],
+                capture_output=True,
+                text=True,
+                cwd=project,
+                env=env,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), ["runner", "{prompt}"])
+            self.assertNotIn("Private", result.stdout + result.stderr)
+            self.assertEqual(set(project.rglob("*")), before)
+
     def test_runs_once_per_name_and_returns_the_worst_code(self):
         seen = []
 

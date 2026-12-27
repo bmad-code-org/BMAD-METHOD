@@ -24,6 +24,8 @@ A baseline tie calls for a closer look at saved user effort, rare failure modes 
 
 ## Run an Eval
 
+Before approval, BMad can show the selected command without running it. To inspect it yourself, run `uv run <bmad-eval>/scripts/eval_common.py --project-root .`. Add `--harness-name <name>` for a named configuration or `--harness <file>` for an explicit file. The preview omits the environment and home files.
+
 Ask for a run in plain English, naming the skill and mode:
 
 ```text

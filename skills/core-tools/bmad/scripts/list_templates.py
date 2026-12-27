@@ -233,16 +233,29 @@ def beside_lint(file: str, value: str) -> str:
 def module_libraries(roots: list[str] | bmod_utils.Scan, folder_name: str = MODULE_FOLDER) -> list[str]:
     """Use the same first-root module records as help, including grouped source checkouts."""
     found = bmod_utils.scan([Path(root).expanduser() for root in roots]) if isinstance(roots, list) else roots
-    return [str(m.folder / folder_name) for m in found.modules if stat.S_ISDIR(_mode(m.folder / folder_name))]
+    relative = bmod_utils.safe_skill_relative(folder_name)
+    if not relative:
+        raise ValueError("Choose a relative module template folder.")
+    paths = []
+    for module in found.modules:
+        library = module.folder / relative
+        if not library.resolve().is_relative_to(module.folder.resolve()):
+            raise ValueError(f"Template folder escapes the installed module: {library}")
+        if stat.S_ISDIR(_mode(library)):
+            paths.append(str(library))
+    return paths
 
 
-def template_module(file: str, found: bmod_utils.Scan) -> bmod_utils.Module | None:
+def template_module(file: str, found: bmod_utils.Scan, folder: str = MODULE_FOLDER) -> bmod_utils.Module | None:
     """Only the installed base's location establishes ownership, even for an exact pin."""
     if "://" in file:
         return None
     library = Path(file).expanduser().resolve().parent
-    if library.name == MODULE_FOLDER:
-        return next((m for m in found.modules if m.folder.resolve() == library.parent), None)
+    relative = bmod_utils.safe_skill_relative(folder)
+    if relative:
+        for module in found.modules:
+            if (module.folder / relative).resolve() == library and library.is_relative_to(module.folder.resolve()):
+                return module
     if library.name == "assets":
         return bmod_utils.skill_module(found, library.parent)
     return None
@@ -991,6 +1004,8 @@ def catalog(
 ) -> dict:
     """Plan the same ordered libraries for the CLI and help index, then resolve each offering once."""
     if exact:
+        if not bmod_utils.safe_skill_relative(folder_name):
+            raise ValueError("Choose a relative module template folder.")
         for path in (exact, *extensions):
             if "://" not in path and not stat.S_ISREG(_mode(Path(path).expanduser())):
                 raise ValueError(f"{path}: name an existing template file.")
@@ -1177,7 +1192,7 @@ def main(argv: list[str]) -> int:
             loaded = activation(selected[0], args.allow_resource)
             if args.resolve:
                 result["resolved"] = loaded
-                module = template_module(selected[0]["file"], found)
+                module = template_module(selected[0]["file"], found, args.folder)
                 guidance = bmod_utils.module_guidance(module, args.known_guidance)
                 if guidance:
                     result["module_guidance"] = guidance
@@ -1188,6 +1203,8 @@ def main(argv: list[str]) -> int:
                         "template_source": _pin_path(selected[0]["file"], project),
                         "template_extensions": [_pin_path(p, project) for p in selected[0]["extensions"]],
                     }
+                if module and args.folder != MODULE_FOLDER and bmod_utils.safe_skill_relative(args.folder):
+                    result.setdefault("pin", {})["template_folder"] = args.folder
             else:
                 out = Path(args.merge).expanduser()
                 _check_destination(out, selected[0], loaded)
@@ -1205,7 +1222,7 @@ def main(argv: list[str]) -> int:
             result["templates"] = [{key: t[key] for key in BRIEF} for t in selected]
             if args.with_guidance:
                 for brief, item in zip(result["templates"], selected, strict=True):
-                    module = template_module(item["file"], found)
+                    module = template_module(item["file"], found, args.folder)
                     if module and "guidance" in module.table:
                         brief["guidance_module"] = module.code
         if args.activate and "blocked" not in result:

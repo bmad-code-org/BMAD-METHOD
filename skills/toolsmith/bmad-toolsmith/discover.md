@@ -56,7 +56,7 @@ Confirm **The module plan** in chat before discovering members (load and read `s
 - Agent roster entries (`name`, `title`, `icon`) and any party-mode group.
 - Build order (dependencies first).
 
-Write approved multi-skill plans to `{reports_folder}/bmod-<code>-build/plan.md` (recover `{reports_folder}` via `SKILL.md` activation steps 1 and 5 if absent). Single-skill plans stay in chat; write no `plan.md` for a single skill.
+Write approved multi-skill plans to `{reports_folder}/bmod-<code>-build/plan.md` (recover `{reports_folder}` using the customization and reports folder instructions in `SKILL.md` if absent). Single-skill plans stay in chat; write no `plan.md` for a single skill.
 
 ## The Smithy execution plan
 

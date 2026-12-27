@@ -19,5 +19,5 @@ uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root 
 
 - Append at most one `--set` flag per key when specified: `workflow.interactive=false` (auto, unattended, headless, or `'Halt after planning.'`) or `true` (interactive); `workflow.orchestrator=true` (orchestrate, delegate via subagents/workers, or run an epic) or `false` (direct); `workflow.review=none|low|medium|high` (or any custom `review_levels` code); `workflow.review_model=<target>` (global default; a level's own `model` overrides it); `workflow.commit=local|none`.
 - Follow the printed workflow and guidance. On `HALT: <reason>`, report the reason and stop.
-- If the script is missing or halts over `--require-version`, offer to invoke the `bmad` skill to set up or update BMad, then re-run (install `bmad` first if absent).
+- If the script is missing or reports an unsupported version or startup flag (including `--in-memory` or `--known-guidance`), offer to invoke the `bmad` skill to set up or update BMad, then re-run (install `bmad` first if absent).
 - On any other failure, report the output and stop rather than running workflow source directly.

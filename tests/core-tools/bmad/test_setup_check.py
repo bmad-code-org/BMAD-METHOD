@@ -82,6 +82,18 @@ class OwedSetupTests(unittest.TestCase):
         self.assertIn("`bmad` 6.13.0 or later", note)
         self.assertIn("6.12.0 is installed", note)
 
+    def test_invalid_module_guide_does_not_mask_a_version_requirement(self):
+        self.hub("6.12.0")
+        manifest = self.skills / "bmod-core-tools/bmod.toml"
+        manifest.write_text(manifest.read_text() + 'guidance="../outside.md"\n')
+        folder = self.skill(module_extra=REQUIRES_BMAD)
+        self.assertIn("6.12.0 is installed", str(setup_check.owed(folder, self.project, self.roots)))
+
+    def test_invalid_requesting_guide_keeps_dependency_warnings(self):
+        self.hub("6.12.0")
+        folder = self.skill(module_extra=REQUIRES_BMAD + 'guidance="../outside.md"\n')
+        self.assertIn("6.12.0 is installed", str(setup_check.owed(folder, self.project, self.roots)))
+
     def test_the_next_build_of_the_required_version_meets_it(self):
         self.hub("6.13.0-next")
         folder = self.skill(module_extra=REQUIRES_BMAD)

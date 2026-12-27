@@ -1,6 +1,6 @@
 # Review Triage, Verification, and Reporting
 
-Wait for every active review lens to finish before starting triage. Track `gap_sweep_ran = false` and `failed_layers = []` at entry. Bare paths resolve from `{skill-root}`; recover `{reports_folder}` via activation steps 1 and 5 in `SKILL.md` if it left context.
+Wait for every active review lens to finish before starting triage. Track `gap_sweep_ran = false` and `failed_layers = []` at entry. Bare paths resolve from `{skill-root}`; recover `{reports_folder}` using the customization and reports folder instructions in `SKILL.md` if it left context.
 
 ## 1. Coverage Gate
 

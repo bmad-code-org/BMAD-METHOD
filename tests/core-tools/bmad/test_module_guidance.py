@@ -1,6 +1,7 @@
 """Installed guidance through the public entry points, without a live session."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -42,7 +43,7 @@ class ModuleGuidanceTests(unittest.TestCase):
         self.render = ("render_skill", "--skill", self.skill, "--require-version", "5")
         self.lookup = ("knowledge", "--guidance", "--module", "forms")
 
-    def cli(self, script, *args, ok=True):
+    def cli(self, script, *args, ok=True, warning=None):
         result = subprocess.run(
             [
                 sys.executable,
@@ -61,6 +62,8 @@ class ModuleGuidanceTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(result.returncode == 0, ok, (result.stdout, result.stderr))
+        if warning:
+            self.assertIn(warning, result.stderr)
         return result.stdout if ok else result.stdout + result.stderr
 
     def test_selected_module_only_across_handoff_and_change(self):
@@ -77,6 +80,10 @@ class ModuleGuidanceTests(unittest.TestCase):
         context = json.loads(self.cli(*self.plain, "--with-guidance"))["activation"]
         self.assertEqual(context, {"module_guidance": direct})
         reuse = ("--known-guidance", direct["id"])
+        plain = (*self.plain, "--with-guidance", *reuse)
+        held = json.loads(self.cli(*plain))["activation"]["module_guidance"]
+        self.assertNotIn("text", held)
+        self.assertEqual(held["id"], direct["id"])
         cached = self.cli(*self.render, *reuse)
         self.assertNotIn("First decision.", cached)
         self.assertIn("Run this workflow.", cached)
@@ -85,9 +92,104 @@ class ModuleGuidanceTests(unittest.TestCase):
         changed = json.loads(self.cli(*self.lookup, *reuse))
         self.assertEqual(changed["text"], "New decision.")
         self.assertNotEqual(changed["id"], direct["id"])
+        self.assertEqual(json.loads(self.cli(*plain))["activation"]["module_guidance"], changed)
         self.assertIn("New decision.", self.cli(*self.render, *reuse))
         self.assertIn("Unrelated guidance.", self.cli("knowledge", "--guidance", "--module", "other"))
         self.assertIn("Missing module", self.cli("knowledge", "--guidance", "--module", "unknown", ok=False))
+
+    def test_guidance_survives_missing_defaults_or_invalid_override(self):
+        args = ("resolve_customization", "--skill", self.skill)
+        write(self.note, '[core]\nworking_preferences="Use examples."\ncommunication_language="German"\n')
+        write(self.custom / "writer.user.toml", "bad = [")
+        self.cli(*args, ok=False)
+        result = json.loads(self.cli(*args, "--with-guidance", warning="Using shipped defaults for writer."))
+        self.assertEqual(result["agent"]["name"], "Writer")
+        self.assertIn("German", str(result["config"]["languages"]))
+        self.assertEqual(result["activation"]["working_preferences"], "Use examples.")
+        (self.skill / "customize.toml").unlink()
+        data = json.loads(self.cli(*args, "--with-guidance"))
+        self.assertNotIn("agent", data)
+        self.assertEqual(data["activation"], result["activation"])
+
+    def test_selected_workflow_keys_exclude_harness_settings(self):
+        write(
+            self.skill / "customize.toml",
+            '[workflow]\nicon="I"\nreports_folder="reports"\n[workflow.harness.env]\nsecret="Marker"\n',
+        )
+        output = self.cli(
+            "resolve_customization",
+            "--skill",
+            self.skill,
+            "--with-guidance",
+            "--key",
+            "workflow.icon",
+            "--key",
+            "workflow.reports_folder",
+        )
+        self.assertNotIn("Marker", output)
+        self.assertEqual(json.loads(output)["workflow.reports_folder"], "reports")
+
+    def test_standalone_module_guide_is_literal_and_never_cached(self):
+        write(self.skill / "bmod.toml", '[bmod]\ncode="solo"\nguidance="guide.md"\n[skill]\n')
+        write(self.skill / "guide.md", "Literal {{ example }}")
+        for extra in ((), ("--in-memory",)):
+            self.assertEqual(self.cli(*self.render, *extra).count("Literal {{ example }}"), 1)
+        identity = json.loads(self.cli(*self.plain, "--with-guidance"))["activation"]["module_guidance"]["id"]
+        self.assertNotIn("Literal", self.cli(*self.render, "--known-guidance", identity))
+        self.assertFalse(list((self.project / "_bmad/render").rglob("guide.md")))
+        self.assertIn("HALT", self.cli(*self.render, "--in-memory", "--section", "guide.md", ok=False))
+
+        (self.skill / "guide.md").unlink()
+        self.assertIn("Repair", self.cli(*self.render, "--known-guidance", identity))
+        target = write(self.skill / "references/source.md", "Linked {{ example }}")
+        try:
+            (self.skill / "guide.md").symlink_to(target)
+        except OSError as error:
+            self.skipTest(str(error))
+        self.assertEqual(self.cli(*self.render).count("Linked {{ example }}"), 1)
+        self.assertFalse(list((self.project / "_bmad/render").rglob("source.md")))
+
+    def test_unsafe_note_cannot_control_activation(self):
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+        subprocess.run(["git", "init", "-q"], cwd=self.project, env=env, check=True)
+        write(self.note, '[core]\nworking_preferences="Unsafe"\n')
+        args = (*self.plain, "--with-guidance")
+        self.assertNotIn("Unsafe", self.cli(*args))
+        write(self.custom / ".gitignore", "*.user.toml\n")
+        self.assertIn("Unsafe", self.cli(*args))
+        subprocess.run(["git", "add", "-f", self.note], cwd=self.project, env=env, check=True)
+        self.assertNotIn("Unsafe", self.cli(*args))
+        self.assertNotIn("Unsafe", self.cli(*self.render, "--in-memory"))
+
+    def test_alternate_library_owns_only_its_templates(self):
+        text = "---\ntemplate: form\ndescription: Write.\n---\n\n# Form\n"
+        base = write(self.record / "other/form.md", text)
+        args = ("list_templates", "--folder", "other", "--with-guidance")
+        self.assertEqual(json.loads(self.cli(*args, "--brief"))["templates"][0]["guidance_module"], "forms")
+        result = json.loads(self.cli(*args, "--template", "form", "--resolve"))
+        self.assertEqual(result["module_guidance"]["text"], "First decision.")
+        self.assertEqual(result["pin"], {"template_folder": "other"})
+        write(self.record / "doc-templates/form.md", text.replace("# Form", "# Other form"))
+        replay_id = self.cli(
+            "list_templates", "--folder", result["pin"]["template_folder"], "--template", "form", "--resolve"
+        )
+        self.assertNotIn("# Other form", replay_id)
+        self.assertIn("First decision.", replay_id)
+        pinned = json.loads(self.cli(*args, "--exact", base, "--resolve"))["pin"]
+        self.assertEqual(pinned["template_folder"], "other")
+        replay = (
+            "list_templates",
+            "--folder",
+            pinned["template_folder"],
+            "--exact",
+            self.project / pinned["template_source"],
+            "--resolve",
+        )
+        self.assertIn("First decision.", self.cli(*replay))
+        custom = write(self.custom / "other/form.md", text)
+        self.assertNotIn("First decision.", self.cli(*args, "--exact", custom, "--resolve"))
+        self.assertNotIn("First decision.", self.cli("list_templates", "--exact", base, "--resolve"))
 
     def test_combined_entry_uses_selected_settings_and_module(self):
         write(self.note, '[core]\nworking_preferences="Draft first."\ncommunication_language="German"\n')
@@ -138,6 +240,20 @@ class ModuleGuidanceTests(unittest.TestCase):
         repair = self.cli(*args)
         self.assertIn("Repair", repair)
         self.assertIn("# Alice", repair)
+
+    def test_in_memory_assets_require_a_text_file_in_assets(self):
+        args = (*self.render, "--in-memory", "--section")
+        assets = self.skill / "assets"
+        write(assets / "raw.toml", "\ufeffkey = 'value'\n")
+        self.assertEqual(self.cli(*args, "assets/raw.toml"), "key = 'value'\n")
+        write(assets / "binary", "\x00binary")
+        for name in ("assets/binary", "assets/../customize.toml", "rendered://other/assets/raw.toml"):
+            self.assertIn("HALT", self.cli(*args, name, ok=False))
+        try:
+            (assets / "link").symlink_to(self.skill / "customize.toml")
+        except OSError as error:
+            self.skipTest(str(error))
+        self.assertIn("HALT", self.cli(*args, "assets/link", ok=False))
 
     def test_handoff_reloads_the_same_text_on_upgrade_or_install_change(self):
         first = json.loads(self.cli(*self.lookup))
@@ -258,7 +374,22 @@ class ModuleGuidanceTests(unittest.TestCase):
         base = write(self.record / "doc-templates/form.md", content)
         write(base.parent / "local.md", "Writing rules.")
         patch = write(self.custom / "facilitate-templates/extra.md", "---\nextends: form\n---\n\n## Extra\n")
-        brief = self.cli("list_templates", "--brief", "--with-guidance")
+        write(self.note, '[core]\nworking_preferences="Private selection."\n')
+        args = ("list_templates", "--brief", "--with-guidance")
+        first = json.loads(self.cli(*args, "--activate", self.skill))
+        self.assertEqual(first["activation"]["working_preferences"], "Private selection.")
+        owner = first["templates"][0]["guidance_module"]
+        self.assertEqual(owner, "forms")
+        current = json.loads(self.cli("knowledge", "--guidance", "--module", owner))
+        kept = json.loads(
+            self.cli("list_templates", "--template", "form", "--resolve", "--known-guidance", current["id"])
+        )
+        self.assertEqual(kept["module_guidance"]["id"], current["id"])
+        self.assertNotIn("text", kept["module_guidance"])
+        self.assertNotIn("First decision.", str(first))
+        self.assertNotIn("Private selection.", str(first["templates"]))
+        brief = self.cli(*args)
+        self.assertNotIn("Private selection.", brief)
         self.assertNotIn("First decision", brief)
         self.assertEqual(json.loads(brief)["templates"][0]["guidance_module"], "forms")
         for args in (("--template", "form"), ("--exact", base, "--extension", patch)):
@@ -272,7 +403,6 @@ class ModuleGuidanceTests(unittest.TestCase):
             self.assertIn("Writing rules.", str(result["resolved"]["guidance"]))
             reuse = json.loads(self.cli(*call, "--known-guidance", guide["id"]))
             self.assertNotIn("text", reuse["module_guidance"])
-        write(self.note, '[core]\nworking_preferences="Private selection."\n')
         selected = self.cli("list_templates", "--exact", base, "--resolve", "--activate", self.skill)
         self.assertEqual(selected.count("First decision."), 1)
         self.assertIn("Private selection.", selected)
@@ -291,6 +421,21 @@ class ModuleGuidanceTests(unittest.TestCase):
         self.assertNotIn("Extra", exact["resolved"]["markdown"])
         self.assertEqual(exact["pin"]["template_extensions"], [])
         self.assertEqual(exact["module_guidance"]["module"], "forms")
+
+    def test_replayed_module_library_must_remain_inside_the_installation(self):
+        base = write(self.project / "other/form.md", "---\ntemplate: form\ndescription: Outside.\n---\n\n# Outside\n")
+        for folder in ("", "../../other", str(base.parent)):
+            for lookup in (("--template", "form"), ("--exact", base)):
+                result = self.cli("list_templates", "--folder", folder, *lookup, "--resolve", ok=False)
+                self.assertNotIn("# Outside", result)
+                self.assertIn("relative module template folder", result)
+        try:
+            (self.record / "other").symlink_to(base.parent, target_is_directory=True)
+        except OSError as error:
+            self.skipTest(str(error))
+        result = self.cli("list_templates", "--folder", "other", "--template", "form", "--resolve", ok=False)
+        self.assertIn("escapes the installed module", result)
+        self.assertNotIn("# Outside", result)
 
     def test_module_ownership_does_not_grant_template_resource_access(self):
         base = write(

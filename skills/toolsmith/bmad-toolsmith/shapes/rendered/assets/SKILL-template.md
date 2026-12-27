@@ -13,5 +13,5 @@ uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root 
 
 - When the invocation names a {selector} ({the allowed values, and the words that mean each}), append `--set workflow.{selector-key}=<value>` to the command.
 - Follow the printed workflow and guidance. `HALT: <reason>`: report the reason and stop.
-- If the script does not exist, or it rejects `--require-version`, BMad is missing or out of date in this project. Offer to set it up using the `bmad` skill, then run the command again. If you do not have the `bmad` skill, offer to install it first.
+- If the script does not exist, or it reports an unsupported version or startup flag (including `--in-memory` or `--known-guidance`), BMad is missing or out of date in this project. Offer to set it up using the `bmad` skill, then run the command again. If you do not have the `bmad` skill, offer to install it first.
 - On any other output or failure, including `uv` being unavailable, report the command output and stop. Do not run any workflow source directly.

@@ -11,6 +11,8 @@ A BMad module bundles related skills with a module record so `bmad` discovers, c
 
 The BMad Agent uses the installed routing digest to identify relevant modules and applies their shared guidance before recommending a skill. Specialists and templates also receive that guidance when they start. For chat-only advice, a specialist can load its instructions without saving a workflow snapshot. Detailed topic guides cover follow-up questions.
 
+To switch active work, ask BMad to select a folder under the output root. The project writer (`detect_env.py write --scope project` with `active_initiative`) keeps your other settings. Clearing the local selection can reveal an inherited one.
+
 ## Module record contents (`bmod-<code>/`)
 
 | Piece | Role |

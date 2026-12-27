@@ -191,6 +191,9 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         _write(original, initial)
         self.assertIsNone(config_utils.working_preferences((linked,)))
         local.unlink()
+        _git(["add", "-f", str(original)], cwd=main)
+        self.assertIsNone(config_utils.working_preferences((linked,)))
+        _git(["reset", "--", str(original)], cwd=main)
         self.assertEqual(config_utils.working_preferences((linked,)), "Main")
         script = REPO_ROOT / "skills/core-tools/bmad-customize/scripts/working_preferences.py"
         for destination in (main, linked):
@@ -208,7 +211,83 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertEqual(config_utils.working_preferences((linked,)), "Local")
         self.assertEqual(config_utils.load_toml(local)["core"]["communication_language"], "French")
 
-    # 1. Non-git parent walk-up
+    def test_denied_private_staging_stops_on_first_attempt(self):
+        with mock.patch.object(Path, "mkdir", side_effect=PermissionError("denied")) as create:
+            with self.assertRaises(PermissionError), config_utils.staging_path(self.root / "config.user.toml"):
+                self.fail("staging unexpectedly succeeded")
+            create.assert_called_once()
+
+    def test_interrupted_personal_writes_never_stage_visible_settings(self):
+        repo = self.root / "interrupted"
+        self._init_repo(repo)
+        custom = repo / "_bmad/custom"
+        target = custom / "config.user.toml"
+        original = '[core]\nworking_preferences="Private"\n'
+        _write(target, original)
+
+        def interrupt(stage, destination):
+            self.assertEqual(destination, target)
+            self.assertIn("Private", stage.read_text())
+            self.assertNotIn("user.toml", _git(["ls-files", "--others", "--exclude-standard"], cwd=repo))
+            raise OSError("Interrupted")
+
+        for pattern in ("*.user.toml", "config.user.toml", "/config.user.toml"):
+            _write(custom / ".gitignore", pattern + "\n")
+            for writer in (bmad_setup.write_force, detect_env._atomic_write_text):
+                with mock.patch("os.replace", side_effect=interrupt), self.assertRaisesRegex(OSError, "Interrupted"):
+                    writer(target, original + "# replacement\n", private=True)
+                self.assertEqual(target.read_text(), original)
+                self.assertEqual(set(custom.iterdir()), {target, custom / ".gitignore"})
+
+    def test_switch_initiative_seeds_personal_settings_and_stays_local(self):
+        main, linked = self.root / "main", self.root / "linked"
+        self._init_repo(main)
+        _git(["worktree", "add", "-b", "topic", str(linked)], cwd=main)
+        for path in (main, linked):
+            _make_full_bmad_fixture(path)
+        local = config_utils.project_user_config_path(linked)
+        local.unlink()
+        original = config_utils.project_user_config_path(main)
+        initial = '# Keep\n[core]\ncommunication_language="French" # preference\nworking_preferences="Private"\n'
+        _write(original, initial)
+
+        def change(name, target=linked, scope="project"):
+            args = [
+                "write",
+                "--project-root",
+                str(target),
+                "--scope",
+                scope,
+                "--input",
+                json.dumps({"active_initiative": name}),
+            ]
+            return _run_py(SCRIPTS_DIR / "detect_env.py", args, cwd=linked)
+
+        self.assertNotEqual(change("new", target=main).returncode, 0)
+        self.assertNotEqual(change("new", scope="team").returncode, 0)
+        for bad in ("", "../main", "/outside", "C:\\foo", 7):
+            self.assertNotEqual(change(bad).returncode, 0)
+        self.assertFalse(local.exists())
+        try:
+            alias = linked / "_bmad-output/initiative-link"
+            alias.parent.mkdir(exist_ok=True)
+            alias.symlink_to(main, target_is_directory=True)
+        except OSError:
+            pass
+        else:
+            self.assertIn("outside the output folder", change("initiative-link").stderr)
+            self.assertFalse(local.exists())
+        for name in ("program-a/tickets/initiative-b", None):
+            result = change(name)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("Private", result.stdout)
+            core = config_utils.load_toml(local)["core"]
+            self.assertEqual(core.get("active_initiative"), name)
+            self.assertTrue(local.read_text().startswith(initial))
+            self.assertEqual(core["working_preferences"], "Private")
+            self.assertEqual(core["communication_language"], "French")
+            self.assertEqual(original.read_text(), initial)
+
     def test_setup_and_profile_updates_keep_a_fallback_note_private(self):
         main, linked = self.root / "project", self.root / "linked"
         self._init_repo(main)
@@ -244,7 +323,13 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertNotIn("Private note", blocked.stdout + blocked.stderr)
         self.assertFalse(local.exists())
         _write(protection, "*.user.toml\n")
-        applied = bmad_setup.setup(linked, skills / "bmad", roots=(skills,), module_answers=answers)
+        with self.assertRaisesRegex(ValueError, "ignored"):
+            bmad_setup.setup(linked, skills / "bmad", roots=(skills,), module_answers=answers)
+        self.assertFalse(local.exists())
+        _write(original.parent / ".gitignore", "*.user.toml\n")
+        with mock.patch.object(config_utils, "_lock_config_file", wraps=config_utils._lock_config_file) as locked:
+            applied = bmad_setup.setup(linked, skills / "bmad", roots=(skills,), module_answers=answers)
+            self.assertEqual([call.args[0] for call in locked.call_args_list], sorted((original, local)))
         self.assertNotIn("Private note", str(applied))
         self.assertEqual(config_utils.working_preferences((linked,)), "Private note\nSecond line")
         profile_change = _run_py(SCRIPTS_DIR / "detect_env.py", profile, cwd=linked)
@@ -901,6 +986,33 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertIsNone(config_utils.find_worktree_main_root(wt))
         self.assertIsNone(config_utils.find_project_root(wt))
         self.assertIsNone(tickets_mod.find_project_root(wt))
+
+        original = config_utils.project_user_config_path(repo)
+        before = original.read_bytes()
+        writer = REPO_ROOT / "skills/core-tools/bmad-customize/scripts/working_preferences.py"
+        attempt = subprocess.run(
+            [sys.executable, "-B", writer, "--project-root", repo],
+            cwd=wt,
+            env=_git_env(),
+            input='{"previous":null,"value":"New"}',
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        switch = _run_py(
+            SCRIPTS_DIR / "detect_env.py",
+            ["write", "--project-root", str(repo), "--input", '{"active_initiative":"new"}'],
+            cwd=wt,
+        )
+        profile = _run_py(
+            SCRIPTS_DIR / "detect_env.py",
+            ["write", "--project-root", str(repo), "--input", '{"models":{"quick":["demo"]}}'],
+            cwd=wt,
+        )
+        for result in (attempt, switch, profile):
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("active worktree", result.stderr)
+        self.assertEqual(original.read_bytes(), before)
 
         cfg_10a = _run_py(SCRIPTS_DIR / "resolve_config.py", [], cwd=wt, env=poison_home_env)
         self.assertEqual(cfg_10a.returncode, 1)

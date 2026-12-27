@@ -24,7 +24,7 @@ In a configured project, apply the guidance, languages and settings from the cus
 
 Determine the surface and load the matching reference before authoring. A change to a document, even one naming its skill or agent, goes to **Document template**.
 
-- **Personal working preference** (how to help across skills) -> follow [Working preferences](references/central-and-rules.md#working-preferences) and finish there. A one-time request changes only this conversation.
+- **Personal working preference** (how to help across skills) -> follow [Working preferences](references/central-and-rules.md#working-preferences) and finish there. Confirm a saved change or removal only from the writer’s verified result. A one-time request changes only this conversation.
 - **Per-skill override** (specific agent or workflow behavior) -> continue in Steps 2–6 below (`{project-root}/_bmad/custom/<skill>.toml` or `.user.toml`).
 - **Cross-skill rule** (same rule across multiple skills or matching a pattern) -> read `references/central-and-rules.md` and author `{project-root}/_bmad/custom/rules.toml` or `rules.user.toml`.
 - **Central or module setting** (`[core]` or `[modules.<code>]`) -> read `references/central-and-rules.md` and author `{project-root}/_bmad/custom/config.toml` or `config.user.toml` (never editing setup-owned `_bmad/config.toml`).

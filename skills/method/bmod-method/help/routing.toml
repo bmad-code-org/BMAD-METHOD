@@ -34,9 +34,9 @@ topic = "method/altitudes"
 [[routes]]
 kind = "entry"
 when = "Plan a product or agree on shared outcomes"
-recommend = "bmad-agent-pm (prd)"
+recommend = "bmad-agent-pm"
 alt = ["bmad-agent-analyst", "bmad-agent-ux-designer (ux-system)", "bmad-agent-po (settled)"]
-why = "Specify the work at the requested depth."
+why = "Keep one spec at the requested depth. Use prd for an epic map when wanted."
 topic = "method/altitudes"
 
 [[routes]]

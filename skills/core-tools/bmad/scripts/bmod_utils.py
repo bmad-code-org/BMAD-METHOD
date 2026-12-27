@@ -116,17 +116,22 @@ def parse_toml(text: str, source: Path | str) -> dict:
         raise Exception(f"cannot parse TOML {source}: {error}") from error
 
 
-def read_bmod_file(path: Path) -> ParsedFile | None:
+def read_bmod_file(path: Path, *, guidance_errors: list[str] | None = None) -> ParsedFile | None:
     if not path.is_file():
         return None
     try:
         raw = path.read_bytes()
     except OSError as error:
         raise Exception(f"cannot read bmod file {path}: {error}") from error
-    return parse_bmod_file(path, raw)
+    return parse_bmod_file(path, raw, guidance_errors=guidance_errors)
 
 
-def parse_bmod_file(path: Path, raw: bytes) -> ParsedFile:
+def read_module_metadata(path: Path) -> ParsedFile | None:
+    """A broken guide must not hide installed versions, members or dependencies."""
+    return read_bmod_file(path, guidance_errors=[])
+
+
+def parse_bmod_file(path: Path, raw: bytes, *, guidance_errors: list[str] | None = None) -> ParsedFile:
     """Read the fields BMad uses and ignore every other key and table.
 
     An author may add keys of their own, and a newer file may carry keys this
@@ -144,6 +149,13 @@ def parse_bmod_file(path: Path, raw: bytes) -> ParsedFile:
     for name, table in (("bmod", bmod_table), ("skill", skill_table)):
         if table is not None and not isinstance(table, dict):
             raise Exception(f"bmod file {path} field {name!r} must be a table")
+    if bmod_table is not None and guidance_errors is not None:
+        # Keep the winning module during discovery, while strict validation still rejects it.
+        try:
+            guidance_path(bmod_table, path)
+        except ValueError as error:
+            guidance_errors.append(str(error))
+            del bmod_table["guidance"]
     bmod = parse_bmod_table(bmod_table, path) if bmod_table is not None else None
     skill = parse_skill_table(skill_table, path, standalone=bmod is None) if skill_table is not None else None
     return ParsedFile(bmod, skill)
@@ -513,7 +525,7 @@ def requirement_check(skills: Path | dict[str, Path], requirement: Requirement) 
 def names_a_module_record(skills: Path | dict[str, Path], skill: str) -> bool:
     folder = skill_path(skills, skill)
     try:
-        parsed = read_bmod_file(folder / MANIFEST_NAME) if folder is not None else None
+        parsed = read_module_metadata(folder / MANIFEST_NAME) if folder is not None else None
     except Exception:
         return False
     return parsed is not None and parsed.skill is not None and parsed.skill.bmod is not None
@@ -527,7 +539,7 @@ def skill_module_version(skills: Path | dict[str, Path], skill: str) -> str | No
     """
     try:
         folder = skill_path(skills, skill)
-        parsed = read_bmod_file(folder / MANIFEST_NAME) if folder is not None else None
+        parsed = read_module_metadata(folder / MANIFEST_NAME) if folder is not None else None
         if parsed is None:
             return None
         if parsed.bmod is not None:
@@ -537,7 +549,7 @@ def skill_module_version(skills: Path | dict[str, Path], skill: str) -> str | No
         record_folder = skill_path(skills, parsed.skill.bmod)
         if record_folder is None:
             return None
-        record = read_bmod_file(record_folder / MANIFEST_NAME)
+        record = read_module_metadata(record_folder / MANIFEST_NAME)
     except Exception:
         return None
     if record is None or record.bmod is None:

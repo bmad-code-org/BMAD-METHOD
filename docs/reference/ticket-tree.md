@@ -14,8 +14,8 @@ The ticket tree lives at `{output_folder}/{active_initiative}` (`_bmad-output` b
 | Altitude | Folder | Scope |
 | --- | --- | --- |
 | Altitude 0 | `program-<slug>/` | A portfolio container grouping multiple bounded initiatives under shared outcomes. |
-| Altitude 1 | `initiative-<slug>/` | A product effort grouping multiple related capabilities (epics). |
-| Altitude 2 | `epic-<slug>/` | One cohesive capability containing stories, spikes, or bugs; a single-capability effort can live as a standalone top-level `epic-<slug>/` folder without a parent initiative. |
+| Altitude 1 | `initiative-<slug>/` | A product effort that can group related epics. |
+| Altitude 2 | `epic-<slug>/` | A cohesive deliverable. One epic can hold several capabilities in one spec or include stories, spikes, or bugs. It can stand alone at the top level. |
 
 Each container stores its own spec file (`<type>-<slug>.md`), `.memlog.md`, companion run folders (such as `prd-*`, `ux-*`, or `arch-*`), and its retrospective at the top of its folder, while its breakdown lives inside a `tickets/` subfolder:
 
@@ -37,7 +37,7 @@ _bmad-output/
             epic-<slug>-retrospective.md
             tickets/
               tickets.toml            # [[entry]] items, in build order
-              story-<slug>.md         # Refined Story (leaf file; written by default at epic inception)
+              story-<slug>.md         # Refined Story (leaf file; written for selected work)
               story-<slug>-result.md  # local result file written by bmad-agent-dev (legacy *-plan.md still read)
   backlog/                            # standalone tickets with no epic, and their result files
 ```
@@ -128,11 +128,11 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `hitl` | `true` when a human performs part of the work |
 | `risk` | `low`, `medium`, or `high` business impact if the change is wrong |
 | `unknown` | An unresolved question that blocks the entry until answered and removed |
-| `refine` | Set `true` by default at epic inception so Sofia details every story into an approved Refined Story (`tickets/story-<slug>.md`, `refined: true`) before build pickup; omit only when explicitly opting to build straight from a bare entry |
+| `refine` | Set `true` to require refinement before pickup. Omit for a deliberate build from a bare entry |
 | `plan_checkpoint` | Honored natively by `bmad-agent-dev` in `auto` mode (halts at `ready-for-dev` on unrefined tickets with `refined: false` that have no existing `ready-for-dev` result file yet; resumes directly on the next run) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 | `done_checkpoint` | Honored by `bmad-agent-dev` (flags for human sign-off at `built`) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 
-Optional keys include `okrs`, `invariants`, `context` (`{project-root}`-relative companion and design paths), `estimate`, `references`, and `notes`. By default at epic inception, Sofia sets `refine = true` and pulls and details every entry into its Refined Story file (`tickets/story-<slug>.md`) for user approval (`refined: true`). If the user chooses to detail only the next story now, remaining `refine = true` entries stay thin in `ready_to_refine` until refined at pickup.
+Optional keys include `okrs`, `invariants`, `context` (`{project-root}`-relative companion and design paths), `estimate`, `references`, and `notes`. Sofia details immediate and parallel work by default, or all stories on request. She records approval in the story file (`refined: true`). Later entries keep `refine = true` for pickup. Check `tickets.py next` for readiness. Unmet prerequisites keep an entry blocked even if its detail is deferred.
 
 Once a leaf file exists, it is the source of truth for builds, and Sofia keeps the entry's `id`, `type`, `title`, `covers`, `after`, and `hitl` aligned with it (`tickets.py status` flags `drift` when `after` or `hitl` diverge). A build may append a one-line handoff note to a later unstarted entry in the same epic with `tickets.py note` (repo store only).
 

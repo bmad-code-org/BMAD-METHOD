@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Use [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), when people must agree on what a product should do before anyone starts coding. A PRD (Product Requirements Document) answers what to build and why without dictating how engineers should implement it. It works at two main levels: a concise PRD for work spanning several capabilities that maps out the epics, and a detailed epic PRD written when a specific epic's turn arrives. Write a PRD when:
+Use [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), when people must agree on what a product should do before anyone starts coding. A PRD (Product Requirements Document) answers what to build and why without dictating how engineers should implement it. Ask for one detailed spec to keep behavior and checks together, or an epic map when a split would help. Write a PRD when:
 
 - Several people or teams must agree on the product
 - Several epics must stay aligned with one shared definition
@@ -14,16 +14,17 @@ Use [John](../agents/john-pm.md), the Product Manager (`bmad-agent-pm`), when pe
 
 Across several initiatives, John writes a program PRD covering portfolio outcomes, initiative order, and shared rules, or a program charter when governance is the main question.
 
-The right document depends on the size of the work, not on team size or deadlines:
+Choose the format that helps the next person act. These are examples.
 
 | The work is | Level | Written as |
 | --- | --- | --- |
 | One end-to-end user behavior | Story | A story ticket from [Sofia](../agents/sofia-po.md) |
 | Several stories for one capability | Epic | An epic PRD |
-| Several capabilities sharing outcomes, rules, or concepts | Initiative | A concise initiative PRD with its epic map |
+| Several capabilities that belong together | One spec | A detailed PRD with stable IDs and checks |
+| Independently deliverable parts sharing rules or outcomes | Initiative | A concise initiative PRD with its epic map |
 | Several coordinated initiatives | Program | A program PRD, or a program charter for governance |
 
-Start at the lowest level that holds the work; John moves up a level if the scope proves larger.
+A capability list alone does not require a split. Creating a PRD leaves tracking decisions open.
 
 Skip a PRD when one person makes the calls and the goal fits in a few paragraphs: hand those notes straight to Sofia. A PRD is an optional input to your initiative, never a prerequisite.
 
@@ -51,7 +52,7 @@ In every mode, John asks only for judgment calls that belong to you and looks up
 
 Read each `[ASSUMPTION]` tag carefully. If only a stakeholder can confirm a guess, ask that person. Blanket approval and silence leave individual assumptions unconfirmed. John keeps those uncertainties visible, including when nobody is available to answer.
 
-Document length stays bounded by its level: roughly 2,000 words for an initiative PRD, up to 3,000 for a program PRD, and roughly 2,000 for an epic PRD. Extra detail belongs one level down rather than bloating the parent document.
+When using an epic map, detail immediate and parallel work first. For a single spec, include the behavior and checks the builder needs, even when several capabilities belong together.
 
 ### 3. Keep the First Version Small
 

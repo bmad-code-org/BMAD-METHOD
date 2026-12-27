@@ -15,7 +15,7 @@ In AI-native teams, the **epic** is the unit of delivery owned by **one engineer
 
 - **Epic sizing:** Size each epic as one cohesive, production-shippable capability (roughly a week for one engineer/pod, bounded by blast radius rather than org chart).
 - **Chunky journey stories:** Slice epics into end-to-end user journeys carrying clear acceptance criteria (one to a few substantial stories a human verifies in one sitting — never ten horizontal layer tickets for schema, API, and button).
-- **Refined Stories:** Sofia writes full `story-<slug>.md` verification contracts at Epic Inception by default (or leaves later stories thin until pickup when asked).
+- **Refined Stories:** Sofia writes full `story-<slug>.md` verification contracts for immediate and parallel work. Later stories wait until pickup unless you request the full set.
 
 ## Epic Inception: the PM-to-engineering handoff
 

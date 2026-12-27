@@ -202,6 +202,10 @@
     ],
     "files": [
       {
+        "from": "skills/core-tools/bmad/scripts/detect_env.py",
+        "to": "_bmad/scripts/detect_env.py"
+      },
+      {
         "from": "evals/core-tools/bmad/lifecycle-files/config.toml",
         "to": "_bmad/config.toml"
       },

@@ -11,7 +11,6 @@ import argparse
 import json
 import os
 import sys
-import tempfile
 import tomllib
 from pathlib import Path
 
@@ -22,6 +21,8 @@ KEY = "working_preferences"
 
 
 def edited(data: bytes, value: str | None) -> bytes:
+    from config_utils import toml_equal
+
     text = data.decode("utf-8-sig")
     expected = tomllib.loads(text)
     document = tomlkit.parse(text)
@@ -39,55 +40,66 @@ def edited(data: bytes, value: str | None) -> bytes:
         document["core"][KEY] = tomlkit.string(value, multiline="\n" in value and "\r" not in value)
         expected["core"][KEY] = value
     result = tomlkit.dumps(document)
-    if tomllib.loads(result) != expected:
+    if not toml_equal(tomllib.loads(result), expected):
         raise ValueError("unexpected TOML change")
     return result.encode("utf-8-sig" if data.startswith(b"\xef\xbb\xbf") else "utf-8")
 
 
-def save(project: Path, previous: str | None, value: str | None) -> None:
+def save(project: Path, previous: str | None, value: str | None) -> dict:
     scripts = project / "_bmad/scripts"
     if not (scripts / "config_utils.py").is_file():
         raise SystemExit("Refresh this project's shared scripts with bmad setup.")
     sys.path.insert(0, str(scripts))
     import config_utils as config
 
-    if not hasattr(config, "working_preferences") or not hasattr(config, "config_lock"):
+    if not hasattr(config, "preference_source"):
         raise SystemExit("Refresh this project's shared scripts with bmad setup.")
-    worktree = config.find_worktree_root()
+    worktree = config.find_worktree_boundary()
     if worktree and not project.is_relative_to(worktree):
         raise SystemExit("Set up the active worktree locally. The main checkout is read-only.")
     target = config.project_user_config_path(project)
     try:
-        with config.config_lock(target):
+        with config.config_lock(target, config.worktree_fallback_user_config_candidate(project)):
             config.require_private_config(target)
-            save_locked(config, project, target, previous, value)
+            return save_locked(config, project, target, previous, value)
     except config.ConfigError as error:
         raise SystemExit(str(error)) from error
 
 
-def save_locked(config, project: Path, target: Path, previous: str | None, value: str | None) -> None:
+def save_locked(config, project: Path, target: Path, previous: str | None, value: str | None) -> dict:
     roots = config.find_bmad_roots(project) or (project,)
     source = config.worktree_fallback_user_config_candidate(project) or target
     if source.resolve() != source or (source.exists() and not source.is_file()):
         raise SystemExit("Use a regular personal settings file.")
     original = source.read_bytes() if source.exists() else None
-    if config.working_preferences(roots) != previous:
+    current, scope = config.preference_source(roots)
+    if current != previous:
         raise SystemExit("The personal preference changed. Review the current note before saving.")
+    if value is None and scope != "project":
+        return {"saved": False, "removed": False, "effective_source": scope}
+    if source != target and original is not None and KEY in tomllib.loads(original.decode("utf-8-sig")).get("core", {}):
+        config.require_private_config(source)
     result = edited(original or b"", value)
     target.parent.mkdir(parents=True, exist_ok=True)
-    stream = tempfile.NamedTemporaryFile(dir=target.parent, suffix=".user.toml", delete=False)
-    temporary = Path(stream.name)
-    try:
-        with stream:
-            stream.write(result)
-        config.require_private_config(target)
-        if (source != target and target.exists()) or (source.read_bytes() if source.exists() else None) != original:
-            raise SystemExit("Settings changed during the edit. Review them before saving.")
-        os.replace(temporary, target)
-    finally:
-        temporary.unlink(missing_ok=True)
-    if target.read_bytes() != result or (value is not None and config.working_preferences(roots) != value):
+    with config.staging_path(target) as temporary:
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(result)
+            config.require_private_config(target)
+            if (source != target and target.exists()) or (source.read_bytes() if source.exists() else None) != original:
+                raise SystemExit("Settings changed during the edit. Review them before saving.")
+            os.replace(temporary, target)
+        finally:
+            temporary.unlink(missing_ok=True)
+    effective, scope = config.preference_source(roots)
+    if (
+        target.read_bytes() != result
+        or (value is None and scope == "project")
+        or (value is not None and effective != value)
+    ):
         raise SystemExit("Could not verify the saved preference. Check local settings before retrying.")
+    return {"saved": True, "removed": value is None, "effective_source": scope}
 
 
 def main() -> int:
@@ -102,11 +114,13 @@ def main() -> int:
         for item in request.values():
             if item is not None and not (isinstance(item, str) and item.strip()):
                 parser.error("use a nonblank note or null")
-        save(args.project_root.resolve(), request["previous"], request["value"])
+        outcome = save(args.project_root.resolve(), request["previous"], request["value"])
+    except json.JSONDecodeError:
+        parser.error("Pipe one JSON object with previous and value into this command on stdin.")
     except (ValueError, TypeError, OSError, tomlkit.exceptions.TOMLKitError):
         print("Cannot safely edit the personal settings. Check the local file and permissions.", file=sys.stderr)
         return 1
-    print(json.dumps({"saved": True, "removed": request["value"] is None}))
+    print(json.dumps(outcome))
     return 0
 
 

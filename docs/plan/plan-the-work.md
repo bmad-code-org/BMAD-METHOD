@@ -22,17 +22,17 @@ You do not need a software-process background to use BMad. Everything uses four 
 | Level | Plain meaning | When to use it |
 | --- | --- | --- |
 | **Story** | One complete behavior a user can see working and a person can verify in one sitting | One self-contained feature or bug fix |
-| **Epic** | One cohesive capability made up of a few stories (can live on its own or inside an initiative) | A single capability that needs several stories |
+| **Epic** | A cohesive deliverable that can stand alone or belong to an initiative | One spec or a set of related stories |
 | **Initiative** | Several related capabilities that share goals, rules, or data concepts | A full product, major feature area, or system redesign |
 | **Program** | Several initiatives coordinated under one portfolio *(optional)* | Multi-initiative strategy or cross-team delivery |
 
-A **PRD** (Product Requirements Document) is an optional written agreement on what the product should do and why, written by [John](../agents/john-pm.md), the Product Manager, before work is broken down. Work always starts at the lowest level that fits and moves up only if it grows larger. To meet the specialists who help at each step, see [Meet the Agents](../agents/agents.md).
+A **PRD** (Product Requirements Document) is an optional written agreement on what the product should do and why, written by [John](../agents/john-pm.md), the Product Manager, before work is broken down. Keep one spec as long as it serves the work. To meet the specialists who help at each step, see [Meet the Agents](../agents/agents.md).
 
 ## Follow the Plan's State
 
 You do not need to memorize the sequence. The next step always follows from what is already written in your project folder. Ask [Sofia](../agents/sofia-po.md), the Product Owner (`bmad-agent-po`), "what's next?" at any point and she tells you.
 
-Sofia sizes new work first: a single story or bug becomes a standalone ticket, a single capability stays a standalone epic, multiple related capabilities become an initiative, and several initiatives roll up into a program. She keeps work in one epic unless a separate user outcome, or a part people can use early, justifies splitting it.
+Sofia can suggest a standalone ticket, an epic, an initiative or a program. She recommends a split when parts can deliver value, have separate owners, or be verified or delivered independently. You decide whether to split and what to track.
 
 With no plan yet:
 

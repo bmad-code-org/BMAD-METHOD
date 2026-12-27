@@ -6,7 +6,7 @@ The outcome: every prompt file of `{target}` rewritten or left as already lean, 
 
 ## Protected passages
 
-Set `{target}` to the skill folder. Recover `{reports_folder}` from `SKILL.md` activation steps 1 and 5 when absent from context.
+Set `{target}` to the skill folder. Recover `{reports_folder}` using the customization and reports folder instructions in `SKILL.md` when absent from context.
 
 Protected by default: each file's frontmatter; an agent's `customize.toml`, which holds its persona; and what a shape template put there, a rendered skill's `SKILL.md` and the activation section of its `workflow.md`. `cut_check.py` reports a changed frontmatter itself; pass the rest to it as `--protect <file>` or `--protect <file>#<heading>`.
 

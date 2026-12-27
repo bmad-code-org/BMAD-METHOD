@@ -16,7 +16,7 @@ Match its detail level, not its sample domain.
 
 ## Each fact lives in one place
 
-A **Refined Story** (`story-<slug>.md`) — authored at epic inception by default, or at pickup for any story left thin, plus bugs and standalone `backlog/` leaves — is a verification contract pointing back to the epic ticket (when an epic exists) and its companions rather than a second spec. Epic stories cite verbatim `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`), `(OKR-N)` measurements, binding `INV-N`, and `context:` file paths (`backlog/` leaves use local `REQ-01..` IDs); keep parent spec prose and internal implementation details out — Amelia implements straight from the story and writes verification proof to `story-<slug>-result.md`.
+A **Refined Story** (`story-<slug>.md`) — for immediate or parallel work, later work on request or at pickup, plus bugs and standalone `backlog/` leaves — is a verification contract pointing back to the epic ticket (when an epic exists) and its companions rather than a second spec. Epic stories cite verbatim `E0X-REQ-xx` / `REQ-NN` (or legacy `R<n>` / `E0X-FR-xx`), `(OKR-N)` measurements, binding `INV-N`, and `context:` file paths (`backlog/` leaves use local `REQ-01..` IDs); keep parent spec prose and internal implementation details out — Amelia implements straight from the story and writes verification proof to `story-<slug>-result.md`.
 
 {% if workflow.ticket_template %}
 Full acceptance criteria ("Reviewing or refining an existing ticket" says when) follow the configured template's criteria format to cover behavior changes, failure paths, binding decisions, and production measurement checks when the epic or OKR requires them; point at the epic for everything else.
@@ -48,13 +48,13 @@ Full acceptance criteria ("Reviewing or refining an existing ticket" says when) 
 
 A story with no file (`find` gives `story_file` null) is pulled first: `tickets.py pull <epic folder> <id>` writes a fixed layout, not the template. Leave the files of a done or dropped ticket or epic as they are.
 
-Refining sets `refine = true` on the entry and `refined: false` in the file until approved. `tickets.py next` lists under `ready_to_refine` every bug, entry with `refine = true` whose file is not yet `refined: true`, and leaf with no entry.
+Refining sets `refine = true` on the entry and `refined: false` in the file until approved. Use `tickets.py next <folder>` for readiness. An unmet prerequisite can keep a ticket `blocked` even when it needs refinement.
 
 `title`, `type`, `after`, and `hitl` change in both the file and the entry (the file's `after` and `hitl` win on `drift`); order lives in `tickets.toml`. Once published, changes also go through `write`.
 
 **Review** — the next story, or more on request. Read the file, its epic file, companions, and finished siblings and their plans. With the user, improve the ticket, order, and prerequisites; run the Set check in `validate.md` when order or prerequisites change. Set neither `status` nor `refined`.
 
-**Refine** — producing a **Refined Story** (at epic inception by default, or at pickup for any story left thin). Read what a review reads (when an epic exists), plus the code it touches when present. Where the code contradicts a Requirements line, add a `Source conflict:` line (the template's format) to the Notes of the container that owns the line, tell the user, and offer the correction through `spec.md`; tickets covering that id stay `refined: false` until a `Decision:` line settles it. Confirm prerequisites are declared or done and expand per the type's template and "Rules the template cannot carry".
+**Refine** — producing a **Refined Story** (for immediate or parallel work, later work on request or at pickup). Read what a review reads (when an epic exists), plus the code it touches when present. Where the code contradicts a Requirements line, add a `Source conflict:` line (the template's format) to the Notes of the container that owns the line, tell the user, and offer the correction through `spec.md`; tickets covering that id stay `refined: false` until a `Decision:` line settles it. Confirm prerequisites are declared or done and expand per the type's template and "Rules the template cannot carry".
 
 **A ticket that already carries full criteria, or a container** — with the user, confirm they still agree, check it against its references, tracker state, and the parent above, and settle questions blocking implementation. A container may end in a re-slice per `slice.md`.
 

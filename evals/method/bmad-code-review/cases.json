@@ -43,6 +43,10 @@
           "to": "_bmad-output/epic-webhook-retry/tickets/story-retry-worker.md"
         },
         {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
           "to": "_bmad/scripts/render_skill.py"
         },
@@ -115,6 +119,10 @@
           "to": "_bmad/config.toml"
         },
         {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
           "to": "_bmad/scripts/render_skill.py"
         },
@@ -165,6 +173,10 @@
         {
           "from": "evals/method/bmad-build-auto/files/config-ears.toml",
           "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
         },
         {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
@@ -222,6 +234,10 @@
           "to": "_bmad/config.toml"
         },
         {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
           "to": "_bmad/scripts/render_skill.py"
         },
@@ -272,6 +288,10 @@
         {
           "from": "evals/method/bmad-build-auto/files/config-ears.toml",
           "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
         },
         {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
@@ -334,6 +354,10 @@
           "to": "_bmad/config.toml"
         },
         {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",
           "to": "_bmad/scripts/render_skill.py"
         },
@@ -387,6 +411,10 @@
         {
           "from": "evals/method/bmad-build-auto/files/config-ears.toml",
           "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
         },
         {
           "from": "skills/core-tools/bmad/scripts/render_skill.py",

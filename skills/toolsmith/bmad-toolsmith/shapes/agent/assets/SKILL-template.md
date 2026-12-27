@@ -14,7 +14,7 @@ uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-r
 
 {For each extra setting append `--config-key modules.<code>.<key>` to the command.}
 
-Apply the returned guidance, languages and settings. Read the requested records before advising. Respect recording limits and skip state changes for advice. If the helper is missing or outdated, offer `bmad setup`. Report missing context and continue independent work.
+Apply the returned guidance, languages and settings. Read the requested records before advising. Respect recording limits and skip state changes for advice. If the helper is missing or outdated, offer `bmad setup`. Flag skipped overrides or missing context. Use the settings returned and continue independent work.
 
 Start chat replies and progress updates with `{agent.icon}` once and a space. Pass it to workflows while speaking. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 

@@ -24,6 +24,7 @@ installed skills are not ancestors of the run. The workspace is copied back afte
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import fnmatch
 import hashlib
@@ -1743,3 +1744,22 @@ def make_run_dir(output_dir: Path, label: str) -> tuple[str, Path]:
             continue
         return run_id, run_dir
     raise RuntimeError(f"could not create a run folder under {output_dir}")
+
+
+if __name__ == "__main__":
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8", errors="strict")
+        sys.stderr.reconfigure(encoding="utf-8", errors="strict")
+    parser = argparse.ArgumentParser(description="Preview only the selected harness command without starting a run.")
+    parser.add_argument("--project-root", type=Path, required=True)
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--harness-name")
+    choice.add_argument("--harness", type=Path)
+    options = parser.parse_args()
+    try:
+        harness, note = resolve_harness(options.project_root.resolve(), options.harness, options.harness_name)
+    except (OSError, ValueError):
+        parser.error("Check the selected harness name and settings.")
+    if not harness:
+        parser.error("No command available. Check setup and the selected harness.")
+    print(json.dumps(harness["command"]))

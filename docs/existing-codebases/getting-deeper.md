@@ -138,10 +138,10 @@ with [REDACTED] without changing whether a difference exists. Add
 --fail-on-difference, which exits 1 when differences remain after filtering and
 0 otherwise. Each story adds focused tests and updates the existing command
 documentation. Do not add another Django documentation file or an external
-service. Use diffsettings-audit as the epic's slug.
+service. Use diffsettings-audit as the epic's slug. Detail all three stories now.
 ```
 
-Because this is a single-epic effort, Sofia can create it directly as a standalone top-level container at `_bmad-output/epic-diffsettings-audit/` (without forcing a parent initiative), or place it under an existing initiative if you already have one active. She writes `epic-diffsettings-audit.md` with its Requirements, creates the ordered story entries in `tickets/tickets.toml`, and by default writes a Refined Story file (`tickets/story-<slug>.md`) for each story with full acceptance criteria and boundaries. Review the epic file and the three story files, answer any questions she raises, and approve them once they match the requirements above.
+Because this is a single-epic effort, Sofia can create it directly as a standalone top-level container at `_bmad-output/epic-diffsettings-audit/` (without forcing a parent initiative), or place it under an existing initiative if you already have one active. She writes `epic-diffsettings-audit.md` with its Requirements, creates the ordered story entries in `tickets/tickets.toml`, and, as requested, writes a Refined Story file (`tickets/story-<slug>.md`) for each story with full acceptance criteria and boundaries. Review the epic file and the three story files, answer any questions she raises, and approve them once they match the requirements above.
 
 ## 9. Build the Three Stories
 

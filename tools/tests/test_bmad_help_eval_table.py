@@ -337,6 +337,28 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             summary_ok,
         )
         self.assertTrue(v_lean["passed"])
+        rubric = "Lean retrieval: at most 2 tool calls plus one targeted --guidance lookup."
+        self.assertFalse(grade_runs.grade_deterministic_expectation(rubric, summary_ok)["passed"])
+        command = "uv run knowledge.py --digest && uv run knowledge.py --guidance --module forms"
+        combined = {
+            **summary_ok,
+            "tool_calls": [
+                *summary_ok["tool_calls"][:2],
+                {"name": "run_command", "parameters": {"CommandLine": command}},
+            ],
+        }
+        for invocation in (
+            command,
+            f"/bin/zsh -lc '{command}'",
+            f"/bin/zsh -lc '{command} --root \"my skills\"'",
+            r"uv run C:\scripts\knowledge.py --guidance --module forms",
+        ):
+            combined["tool_calls"][-1]["parameters"]["CommandLine"] = invocation
+            self.assertTrue(grade_runs.grade_deterministic_expectation(rubric, combined)["passed"])
+        combined["tool_calls"][-1]["parameters"]["CommandLine"] = (
+            'uv run knowledge.py --search "what is --guidance" --module forms'
+        )
+        self.assertFalse(grade_runs.grade_deterministic_expectation(rubric, combined)["passed"])
         cases = json.loads((BMAD_EVAL_DIR / "cases.json").read_text(encoding="utf-8"))
         rubrics = {case["id"]: case["rubric"] for case in cases}
         for case_id in ("close-after-prd", "close-after-retro", "close-founder-core-only"):

@@ -19,6 +19,8 @@ Start chat replies and progress updates with `{workflow.icon}` once after any sp
 
 If local access is prohibited, use only the conversation. In a configured project, apply the returned guidance, languages and settings before advising. Pass both languages through handoffs.
 
+{Without `customize.toml`, keep the guidance call but omit `--key workflow`, the icon and workflow hooks.}
+
 Run `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow`. On other failures, report the gap. Pause writes or decisions that depend on missing settings. Run `{workflow.activation_steps_prepend}`, hold `{workflow.persistent_facts}` (`file:` entries are paths/globs under `{project-root}` to read), then run `{workflow.activation_steps_append}`.
 
 - Output: `{workflow.{type}_output_path}/{workflow.run_folder_pattern}/{workflow.run_folder_pattern}.md` (drop `/{active_initiative}` when unset; `{slug}` in kebab-case). {Without `customize.toml`: `{output_folder}/{active_initiative}/{type}-{slug}/{type}-{slug}.md`.}
