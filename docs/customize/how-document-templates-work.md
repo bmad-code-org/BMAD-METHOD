@@ -17,7 +17,9 @@ This page explains how the facilitation engine and templates fit together. For a
 
 Start with what you need. Ask for a recommendation, talk through a problem or hand over a decision. If no template fits, the agent keeps helping in the same conversation. After an exercise your coach remembers your corrections and respects your limits on saving for the rest of the conversation. It gives no permission to start another task.
 
-You can choose separate [conversation and document languages](../reference/configuration.md#conversation-and-document-languages). An existing draft keeps its language unless you ask for translation.
+You can choose separate [conversation and document languages](../reference/configuration.md#conversation-and-document-languages). For example, ask John to discuss a pilot in Portuguese and write the plan in English. The facilitator asks questions, presents choices and reports progress in Portuguese. Even a preview in chat shows the plan in English. The first saved draft, revisions, companion files and HTML view follow that choice.
+
+When you resume in a new session, BMad checks your current preferences. Existing files keep their language unless you ask for translation. You can request a French copy of the plan and continue discussing it in Portuguese. The request leaves your saved preferences alone.
 
 The template and its guidance shape the opening. A rehearsal can begin with a skeptical colleague’s first question. A Method planning session can invite rough notes, while a contracted specification starts with the governing documents. In every case, the facilitator uses what you’ve already supplied wherever it applies, even in step-by-step mode. You can jump ahead and return to open decisions later.
 
@@ -42,7 +44,9 @@ Ask for a recommendation when you want advice and intend to choose yourself. You
 
 ### Run without a participant
 
-Use `headless` for a caller that needs one JSON response without follow-up questions. Say which decisions the facilitator can make. It can prepare an interview independently. It cannot supply a customer's actual testimony.
+Use `headless` for a caller that needs one raw JSON object without Markdown fences or follow-up questions. Say which decisions the facilitator can make. It can prepare an interview independently. It cannot supply a customer's actual testimony.
+
+Explanations and findings use the conversation language. A draft returned inside `result` uses the document language. JSON keys and status values stay the same.
 
 The response separates `status` for the request from `artifact_status` for files saved or finalized in this run. A useful draft can fulfill a draft request (`complete`, `draft`). If a required approval is missing and you authorized a fallback draft, the same file can be a partial result (`partial`, `draft`). Without usable work the request is `blocked`. A read-only check can succeed while reporting defects (`complete`, `none`).
 
@@ -98,7 +102,7 @@ A template can specify additional checks. For example, require a score from 0 to
 
 A finished file alone cannot establish whether an external action already happened. After an interruption, check prior confirmations. Report uncertain actions as pending and avoid repeating them.
 
-Ask “Validate these files” or paste a document for review in chat. Both use your configured standards and return findings without writing files. The facilitator reports any checks it had to skip. A requested final version is checked again after edits. Sending it elsewhere requires separate authorization and uses the verified saved files.
+Ask “Validate these files” or paste a document for review in chat. Both use your configured standards and return findings without writing files. The specialist handing off the request also skips startup actions and record updates that would write files. The facilitator reports any checks it had to skip. A requested final version is checked again after edits. Sending it elsewhere requires separate authorization and uses the verified saved files.
 
 ## Upgrade an existing project
 

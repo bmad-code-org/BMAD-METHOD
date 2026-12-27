@@ -7,6 +7,8 @@ related: [creative/writing-and-voice, creative/visuals-and-decks]
 
 # The Creative Record
 
+Clio uses your document language for new records and keeps the language of existing files. Validation and no-save requests leave the record unchanged.
+
 Clio (`bmad-creative-agent-director`) keeps durable identity and anti-slop context in `{modules.creative.record_folder}` (default `{project-root}/creative/`):
 
 - `creator.md` & `audience.md`: creator focus, pushiness preference, and audience skepticism.

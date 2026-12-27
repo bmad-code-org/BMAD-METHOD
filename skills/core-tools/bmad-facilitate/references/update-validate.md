@@ -8,6 +8,8 @@ For unpinned work use the participant's choice or the recorded ID. Check version
 
 ## Inspect without writing
 
+Keep each file’s language through corrections and additions even if the current defaults differ. Translate only what the participant requests.
+
 Compare the actual files, recorded `artifacts`, template outputs and companions. Report missing or newly applicable files. Resolve these gaps before finalizing. Preserve the current paths and version fields unless the participant requests migration. For pinned work, stop on a layout conflict until the recorded selection is restored. Leave unrelated files alone.
 
 ## Validate

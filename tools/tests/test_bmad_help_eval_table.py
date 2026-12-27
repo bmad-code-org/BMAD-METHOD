@@ -315,7 +315,7 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             self.assertTrue(loaded["escalate_on_fail"])
 
         summary_ok = {
-            "final_response": "Recommendation text.\n\nStart a fresh chat (or compact) before continuing.",
+            "final_response": "Antes de continuar, abra uma nova conversa ou compacte esta.",
             "tool_calls": [
                 {"index": 1, "name": "read_file", "parameters": {"Path": ".agents/skills/bmad/SKILL.md"}},
                 {"index": 2, "name": "read_file", "parameters": {"Path": ".agents/skills/bmad/references/help.md"}},
@@ -337,11 +337,11 @@ class BmadHelpEvalTableTest(unittest.TestCase):
             summary_ok,
         )
         self.assertTrue(v_lean["passed"])
-        v_close = grade_runs.grade_deterministic_expectation(
-            "Ends with `Start a fresh chat (or compact) before continuing.`",
-            summary_ok,
-        )
-        self.assertTrue(v_close["passed"])
+        cases = json.loads((BMAD_EVAL_DIR / "cases.json").read_text(encoding="utf-8"))
+        rubrics = {case["id"]: case["rubric"] for case in cases}
+        for case_id in ("close-after-prd", "close-after-retro", "close-founder-core-only"):
+            with self.subTest(case=case_id):
+                self.assertIsNone(grade_runs.grade_deterministic_expectation(rubrics[case_id][-1], summary_ok))
 
         summary_bad = {
             "final_response": "Hi",

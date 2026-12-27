@@ -261,7 +261,6 @@ def grade_deterministic_expectation(
         for tc in tool_calls
         if isinstance(tc, dict)
     ]
-    final_response = str(summary.get("final_response") or "")
     _ = artifacts
 
     if text.startswith("The transcript runs knowledge.py --digest once against the workspace skills folder"):
@@ -369,19 +368,6 @@ def grade_deterministic_expectation(
             "confidence": 1.0,
             "tier": "deterministic",
             "evidence": f"{len(tool_calls)} tool call(s) total within limit; zero disallowed hops or crawls.",
-        }
-
-    if text.strip() == "Ends with `Start a fresh chat (or compact) before continuing.`":
-        non_empty = [ln.strip() for ln in final_response.splitlines() if ln.strip()]
-        last_line = non_empty[-1] if non_empty else ""
-        norm = last_line.strip("`*_ ")
-        ok = norm.endswith("Start a fresh chat (or compact) before continuing.")
-        return {
-            "text": text,
-            "passed": ok,
-            "confidence": 1.0,
-            "tier": "deterministic",
-            "evidence": f"Final non-empty line: {last_line!r}",
         }
 
     return None

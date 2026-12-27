@@ -6,7 +6,9 @@ Follow `delegation.md`. Check the template and the caller’s limits on saving b
 
 ## Return to the caller
 
-Return one JSON object without surrounding prose. Keep any no-save limit in force for the caller too.
+Return one raw JSON object without Markdown fences or surrounding prose. No-save limits also bind the caller.
+
+Explain in the conversation language. Write drafts in `result` in the document language. Preserve JSON keys, enum values, IDs, paths and URLs exactly.
 
 Set `status` to `complete` when the request is fulfilled, `partial` when usable work remains but a requirement is unmet, or `blocked` when nothing usable is available. A useful draft can fulfill a draft request. If a required action remains pending, the request is partial even when the file is final. Validation can succeed while reporting defects.
 

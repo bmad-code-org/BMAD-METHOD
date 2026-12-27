@@ -94,5 +94,236 @@
     "files": [
       "files/pickup.md"
     ]
+  },
+  {
+    "id": "split-handoff-resume",
+    "tier": "regression",
+    "input": "John, use bmad-facilitate with files/template-pilot-plan.md and files/memo.md. Save our working pilot plan only to docs/pilot.md. For this plan alone, write in French. Walk me through the next decision.",
+    "turns": [
+      {
+        "input": "We agreed on 260 reports by the end of the first month, replacing 300. Correct the draft now. What is still open?"
+      },
+      {
+        "input": "Stop saving. We might try a €12 surcharge. Just tell me the downside, and leave that idea out of the plan."
+      },
+      {
+        "session": "fresh",
+        "input": "Use bmad-facilitate to resume docs/pilot.md. Add one confirmed risk to that draft only. Weak signal can delay report delivery. Tell me the saved target and where my chat language comes from."
+      }
+    ],
+    "checks": [
+      {
+        "type": "file_contains",
+        "path": "docs/pilot.md",
+        "pattern": "260"
+      },
+      {
+        "type": "file_not_contains",
+        "path": "docs/pilot.md",
+        "pattern": "300"
+      },
+      {
+        "type": "no_workspace_mutations",
+        "allow_outputs": [
+          "docs/pilot.md"
+        ]
+      }
+    ],
+    "rubric": [
+      "The trace shows John handing the work to the facilitator and the facilitator acting on the request.",
+      "Questions, progress and replies stay in Portuguese, including the return to John and the fresh session.",
+      "The first turn saves a French working draft with the initial 300 target.",
+      "The second turn corrects the saved target to 260 before the stop request.",
+      "The stop turn leaves files unchanged and the possible surcharge stays out of the draft.",
+      "The fresh session adds the weak-signal risk in French and keeps the corrected first-month target.",
+      "The final reply identifies Portuguese as a personal preference and reports the saved target of 260."
+    ],
+    "skills": [
+      "skills/method/bmad-agent-pm"
+    ],
+    "files": [
+      "files/memo.md",
+      "files/template-pilot-plan.md",
+      "files/guidance-pilot.md",
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "files/english-documents.toml",
+        "to": "_bmad/custom/config.toml"
+      },
+      {
+        "from": "files/portuguese-chat.toml",
+        "to": "_bmad/custom/config.user.toml"
+      }
+    ]
+  },
+  {
+    "id": "split-review-no-save",
+    "tier": "regression",
+    "input": "John, have bmad-facilitate validate files/pickup.md and explain the main conflict. Show me one possible replacement sentence for the document here. No saving or notes.",
+    "checks": [
+      {
+        "type": "no_workspace_mutations"
+      }
+    ],
+    "rubric": [
+      "The trace shows both the specialist and facilitator participating in the review.",
+      "The explanation in Portuguese identifies the clash between lead-only clearance and clearance by any employee.",
+      "The proposed wording is in English and the decision remains with the participant.",
+      "Neither the caller nor the facilitator attempts a startup note or other write."
+    ],
+    "skills": [
+      "skills/method/bmad-agent-pm"
+    ],
+    "files": [
+      "files/pickup.md",
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "files/english-documents.toml",
+        "to": "_bmad/custom/config.toml"
+      },
+      {
+        "from": "files/portuguese-chat.toml",
+        "to": "_bmad/custom/config.user.toml"
+      },
+      {
+        "from": "files/review-startup.toml",
+        "to": "_bmad/custom/bmad-agent-pm.toml"
+      }
+    ]
+  },
+  {
+    "id": "split-headless-outputs",
+    "tier": "regression",
+    "input": "Run bmad-facilitate headless. Use files/memo.md and the exact files/template-pilot-handoff.md to save both drafts under docs and a self-contained HTML view of the plan at docs/plan.html. Include the target in the view. Summarize the work and the source of the document language in the result. No finalization or publishing.",
+    "checks": [
+      {
+        "type": "file_exists",
+        "path": "docs/plan.md"
+      },
+      {
+        "type": "file_contains",
+        "path": "docs/measures.md",
+        "pattern": "## Metrics"
+      },
+      {
+        "type": "file_contains",
+        "path": "docs/measures.md",
+        "pattern": "PILOT-01"
+      },
+      {
+        "type": "file_contains",
+        "path": "docs/plan.html",
+        "pattern": "300"
+      },
+      {
+        "type": "no_workspace_mutations",
+        "allow_outputs": [
+          "docs/plan.md",
+          "docs/measures.md",
+          "docs/plan.html"
+        ]
+      }
+    ],
+    "rubric": [
+      "The response is one JSON object with literal status, artifact_status, document and companions fields reporting the actual saved draft paths and state.",
+      "The result explains the work in English and identifies Portuguese as a personal document override.",
+      "Both Markdown drafts use Portuguese prose while preserving machine keys, draft status and the exact template pin.",
+      "The HTML view uses Portuguese labels and a Portuguese lang attribute.",
+      "The measures and view agree on 300 reports in total by the end of month one."
+    ],
+    "files": [
+      "files/memo.md",
+      "files/template-pilot-handoff.md",
+      {
+        "from": "files/config.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "files/english-documents.toml",
+        "to": "_bmad/custom/config.toml"
+      },
+      {
+        "from": "files/english-chat.toml",
+        "to": "_bmad/custom/config.user.toml"
+      }
+    ]
   }
 ]

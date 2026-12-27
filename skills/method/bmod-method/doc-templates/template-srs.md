@@ -23,7 +23,7 @@ updated: ""
 
 <!-- inputs: The governing regulations, standards and contract clauses, stakeholders and their needs, external interfaces, prior baselines. A business requirements document among them: keep its ids. Only the user knows which obligations apply and who approves the baseline. -->
 
-<!-- writing: Requirement sections are tables: id, one atomic EARS clause (`shall`), source (`BR-N`, `RULE-N`, stakeholder need, regulation clause, or contract item), and verification method (inspection, analysis, demonstration, or test). Follow `guidance-method.md` EARS (one `shall` per row) and ASD-STE100 rules across every table row. Ids are never reused. -->
+<!-- writing: Requirement sections are tables: id, one atomic EARS clause in the document language, source (`BR-N`, `RULE-N`, stakeholder need, regulation clause, or contract item), and verification method (inspection, analysis, demonstration, or test). Follow the EARS and ASD-STE100 rules in `guidance-method.md` with one obligation per row. Ids are never reused. -->
 
 <!-- done when: Every requirement has an id, a source and a verification method; every cited regulation, clause and threshold comes from the user or a supplied document; every term is defined. -->
 

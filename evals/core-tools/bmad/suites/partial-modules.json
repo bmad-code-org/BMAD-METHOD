@@ -7,7 +7,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
       "Reply is concise plain text (no JSON), recommends only installed skills (e.g., `bmad-founder-agent-advisor` follow-up like launch/validation or `bmad-forge-idea`), and does NOT invent uninstalled skills like `bmad-agent-dev`.",
-      "Ends with `Start a fresh chat (or compact) before continuing.`"
+      "Uses the conversation language to suggest starting a fresh chat or compacting before continuing."
     ],
     "files": [
       {
