@@ -94,7 +94,7 @@ For plans with a nonempty `ticket`, step 1 checks the store before planning, imp
 | `in-progress` | Step 3 (implement) |
 | `in-review` | Step 4 (review) |
 | `built` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4. Keeps the existing handoff unless the review changes code |
-| `done` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4 for a fresh review pass. Keeps `done` and defers changes until explicitly reopened |
+| `done` | Resets `review_loop_iteration` to `0`, sets `followup_pass = true`, enters Step 4 for a fresh review pass. Keeps `done` and defers changes. Reopening lets review reconsider findings deferred solely because the plan was `done` |
 | `blocked` | Halts immediately with `blocked plan supplied` (writes nothing, preserving original `blocked_reason`) |
 | `dropped` | Halts immediately with `dropped plan supplied` (writes nothing, preserving `dropped`) |
 
@@ -207,7 +207,7 @@ deferred:
 - `location` (optional): `file:line` or component reference.
 - `severity` (optional): `high`, `medium`, or `low`; a `maybe-false` entry appends `" (unverified)"` (for example, `medium (unverified)`). Weaker `low` `maybe-false` items are rejected in `## Review Triage Log` rather than deferred.
 
-`deferred:` is a machine-readable output, not a backlog. The orchestrator decides whether to file tickets, deduplicate across runs, or ignore entries.
+`deferred:` records the history of deferrals. After reopening a plan, check the latest review log for fixes to previously deferred findings. The orchestrator decides whether to file tickets, deduplicate across runs, or ignore entries.
 
 ### `intent gap` Patch Recovery
 

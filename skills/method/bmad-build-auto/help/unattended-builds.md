@@ -21,7 +21,7 @@ related: [method/implementation-skills, method/review-choices, method/multi-engi
 | `draft` | Plans. |
 | `ready-for-dev` / `in-progress` | Implements (`"Halt after planning"` stops at `ready-for-dev`). |
 | `in-review` | Reviews. |
-| `built` / `done` | A follow-up keeps the handoff if code is unchanged. Accepted plans stay `done` and require reopening before edits. |
+| `built` / `done` | A follow-up keeps the handoff if code is unchanged. Accepted plans stay `done`. On reopen, review reconsiders findings deferred only because the plan was accepted. |
 | `blocked` | Halts immediately; inspect `blocked_reason` / `Auto Run Result`, fix cause, then reset via `tickets.py mark <ref> <status>` before retrying. |
 
 - **Intent-gap halt:** Saves a patch beside the plan and reverts code. Apply patch and mark `in-review` if intent matches, or fix the ticket and restart.
