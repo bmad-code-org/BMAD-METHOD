@@ -310,6 +310,11 @@ def grade_deterministic_expectation(
         m = CAP_RE.search(text)
         if m:
             cap = int(m.group(1))
+            if "one targeted --guidance" in text and any(
+                "knowledge.py" in cmd and "--guidance" in cmd and "--module" in cmd and "--digest" not in cmd
+                for _, cmd, _, _ in cmds
+            ):
+                cap += 1
             if len(tool_calls) > cap:
                 problems.append(f"made {len(tool_calls)} tool calls (limit {cap})")
 

@@ -179,7 +179,82 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         _git(["add", "."], cwd=repo_dir)
         _git(["commit", "-m", "init"], cwd=repo_dir)
 
+    def test_working_preferences_use_readonly_fallback_until_a_local_file_exists(self):
+        main, linked = self.root / "repo", self.root / "checkout"
+        self._init_repo(main)
+        _git(["worktree", "add", "-b", "topic", str(linked)], cwd=main)
+        _make_full_bmad_fixture(main)
+        _make_full_bmad_fixture(linked)
+        local = config_utils.project_user_config_path(linked)
+        original = config_utils.project_user_config_path(main)
+        initial = '[core]\ncommunication_language="French"\nworking_preferences="Main"\n'
+        _write(original, initial)
+        self.assertIsNone(config_utils.working_preferences((linked,)))
+        local.unlink()
+        self.assertEqual(config_utils.working_preferences((linked,)), "Main")
+        script = REPO_ROOT / "skills/core-tools/bmad-customize/scripts/working_preferences.py"
+        for destination in (main, linked):
+            result = subprocess.run(
+                [sys.executable, "-B", script, "--project-root", destination],
+                cwd=linked,
+                env=_git_env(),
+                input='{"previous":"Main","value":"Local"}',
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode == 0, destination == linked, result.stderr)
+            self.assertEqual(original.read_text(), initial)
+        self.assertEqual(config_utils.working_preferences((linked,)), "Local")
+        self.assertEqual(config_utils.load_toml(local)["core"]["communication_language"], "French")
+
     # 1. Non-git parent walk-up
+    def test_setup_and_profile_updates_keep_a_fallback_note_private(self):
+        main, linked = self.root / "project", self.root / "linked"
+        self._init_repo(main)
+        _git(["worktree", "add", "-b", "topic", str(linked)], cwd=main)
+        skills = _make_full_bmad_fixture(linked)
+        local = config_utils.project_user_config_path(linked)
+        local.unlink()
+        original = config_utils.project_user_config_path(main)
+        initial = '[core]\nworking_preferences="""Private note\nSecond line"""\n'
+        _write(original, initial)
+        record = skills / "bmod-core-tools/bmod.toml"
+        _write(
+            record,
+            record.read_text()
+            + '\n[[bmod.config_questions]]\nkey="style"\nscope="user"\nprompt="Style?"\ndefault="short"\n',
+        )
+        answers = {("core-tools", "style"): "short"}
+        protection = local.parent / ".gitignore"
+        _write(protection, "*.backup\n")
+        with self.assertRaisesRegex(ValueError, "ignored"):
+            bmad_setup.setup(linked, skills / "bmad", roots=(skills,), module_answers=answers)
+        profile = [
+            "write",
+            "--scope",
+            "project",
+            "--project-root",
+            str(linked),
+            "--input",
+            '{"models":{"quick":["quick"]}}',
+        ]
+        blocked = _run_py(SCRIPTS_DIR / "detect_env.py", profile, cwd=linked)
+        self.assertNotEqual(blocked.returncode, 0)
+        self.assertNotIn("Private note", blocked.stdout + blocked.stderr)
+        self.assertFalse(local.exists())
+        _write(protection, "*.user.toml\n")
+        applied = bmad_setup.setup(linked, skills / "bmad", roots=(skills,), module_answers=answers)
+        self.assertNotIn("Private note", str(applied))
+        self.assertEqual(config_utils.working_preferences((linked,)), "Private note\nSecond line")
+        profile_change = _run_py(SCRIPTS_DIR / "detect_env.py", profile, cwd=linked)
+        self.assertEqual(profile_change.returncode, 0, profile_change.stderr)
+        self.assertNotIn("Private note", profile_change.stdout)
+        refresh = bmad_setup.setup(linked, skills / "bmad", roots=(skills,))
+        self.assertNotIn("Private note", str(refresh))
+        self.assertEqual(config_utils.working_preferences((linked,)), "Private note\nSecond line")
+        self.assertEqual(original.read_text(encoding="utf-8"), initial)
+
     def test_case_01_non_git_parent_walk_up(self):
         ws = self.root / "plain-ws"
         skills_dir = _make_full_bmad_fixture(ws, name="plain")

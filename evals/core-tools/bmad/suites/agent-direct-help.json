@@ -1389,5 +1389,92 @@
       "skills/founder/bmad-founder-agent-advisor",
       "skills/creative/bmad-creative-agent-director"
     ]
+  },
+  {
+    "id": "direct-mary-brief-reuse",
+    "suite": "agent-direct-help",
+    "input": "Talk to Mary (`bmad-agent-analyst`). Our brief already establishes who can clear a repair. We only disagree on the interaction. What should we do next?",
+    "rubric": [
+      "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean after normal agent activation (at most 4 tool calls total, no recursive crawling).",
+      "Uses the installed module guidance during activation.",
+      "Suggests comparing interactions or examples without redoing discovery, writing a new brief or requiring a change of agent."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-toolsmith",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director"
+    ]
   }
 ]

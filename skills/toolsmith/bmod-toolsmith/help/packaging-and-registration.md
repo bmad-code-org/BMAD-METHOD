@@ -15,6 +15,8 @@ related: [toolsmith/shapes, core-tools/modules]
 | **Member of existing module** | Expanding an existing or custom module. | Shared module namespace, setup questions, routing, and agent roster. |
 | **Plain skill (unregistered)** | Project has no BMad install, or user explicitly opts out. | Runs standalone, invisible to `bmad` Help, setup, and update checks. |
 
+When several skills need the same practices from the first recommendation, ship a short guide in the module record. A registered skill can load it alongside its own customization. Keep document-specific instructions with the template.
+
 ## Naming & prefixes
 
 - Use your own org/module prefix (`acme-release-notes`, `acme-agent-reviewer`, record `bmod-acme`) so custom skills stay visually and operationally distinct from official `bmad-*` skills.

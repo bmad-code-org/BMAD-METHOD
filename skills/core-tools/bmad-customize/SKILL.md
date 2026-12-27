@@ -1,6 +1,6 @@
 ---
 name: bmad-customize
-description: 'Authors and edits customization overrides, cross-skill rules, central and module settings, and facilitation templates under _bmad/custom/. Use when the user asks to customize bmad, override a skill, migrate overrides from a deprecated skill, apply a cross-skill rule, override settings in config.toml or config.user.toml, inspect customizable options, reset overrides, or extend an existing facilitation template (such as a PRD, deck, or brief). Not for initial BMad setup, installing or updating modules (use bmad), authoring new documents (use bmad-facilitate), or building new custom skills (use bmad-toolsmith).'
+description: 'Edits overrides, cross-skill rules, central and module settings, and facilitation templates under _bmad/custom/. Use when the user asks to customize BMad, remember or forget a working preference, override a skill, migrate overrides from a deprecated skill, apply a cross-skill rule, change config.toml or config.user.toml, inspect or reset overrides, or extend an existing facilitation template (such as a PRD, deck, or brief). Not for initial setup, installing or updating modules (use bmad), authoring new documents (use bmad-facilitate), or building new skills (use bmad-toolsmith).'
 ---
 
 # BMad Customize
@@ -13,17 +13,18 @@ For chat and document language use central settings, even without a module decla
 
 ## Preflight
 
-If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` before speaking. Use the returned chat and document languages.
+In a configured project, apply the guidance, languages and settings from the customization call before replying, including for advice. If local access is prohibited, use only the conversation.
 
 - `{project-root}` is the nearest folder containing `_bmad/`, walking upward from the working directory (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). Confirm the target root with the user before writing if `{project-root}` sits outside the active worktree.
 - Missing `{project-root}/_bmad/` -> offer to run the `bmad` skill's setup (installing `bmad` first if absent, the way `{skill-root}/bmod.toml` says this skill was installed), and stop if the user declines.
 - Missing `{project-root}/_bmad/scripts/resolve_customization.py` -> proceed, falling back to manual layer inspection in Step 6.
-- When the resolver is available, resolve the icon with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`.
+- When the resolver is available, resolve the icon with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow`.
 
 ## Step 1: Routing and classification
 
 Determine the surface and load the matching reference before authoring. A change to a document, even one naming its skill or agent, goes to **Document template**.
 
+- **Personal working preference** (how to help across skills) -> follow [Working preferences](references/central-and-rules.md#working-preferences) and finish there. A one-time request changes only this conversation.
 - **Per-skill override** (specific agent or workflow behavior) -> continue in Steps 2–6 below (`{project-root}/_bmad/custom/<skill>.toml` or `.user.toml`).
 - **Cross-skill rule** (same rule across multiple skills or matching a pattern) -> read `references/central-and-rules.md` and author `{project-root}/_bmad/custom/rules.toml` or `rules.user.toml`.
 - **Central or module setting** (`[core]` or `[modules.<code>]`) -> read `references/central-and-rules.md` and author `{project-root}/_bmad/custom/config.toml` or `config.user.toml` (never editing setup-owned `_bmad/config.toml`).
@@ -87,4 +88,4 @@ Confirm placement under `{project-root}/_bmad/custom/` before writing:
 
 ## Complete when
 
-The target override, cross-skill rule, central/module setting, or custom template under `{project-root}/_bmad/custom/` is written only after explicit user confirmation, verified with the matching `--check` with zero errors, and summarized with team commit guidance when applicable.
+The personal preference writer confirms an explicitly requested change, or the approved override, setting or template passes the matching `--check` with zero errors. Summarize what changed. Give commit guidance only for team files.

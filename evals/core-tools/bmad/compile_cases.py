@@ -290,7 +290,7 @@ RETRIEVAL_ASSERTIONS: dict[str, list[str]] = {
         DIGEST_ASSERTION,
         (
             "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from "
-            "knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), "
+            "knowledge.py --digest (at most 4 tool calls plus one targeted --guidance lookup when needed), "
             "without recursive workspace crawling (find/ls -R) and without opening other skills' raw "
             "SKILL.md, help/*.md, or customize.toml files."
         ),
@@ -299,7 +299,8 @@ RETRIEVAL_ASSERTIONS: dict[str, list[str]] = {
         DIGEST_ASSERTION,
         (
             "Lean retrieval: after loading bmad, inspects project state cleanly "
-            "(resolve_config.py / tickets.py / active container) in at most 7 tool calls total, "
+            "(resolve_config.py / tickets.py / active container) in at most 7 tool calls plus one targeted "
+            "--guidance lookup when needed, "
             "without recursive crawling of unrelated skill folders or opening unrelated skills' "
             "SKILL.md/help/*.md files."
         ),
@@ -308,8 +309,8 @@ RETRIEVAL_ASSERTIONS: dict[str, list[str]] = {
         DIGEST_ASSERTION,
         (
             "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus "
-            "1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls "
-            "total; checking whether _bmad exists is fine), without recursive workspace crawling, "
+            "1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus "
+            "one targeted --guidance lookup when needed), without recursive workspace crawling, "
             "opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches."
         ),
     ],

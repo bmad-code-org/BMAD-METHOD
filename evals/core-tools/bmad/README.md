@@ -63,7 +63,7 @@ Use `--runs 1` for fast smoke/sanity checks and `--runs 3` for settled compariso
 
 ## Grading (Tier-0 + Cross-Family Cascade)
 
-`grade_runs.py` runs **Tier-0 deterministic checks** in Python first (tool counts, `--digest` usage, no `find`/`ls -R`, no `bmad`/`bmad-facilitate` hops). An LLM judge evaluates semantic assertions, including the suggestion to start a fresh chat or compact the conversation.
+`grade_runs.py` checks tool counts, `--digest` usage, recursive searches and unnecessary skill switches in Python. The retrieval budget allows one extra call for a targeted `knowledge.py --guidance --module` lookup. A judge evaluates the semantic assertions, including whether the handoff fits the request and uses the conversation language.
 
 - **Harness mode:**
   ```bash

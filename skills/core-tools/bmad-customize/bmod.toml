@@ -4,6 +4,6 @@ source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
 
 [skill.help]
 phase = "anytime"
-when = "Skill, cross-skill rules, central overrides, and template edits (_bmad/custom/)"
+when = "Remember preferences, edit skill overrides, cross-skill rules, settings or templates"
 not_when = "Initial _bmad/ setup or module install/questions (use bmad)"
 writes = "{project-root}/_bmad/custom/"

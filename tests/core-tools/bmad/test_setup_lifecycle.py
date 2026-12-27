@@ -32,6 +32,18 @@ def _write_bmod(folder: Path, text: str) -> None:
 
 
 class SetupLifecycleEnhancementTests(unittest.TestCase):
+    def test_guidance_is_checked_in_place_on_initial_install_and_update(self):
+        local = self.root / "skills"
+        record = local / "bmod-demo"
+        _write_bmod(record, '[bmod]\ncode="demo"\nversion="1.0.0"\nupdate_source="file:local"\nguidance="demo.md"\n')
+        guide = record / "demo.md"
+        for content, broken in ((None, True), ("First version", False), (" ", True), ("Updated", False)):
+            if content is not None:
+                guide.write_text(content, encoding="utf-8")
+            result = setup.discover_installation(local / "bmad", (local,))
+            self.assertEqual([m.module for m in result.modules], ["demo"])
+            self.assertEqual(any(p["kind"] == "guidance" for p in result.problems), broken)
+
     def test_explicit_release_tree_names_parent_of_skill(self):
         folder = "acme-agent-sentinel"
         self.assertEqual(

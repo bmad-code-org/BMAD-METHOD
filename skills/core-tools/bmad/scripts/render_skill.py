@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["jinja2>=3.1"]
 # ///
-"""Render a skill's Markdown sources into an immutable project snapshot."""
+"""Render a skill's Markdown sources in memory or into an immutable project snapshot."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import tomllib
 from collections.abc import Callable, Iterable
 from datetime import date, time
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import jinja2
 
@@ -28,6 +28,7 @@ sys.dont_write_bytecode = True
 
 from config_utils import (  # noqa: E402
     ConfigError,
+    activation_guidance,
     apply_worktree_path_fallbacks,
     central_config_layers_for_roots,
     discover_default_skill_roots,
@@ -55,7 +56,7 @@ class _ArgumentParser(argparse.ArgumentParser):
 _PARAMETER = r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*"
 # Bump when a skill comes to depend on new renderer behavior, and raise the
 # `--require-version` its SKILL.md passes, so a stale project copy halts.
-RENDERER_VERSION = 4
+RENDERER_VERSION = 5
 _WINDOWS = os.name == "nt"
 # MAX_PATH (260) less the 12 characters Windows keeps free when it creates a folder.
 _WINDOWS_PATH_LIMIT = 248
@@ -400,9 +401,8 @@ class _TableList(list):
         return _format_markdown_list(["\n".join(f"{key}: {text}" for key, text in table.items()) for table in self])
 
 
-def _bind_customization(value: Any, label: str, destination: Path) -> Any:
+def _bind_customization(value: Any, label: str, root: str) -> Any:
     """Bind `{skill-root}` in customization prose to the generation and wrap lists for insertion."""
-    root = destination.as_posix()
     if isinstance(value, str):
         return _Text(value.replace("{skill-root}", root), label)
     if isinstance(value, list):
@@ -518,7 +518,7 @@ class _RenderContext:
         customization: dict[str, Any],
         source_names: set[str],
         project_root: Path,
-        destination: Path,
+        destination: str,
     ) -> None:
         self.project_root = project_root
         self.destination = destination
@@ -573,7 +573,7 @@ class _RenderContext:
         if not isinstance(target, str) or target not in self._source_names:
             raise RenderError(f"rendered() targets undeclared source: {target}")
         self.links.setdefault(context.name or "", set()).add(target)
-        return (self.destination / target).as_posix()
+        return f"{self.destination}/{target}"
 
 
 class _Context(jinja2.runtime.Context):
@@ -726,6 +726,11 @@ def _publish(destination: Path, outputs: dict[str, bytes], manifest: dict[str, A
         raise
 
 
+class _InMemory(NamedTuple):
+    documents: dict[str, str]
+    selected: dict[str, Any]
+
+
 def render(
     project_root: Path,
     skill_dir: Path,
@@ -734,14 +739,14 @@ def render(
     assignments: list[str] | None = None,
     skill_roots: tuple[Path, ...] = (),
     include_workspace: bool = True,
-) -> Path:
+    in_memory: bool = False,
+) -> Path | _InMemory:
     project_root = project_root.resolve(strict=True)
     skill_dir = skill_dir.resolve(strict=True)
     if not (project_root / "_bmad").is_dir():
         raise RenderError(f"project root does not contain _bmad/: {project_root}")
 
     sources = _load_sources(skill_dir)
-    assets = _load_assets(skill_dir)
     roots = (project_root,) if not include_workspace else (find_bmad_roots(project_root) or (project_root,))
     effective_root = roots[-1]
     discovered = tuple(discover_default_skill_roots(roots)) if not skill_roots else ()
@@ -763,17 +768,7 @@ def render(
         customization = structural_merge(structural_merge(customization, file_layer), command_layer)
         supplied = _leaf_paths(file_layer) | _leaf_paths(command_layer)
 
-    # Copied assets key the generation like rendered sources do, so an edited asset is not served stale.
-    source_hashes = {name: _hash_bytes(content.encode("utf-8")) for name, content in sources.items()}
-    source_hashes |= {name: _hash_bytes(content) for name, content in assets.items()}
-    root_hash = _hash_bytes(str(project_root).encode("utf-8"))[:12]
-    slug = re.sub(r"[^a-z0-9]+", "-", project_root.name.lower()).strip("-") or "project"
-    slug = slug[:80].rstrip("-") or "project"
-    # The hash alone keeps projects sharing one `_bmad/` apart: the folder already sits in the project, and
-    # repeating its name there pushed snapshots past the Windows path limit. The manifest keeps the slug.
-    namespace = project_root / "_bmad" / "render" / skill_dir.name / root_hash
-
-    def render_pass(destination: Path) -> tuple[_RenderContext, dict[str, str]]:
+    def render_pass(destination: str) -> tuple[_RenderContext, dict[str, str]]:
         context = _RenderContext(
             central=central,
             language_sources=language_sources,
@@ -785,14 +780,29 @@ def render(
         )
         return context, _render_sources(sources, skill_dir, context)
 
-    # The generation path is keyed by the values the templates reach, and the
-    # templates insert that path, so a first pass against a placeholder
-    # destination collects the inputs and the real pass renders the output.
-    probe, _ = render_pass(namespace / "pending")
+    # Conversation needs no generation directory. A stable link lets the caller
+    # request another rendered source using the same invocation and overrides.
+    virtual_root = f"rendered://{skill_dir.name}"
+    probe, documents = render_pass(virtual_root)
     # An override may only name a key some template actually read; values are validated where consumed.
     unused = sorted(path for path in supplied if f"customization.{path}" not in probe.inputs)
     if unused:
         raise RenderError(f"invocation override not used by this render: {', '.join(unused)}")
+    if in_memory:
+        core = central.get("core", {})
+        return _InMemory(documents, {key: core.get(key) for key in ("active_initiative", "output_folder")})
+
+    assets = _load_assets(skill_dir)
+    # Copied assets key the generation like rendered sources do, so an edited asset is not served stale.
+    source_hashes = {name: _hash_bytes(content.encode("utf-8")) for name, content in sources.items()}
+    source_hashes |= {name: _hash_bytes(content) for name, content in assets.items()}
+    root_hash = _hash_bytes(str(project_root).encode("utf-8"))[:12]
+    slug = re.sub(r"[^a-z0-9]+", "-", project_root.name.lower()).strip("-") or "project"
+    slug = slug[:80].rstrip("-") or "project"
+    # The hash alone keeps projects sharing one `_bmad/` apart: the folder already sits in the project, and
+    # repeating its name there pushed snapshots past the Windows path limit. The manifest keeps the slug.
+    namespace = project_root / "_bmad" / "render" / skill_dir.name / root_hash
+
     # Store TOML date/time inputs in the same JSON representation used on disk.
     input_values = json.loads(_canonical_json(probe.inputs))
     renderer_hash = _hash_bytes(Path(__file__).read_bytes())
@@ -806,7 +816,7 @@ def render(
     }
     generation_hash = _hash_bytes(_canonical_json(identity))[:20]
     destination = namespace / generation_hash
-    _, rendered = render_pass(destination)
+    _, rendered = render_pass(destination.as_posix())
     outputs = {name: content.encode("utf-8") for name, content in rendered.items()} | assets
     output_hashes = {name: _hash_bytes(content) for name, content in outputs.items()}
     manifest = {
@@ -934,6 +944,33 @@ def report_owed_setup(skill_dir: Path, project_root: Path, roots: tuple[Path, ..
     setup_check.report(skill_dir, project_root, roots)
 
 
+def _conversation(workflow: str, guidance: dict, entry: Path | _InMemory) -> str:
+    """Attach session text after rendering. It never enters Jinja, a manifest or a cached workflow."""
+    blocks = []
+    module = guidance.get("module_guidance", {})
+    if "problem" in module:
+        blocks.append(module["problem"])
+    if "text" in module:
+        blocks.append(f"{module['text']}\n\n{module['use']} ID {module['id']} · {module['source']}")
+    if "working_preferences" in guidance:
+        blocks.append(
+            f"## Private working preferences\n\n{guidance['preference_scope']}\n\n{guidance['working_preferences']}"
+        )
+    if isinstance(entry, _InMemory):
+        blocks.append("## Selected work\n\n" + json.dumps(entry.selected, ensure_ascii=False))
+        blocks.append(
+            "For rendered:// links repeat this command with --section and the relative path after the skill name. "
+            "Use the requested records and continue the user's task within their recording limits."
+        )
+    if not blocks:
+        return workflow
+    # Keep the specialist's heading first and leave the rendered instructions intact.
+    heading, separator, body = workflow.partition("\n")
+    if separator and heading.startswith("# "):
+        return "\n\n".join([heading, *blocks, body])
+    return "\n\n".join([*blocks, workflow])
+
+
 def main() -> int:
     parser = _ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -942,6 +979,11 @@ def main() -> int:
         help="project root containing _bmad/ (inferred from cwd, linked worktree, or script location when omitted)",
     )
     parser.add_argument("--skill", required=True)
+    parser.add_argument(
+        "--in-memory", action="store_true", help="print rendered instructions without writing a snapshot"
+    )
+    parser.add_argument("--section", help="relative rendered Markdown source to read with --in-memory")
+    parser.add_argument("--known-guidance", help="ID of module text still present in this conversation")
     parser.add_argument(
         "--require-version",
         type=int,
@@ -967,6 +1009,8 @@ def main() -> int:
         reconfigure(encoding="utf-8", errors=getattr(sys.stdout, "errors", None) or "strict")
     try:
         args = parser.parse_args()
+        if args.section is not None and not args.in_memory:
+            parser.error("--section requires --in-memory")
         if args.require_version is not None:
             if args.require_version < 1:
                 raise RenderError(f"--require-version must be a positive integer, got {args.require_version}")
@@ -987,9 +1031,20 @@ def main() -> int:
             assignments=args.assignments,
             skill_roots=roots,
             include_workspace=include_workspace,
+            in_memory=args.in_memory,
         )
-        # Printed, not named: a file the model is told to read may be read only in part.
-        workflow = entry.read_text(encoding="utf-8")
+        if isinstance(entry, _InMemory):
+            if args.section is not None and args.section != "workflow.md":
+                if args.section not in entry.documents:
+                    raise RenderError("unknown rendered section")
+                sys.stdout.write(entry.documents[args.section])
+                return 0
+            workflow = entry.documents["workflow.md"]
+        else:
+            workflow = entry.read_text(encoding="utf-8")
+        projects = (find_bmad_roots(project_root) if include_workspace else ()) or (project_root,)
+        guidance = activation_guidance(skill_dir, projects, roots, args.known_guidance)
+        workflow = _conversation(workflow, guidance, entry)
     except (ConfigError, RenderError, OSError, UnicodeError, ValueError) as error:
         sys.stdout.write(f"HALT: {' '.join(str(error).splitlines())}\n")
         return 1

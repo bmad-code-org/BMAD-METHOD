@@ -24,7 +24,7 @@ The technical contract a BMad skill meets; `canon.md` covers prompt quality.
 
 ## Language
 
-- For chat or writing, add `--resolve-languages` to the plain skill’s activation config call and follow its guidance before speaking. Keep fallback policy out of skills and rendered loaders.
+- For chat or writing, use the languages returned at activation. A separate config lookup can request `--resolve-languages`. Keep fallback policy out of skills and rendered loaders.
 - Rendered workflows use `language_guidance` at entry, `document_language_guidance` at writes and `conversation_language_guidance` when returning to chat. Pass both choices through handoffs.
 - Localize human labels and conditions. Preserve all frontmatter keys, including nested ones, machine values and parser headings. Show a literal example when punctuation determines whether a record can be read.
 
@@ -54,6 +54,10 @@ For user-changeable keys, add one body line naming the key and telling users to 
 - Single-skill module: `[bmod]` (`code`, `version`, `update_source`, `required_skills`, optional `scripts`), an empty `[skill]`, and `[skill.help]` in one file.
 - Multi-skill module: `[bmod]` (with `skills` listing every member) in a `bmod-<code>` record folder with `help/routing.toml`, module-wide shared `scripts`, and `roster.toml` when shipping agents.
 - Unregistered skills omit `bmod.toml`.
+
+For practices shared across a module, declare one optional `guidance = "guide.md"` under `[bmod]`. Ship a short, nonblank UTF-8 Markdown file inside the record folder. Reserve template guidance for the document itself.
+
+Plain skills use `resolve_customization.py --with-guidance` for languages, selected work and guidance. Use `--config-key` for additional module settings. Renderer version 5 supplies guidance automatically. Pass one `--root` per active skills folder, project first. Apply guidance before advising. Keep personal notes private. Pass `--known-guidance <id>` only during handoffs retaining the text.
 
 ## Help files
 

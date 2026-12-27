@@ -12,13 +12,14 @@ Start chat replies and progress updates with `{workflow.icon}` once after any sp
 
 ## On activation
 
-{For chat or writing, keep one config call with `--resolve-languages`. Drop unused keys and calls.}
+{For chat or writing, combine configuration and customization. Add `--config-key modules.<code>.<key>` for extra module settings.}
 
 - `{project-root}` is the nearest folder holding `_bmad/` walking upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`). `{skill-root}` is this skill's folder; bare paths (`references/<topic>.md`) resolve from `{skill-root}`.
-- If a script required for the task is missing, offer the `bmad` skill's setup (installing `bmad` first if needed{, the way `{skill-root}/bmod.toml` says this skill was installed: keep only with `bmod.toml`}), then retry.
+- If a required helper is missing or outdated, offer the `bmad` skill's setup (installing `bmad` first if needed{, the way `{skill-root}/bmod.toml` says this skill was installed: keep only with `bmod.toml`}), then retry.
 
-1. If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder --key core.active_initiative` before speaking. Use the returned chat and document languages and pass both through handoffs. {Add `--key modules.<code>.<key>` for each module key read.}
-2. Customization: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow`. On other failures, report the gap. Pause writes or decisions that depend on missing settings. Run `{workflow.activation_steps_prepend}`, hold `{workflow.persistent_facts}` (`file:` entries are paths/globs under `{project-root}` to read), then run `{workflow.activation_steps_append}`.
+If local access is prohibited, use only the conversation. In a configured project, apply the returned guidance, languages and settings before advising. Pass both languages through handoffs.
+
+Run `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow`. On other failures, report the gap. Pause writes or decisions that depend on missing settings. Run `{workflow.activation_steps_prepend}`, hold `{workflow.persistent_facts}` (`file:` entries are paths/globs under `{project-root}` to read), then run `{workflow.activation_steps_append}`.
 
 - Output: `{workflow.{type}_output_path}/{workflow.run_folder_pattern}/{workflow.run_folder_pattern}.md` (drop `/{active_initiative}` when unset; `{slug}` in kebab-case). {Without `customize.toml`: `{output_folder}/{active_initiative}/{type}-{slug}/{type}-{slug}.md`.}
 

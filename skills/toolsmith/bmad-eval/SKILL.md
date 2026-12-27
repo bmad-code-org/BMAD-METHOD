@@ -11,7 +11,13 @@ Identify the decision, the target skill or install, and the evidence that could 
 
 ## Choose the work
 
-In a trusted project with `_bmad/`, run `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` before speaking. Use the returned chat and document languages.
+In a trusted project with `_bmad/` and local access, use the following settings before replying. Keep private preferences out of test cases and reports.
+
+```text
+uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow
+```
+
+Apply the returned languages and guidance.
 
 - For an override, use `references/customization.md` to inspect the resolved settings locally. Stop if that answers the question.
 - For design or revision, follow `references/case-design.md`. Confirm coverage before writing. Use `references/eval-format.md` for schemas, fixtures and conversion. Stop after design when that was the request.
@@ -20,14 +26,9 @@ In a trusted project with `_bmad/`, run `uv run "{project-root}/_bmad/scripts/re
 
 ## Prepare a run
 
-Find `{project-root}` by walking up to `_bmad/`, falling back in linked worktrees to the parent of `git rev-parse --path-format=absolute --git-common-dir` and its ancestors. Use the active checkout and pass `--project-root` explicitly. Run project helpers only in trusted projects. For customization inspection use the Core helpers described in `references/customization.md` and skip these project commands.
+Find `{project-root}` by walking up to `_bmad/`, falling back in linked worktrees to the parent of `git rev-parse --path-format=absolute --git-common-dir` and its ancestors. Use the active checkout and pass `--project-root` explicitly. Run project helpers only in trusted projects. For customization inspection use the Core helpers described in `references/customization.md` and avoid running the subject.
 
-```text
-uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --key core.output_folder
-uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow
-```
-
-If project helpers are missing, offer `bmad` setup and retry. Install core first if needed from `github:bmad-code-org/BMAD-METHOD/skills/core-tools`. Expand `{skill-path}` and `{output_folder}` in `workflow.reports_folder`. For a matrix with a skill-relative default or customization output inside the subject, use `{project-root}/.eval-results`. Honor explicit external paths. Standalone runs skip project setup, use `--harness <json>` and default to `~/bmad-evals`.
+If project helpers are missing or outdated, offer `bmad` setup and retry. Install core first if needed from `github:bmad-code-org/BMAD-METHOD/skills/core-tools`. Expand `{skill-path}` and `{output_folder}` in `workflow.reports_folder`. For a matrix with a skill-relative default or customization output inside the subject, use `{project-root}/.eval-results`. Honor explicit external paths. Standalone runs skip project setup, use `--harness <json>` and default to `~/bmad-evals`.
 
 Use `workflow.harness` or repeat `--harness-name <name>` for named entries. For missing commands read `references/harness.md`, prove one case after confirmation and record through `bmad-customize`. Non-interactive runs require a recorded harness. If missing, show the required table and stop.
 

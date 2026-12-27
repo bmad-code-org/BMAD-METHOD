@@ -6,14 +6,16 @@ Keep selection read-only. Before running startup actions for template work, chec
 uv run "{project-root}/_bmad/scripts/list_templates.py" --help
 ```
 
-If missing or lacking `--resolve`, stop template work before any write. Ask the user to update Core and the facilitator together and refresh project scripts with `bmad setup`. Offer ordinary conversation.
+If missing or lacking `--activate`, stop template work before any write. Offer to refresh Core, the facilitator and project scripts with `bmad setup`. Ordinary conversation can continue.
+
+Omit `--activate "{skill-root}"` once you have the conversation settings. Pass active skill roots in project-first order. If the caller's module text remains in this conversation, add `--known-guidance <id>` on resolution. Reload the text after a fresh start.
 
 ## Exact source
 
 Pin a file or URL the participant explicitly names. Use library selection for titles, IDs and paths suggested by the caller. Read a plain outline directly.
 
 ```bash
-uv run "{project-root}/_bmad/scripts/list_templates.py" --project-root "{project-root}" --exact "<file or Markdown URL>" --resolve
+uv run "{project-root}/_bmad/scripts/list_templates.py" --project-root "{project-root}" --root "<skills folder>" --activate "{skill-root}" --exact "<file or Markdown URL>" --resolve
 ```
 
 Add `--with-extensions` and the library options below only if they request extensions. Never substitute a same-ID copy.
@@ -21,7 +23,7 @@ Add `--with-extensions` and the library options below only if they request exten
 ## Library selection
 
 ```bash
-uv run "{project-root}/_bmad/scripts/list_templates.py" --project-root "{project-root}" --root "<skills folder>" --libraries-of "{skill-root}" <caller libraries> --brief
+uv run "{project-root}/_bmad/scripts/list_templates.py" --project-root "{project-root}" --root "<skills folder>" --activate "{skill-root}" --libraries-of "{skill-root}" <caller libraries> --brief --with-guidance
 ```
 
 Repeat `--root` for active skills folders, project first. Pass supplied library paths and use `--agent <skill-name>` for the caller's offerings. To browse across all agents’ configured libraries, omit the agent, library paths and `--libraries-of`.
@@ -29,6 +31,8 @@ Repeat `--root` for active skills folders, project first. Pass supplied library 
 Localize choices. Keep IDs, section names and paths intact for lookup, ordering and extensions.
 
 Match the person’s situation and goal to `description`. Skip automatic suggestions whose `not_for` fits. A keyword or caller suggestion alone is insufficient.
+
+Before advising on a choice, apply each relevant candidate’s `guidance_module` if absent from context. Run `uv run "{project-root}/_bmad/scripts/knowledge.py" --guidance --module <code> --root "<skills folder>"` with the same roots. Keep the returned ID for resolution.
 
 Honor a deliberate choice even outside the caller’s offerings. Omit the agent filter when necessary. A comparison ends with advice.
 
@@ -41,6 +45,8 @@ For creating or resuming a reusable document outline, select `document-template`
 For a title, find its ID in the listing. Replace `--brief` with `--template <id> --resolve` using the same roots and libraries. Go straight there for a chosen ID. The first base wins in project, configured, caller, core and module order.
 
 ## Before starting
+
+Apply `module_guidance` before the opening. Report any guidance problem and its repair. Continue work independent of the gap. Keep module practices separate from the document and its saved pins.
 
 Check diagnostics for issues affecting the chosen base, extensions or order. Flag a displaced team rule or an unexpected change in audience or what gets saved. Offer `bmad migrate` for earlier customizations.
 

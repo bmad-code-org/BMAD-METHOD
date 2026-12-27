@@ -32,6 +32,7 @@ A file holds a `[bmod]` table, a `[skill]` table, or both.
 | `version` | Yes | Valid SemVer (`MAJOR.MINOR.PATCH` with optional prerelease) compared with the source to offer updates. Rejects `-dev` prereleases (cannot be ordered by `setup.py`) and `+build` metadata (ignored during ordering) |
 | `update_source` | Yes | Where updates come from. Starts with `github:`, `https://`, `file:`, or `plugin:` |
 | `skills` | Multi-skill | Every member skill |
+| `guidance` | No | Relative path to [shared guidance](#shared-guidance) in this record, such as `method.md` |
 | `required_skills` | No | Skills the module needs; see [Dependencies](#dependencies) |
 | `recommended_skills` | No | Skills that help beside it; setup reports them without insisting |
 | `scripts` | No | Relative paths such as `scripts/foo.py` owned by the module record and installed by setup into `_bmad/<code>/scripts/` |
@@ -43,6 +44,24 @@ A file holds a `[bmod]` table, a `[skill]` table, or both.
 Setup accepts a record without install messages, whereas `validate_manifests.py` requires both keys (empty if unused).
 
 A `github:` source is `github:<owner>/<repo>/<path>`, where `<path>` is the folder holding the skill folders (such as `skills` or `skills/founder`). With no path, the repository root is the skill. Update checks read `bmod.toml` from the `main` branch.
+
+### Shared guidance
+
+Use one short Markdown file for practices that should inform the first recommendation across a module. For example, Method declares `guidance = "method.md"` under `[bmod]`. Put instructions for writing a specific document in its [template](document-templates.md).
+
+The file must be nonempty UTF-8 Markdown (`.md`, up to 1 MiB) inside the record folder. Setup and updates check the file in place. If the active copy is missing or invalid, repair that installation. BMad keeps the first matching record and can still help with independent work. First use never generates a replacement.
+
+Activation tells the skill how to work. A limit on which sources count as evidence still allows activation. A limit on which files or commands the skill may access also applies to activation.
+
+The routing digest marks modules that declare guidance. For an installed module, inspect the same text BMad reads before advising with `uv run _bmad/scripts/knowledge.py --guidance --module method`. Supply one `--root` per active skills folder, project first.
+
+For a conversation, `knowledge.py --digest --activate --skill <agent-folder>` combines the digest with agent settings. Supply `--module <code>` for a known module. Otherwise follow the digest to load just the applicable guidance before recommending a path.
+
+Plain skills use `resolve_customization.py --with-guidance` with the same roots. One call returns customization, languages, the selected work and any `activation.module_guidance`. Add `--config-key modules.<code>.<key>` for additional settings.
+
+`render_skill.py --require-version 5` includes guidance and [personal preferences](configuration.md#personal-working-preferences) automatically in the printed workflow. Treat the response as private. Only the workflow itself goes into a snapshot. For advice, add `--in-memory` to avoid creating a snapshot. Follow a `rendered://` link by repeating the same command with `--section references/example.md` using the relative path after the skill name. Refresh older helpers through `bmad setup`.
+
+During a handoff, pass `--known-guidance <id>` only while the caller still has the full text in context. A match omits the body. A change of module, source, version or content returns fresh text. Start a new conversation without an ID.
 
 ### `[[bmod.config_questions]]`
 

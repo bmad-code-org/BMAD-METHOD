@@ -69,7 +69,7 @@ Read stakes as hobby or personal use, internal, launch, or regulated or contract
 
 At hobby or personal stakes (or already-settled work), keep it light and proceed directly unless the user asks for a specialist.
 
-At real stakes (`internal`, `launch`, `regulated or contracted`), if open product or UX questions remain that the user cannot settle on the spot, record them as `Open question:` lines in the current container (when creating a new standalone epic, write it thin with `refined: false`). Then stop and recommend starting a **fresh chat** with John (`bmad-agent-pm`) or Sally (`bmad-agent-ux-designer`) — unless the user explicitly skips discovery and supplies the answers (record skips as dated `Decision:` lines). Unaddressed domain implications (like healthcare silent on PHI) also become `Open question:` lines.
+At real stakes (`internal`, `launch`, `regulated or contracted`), if open product or UX questions remain that the user cannot settle on the spot, record them as `Open question:` lines in the current container (when creating a new standalone epic, write it thin with `refined: false`). Offer help here from John (`bmad-agent-pm`) or Sally (`bmad-agent-ux-designer`) — unless the user explicitly skips discovery and supplies the answers (record skips as dated `Decision:` lines). Unaddressed domain implications (like healthcare silent on PHI) also become `Open question:` lines.
 
 ## Contradiction arbiter
 
@@ -123,7 +123,7 @@ When an update changes or retires an id, name the stale entries and the tickets 
 
 {{ conversation_language_guidance }}
 
-In one or two sentences, report the container path, requirement count, adopted or written companions, and check verdict. List every `Assumption:` and `Open question:` line and any surfaced contradiction, inviting the user to confirm or hand off open discovery in a fresh chat; answers go to the ticket (and source if requested).
+In one or two sentences, report the container path, requirement count, adopted or written companions, and check verdict. List every `Assumption:` and `Open question:` line and any surfaced contradiction, inviting the user to confirm or hand off open discovery. Answers go to the ticket (and source if requested).
 
 When ready, offer to slice (or re-slice stale children) per `slice.md`. On the repo store, user approval commits via `write` (`board.md`); with a tracker, it remains local in the tree until published.
 

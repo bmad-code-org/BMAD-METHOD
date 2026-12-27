@@ -15,6 +15,8 @@ sys.dont_write_bytecode = True
 try:
     from config_utils import (
         ConfigError,
+        activation_config,
+        activation_guidance,
         check_customization,
         find_bmad_roots,
         find_project_root,
@@ -147,8 +149,19 @@ def main() -> int:
         action="store_true",
         help="Read only the resolved repo's own _bmad/ root without inheriting an outer workspace root.",
     )
+    parser.add_argument(
+        "--with-guidance", action="store_true", help="include languages, selected work and conversational guidance"
+    )
+    parser.add_argument("--config-key", action="append", default=[], help="additional central setting for activation")
+    parser.add_argument("--known-guidance", help="ID of module text still present in this conversation")
     args = parser.parse_args()
 
+    if args.config_key and not args.with_guidance:
+        parser.error("--config-key requires --with-guidance")
+    if args.known_guidance and not args.with_guidance:
+        parser.error("--known-guidance requires --with-guidance")
+    if args.check and args.with_guidance:
+        parser.error("--check cannot be combined with --with-guidance")
     if args.check and args.key:
         parser.error("--check cannot be combined with --key")
 
@@ -173,6 +186,9 @@ def main() -> int:
             write_json_stdout(report)
             return 0 if report["ok"] else 1
         merged = load_customization_for_roots(roots, skill_dir)
+        if args.with_guidance:
+            guidance = activation_guidance(Path(args.skill).absolute(), roots, tuple(args.root), args.known_guidance)
+            settings = activation_config(roots, tuple(args.root), args.config_key)
     except (ConfigError, OSError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 1
@@ -184,6 +200,10 @@ def main() -> int:
             value = extract_key(merged, key)
             if value is not _MISSING:
                 output[key] = value
+    if args.with_guidance:
+        output["config"] = settings
+        if guidance:
+            output["activation"] = guidance
     write_json_stdout(output)
     report_owed_setup(skill_dir, project_root, tuple(args.root))
     return 0

@@ -20,26 +20,18 @@ Separates deterministic offline inspection from live agent-turn introspection:
 from __future__ import annotations
 
 import argparse
-import contextlib
 import copy
 import datetime
-import hashlib
 import json
 import math
 import os
 import re
 import shutil
 import sys
-import tempfile
 import tomllib
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-
-if sys.platform == "win32":
-    import msvcrt
-else:
-    import fcntl
 
 sys.dont_write_bytecode = True
 
@@ -51,6 +43,7 @@ from config_utils import (  # noqa: E402
     MODEL_TIERS,
     ConfigError,
     central_config_layers,
+    config_lock,
     find_project_root,
     load_toml,
     merge_layers,
@@ -59,6 +52,7 @@ from config_utils import (  # noqa: E402
     parse_model_entries,
     project_team_config_path,
     project_user_config_path,
+    require_private_config,
     resolve_artifact_destinations,
     resolve_capabilities,
     resolve_knowledge_sources,
@@ -890,39 +884,6 @@ def render_toml_document(data: dict[str, Any]) -> str:
     return rendered
 
 
-@contextlib.contextmanager
-def _target_lock(target: Path) -> Iterator[None]:
-    """Hold an advisory lock in the system temp dir keyed by target path across read-merge-replace."""
-    digest = hashlib.sha256(os.path.abspath(target).encode("utf-8")).hexdigest()[:16]
-    lock_path = Path(tempfile.gettempdir()) / f"bmad-config-{digest}.lock"
-    if _is_link(lock_path):
-        raise OSError(f"refusing to use symlinked lock file: {lock_path}")
-    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(lock_path, flags, 0o600)
-    try:
-        if sys.platform == "win32":
-            os.lseek(fd, 0, os.SEEK_SET)
-            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-        else:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            if sys.platform == "win32":
-                try:
-                    os.lseek(fd, 0, os.SEEK_SET)
-                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-                except OSError:
-                    pass
-            else:
-                try:
-                    fcntl.flock(fd, fcntl.LOCK_UN)
-                except OSError:
-                    pass
-    finally:
-        os.close(fd)
-
-
 def _public_file_mode(target: Path) -> int:
     """Return existing regular file mode if present, else standard umask-respecting mode (0o666 & ~umask)."""
     try:
@@ -986,7 +947,7 @@ def _write_single_target(
     private: bool = True,
     seed_fallback: Path | None = None,
 ) -> None:
-    with _target_lock(target):
+    with config_lock(target):
         exists = target.exists()
         if exists:
             if _is_link(target):
@@ -1005,6 +966,9 @@ def _write_single_target(
                 raise ConfigError(f"TOML layer did not parse to a table: {target}")
         else:
             existing = load_toml(seed_fallback) if seed_fallback is not None else {}
+        core = existing.get("core")
+        if private and isinstance(core, dict) and "working_preferences" in core:
+            require_private_config(target)
         merged = _merge_profile_into_config(existing, update)
         if "knowledge_sources" in update:
             resolve_knowledge_sources((*lower_layers, merged))

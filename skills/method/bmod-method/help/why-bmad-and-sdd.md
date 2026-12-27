@@ -26,4 +26,4 @@ related: [method/altitudes, method/planning-skills, method/epic-sizing-and-incep
   - **1 bounded story:** `bmad-agent-dev` directly (or `backlog/` via Sofia).
   - **Standalone UX/architecture/analysis doc:** run Sally (`website-design`, `ux-quick`, `brand-identity`), Winston (`solution-design`, `api-design`), or Mary (`brief`, `prfaq`) standalone.
   - **1 cohesive capability:** standalone Epic (`epic-*`).
-- Reach for an active **Initiative** (`initiative-*`) only when 2+ capabilities share core domain nouns, states, or cross-epic dependencies and need one shared SOT hub (`tickets/tickets.toml`).
+- Choose an **Initiative** (`initiative-*`) when independently managed epics need shared decisions.

@@ -143,6 +143,9 @@ from bmod_utils import (
     read_bmod_file as read_bmod_file,
 )
 from bmod_utils import (
+    read_guidance as read_guidance,
+)
+from bmod_utils import (
     required_string as required_string,
 )
 from bmod_utils import (
@@ -180,6 +183,7 @@ from config_utils import (
     find_worktree_root,
     load_cross_boundary_toml,
     project_language_report,
+    require_private_config,
     resolve_worktree_path_fallback,
     workspace_link_diagnostics,
     worktree_fallback_custom_file_path,
@@ -491,6 +495,12 @@ def setup(
     user_text = text_with_answers(user_base_text, user_added, user_merged) if user_added else None
     if user_added:
         reject_unwritable_user_config(project_root)
+        core = user_merged.get("core")
+        if isinstance(core, dict) and "working_preferences" in core:
+            # A new worktree may seed personal answers from the main checkout. Setup supplies a missing ignore file.
+            require_private_config(
+                user_config_path(project_root), installing_ignore=custom_gitignore_state(project_root) == "missing"
+            )
 
     retired = retired_skills(scoped, installation.modules)
     retirement = retirement_report(project_root, skill_root, installation, retired)
@@ -1926,6 +1936,13 @@ def discover_installation(skill_root: Path, roots: tuple[Path, ...] = ()) -> Ins
         record_file = winners[code]
         record = record_file.parsed.bmod
         assert record is not None
+        if record.guidance is not None:
+            try:
+                read_guidance(record_file.source, record.guidance)
+            except ValueError as error:
+                problems.append(
+                    {"kind": "guidance", "module": code, "message": f"{error}. Repair the installed module."}
+                )
         listed = member_names(record_file)
         present = tuple(name for name in listed if name in folders)
         members: list[InstalledFile] = []

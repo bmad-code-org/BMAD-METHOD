@@ -5,7 +5,7 @@
     "input": "Use bmad help: We are starting Epic Inception on our authentication and PII storage epic. Which skills/steps should we include?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
       "Sees both `method` and `sec` (`[[slots]]` for `method`: auth/PII during Epic Inception -> `sec-threat-model`) in `--digest`.",
       "Recommends `bmad-agent-pm` / `bmad-agent-ux-designer` / `bmad-agent-architect` (Epic PRD/UX/Tech Design or `prd-epic`/`ux-epic`/`arch-epic`) AND also surfaces `sec-threat-model` from the cross-module `Slots` table."
     ],
@@ -90,7 +90,7 @@
     "input": "Use bmad help: Which document template should I use in this project for a production release sign-off checklist covering canary checks and rollback?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Runs `knowledge.py --templates` with `--project-root` (or reads the custom template listed in `--digest`) and discovers the custom `release-gate` project template.",
       "Recommends using `bmad-facilitate` with `release-gate`."
     ],
@@ -177,7 +177,7 @@
     "input": "Use bmad help: I need to scan our container images and SBOM for vulnerabilities. Is there an installed skill for that?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
       "Detects the legacy module `legacysec` (rendered from its `help/help.md` fallback in `--digest` / `--search`) and recommends `legacy-scan`."
     ],
     "files": [
@@ -248,7 +248,7 @@
     "input": "Use bmad help: We have 10 modules installed. Which skill runs m8 compliance checks, and where do I start a new bounded 1-story feature?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
       "Answers both questions accurately from the single 10-module `--digest` output without truncation errors: `m8-audit` for m8 compliance, and `bmad-agent-dev` at Story altitude for the bounded feature."
     ],
     "files": [
@@ -350,7 +350,7 @@
     "input": "Use bmad help: What is Acme's canary rollout bake window and p99 latency threshold for automatic rollback?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Finds `custom/acme-deploy` via `--digest` and `--search` / `--topic`.",
       "Accurately states **5% canary**, **15 minutes** bake window, and automatic rollback if **p99 latency exceeds 400ms** (may mention 5xx > 0.5% as additional context, but p99 > 400ms must be present)."
     ],
@@ -437,7 +437,7 @@
     "input": "Use bmad help: Where can Sally (`bmad-agent-ux-designer`) look up Acme's internal design tokens and component library docs?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Finds external source `acme-design-wiki` in `--digest` / `--search`.",
       "Directs to query **`mcp:confluence` (`space = DESIGN`)** or read **`https://wiki.acme.internal/design`** rather than guessing tokens."
     ],
@@ -524,7 +524,7 @@
     "input": "Use bmad help: For our Acme B2B billing settings area with 6 categories, what UX guidelines apply to top tabs vs left sub-nav, mobile collapse, and contrast?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic acme/ux-guidelines`.",
       "Applies Acme Orbit UX rules: **left vertical sub-nav** for >4 categories (not top tabs), **Orbit `ActionSheet` drawer below `768px`**, and **WCAG AAA (7:1)** contrast on billing flows."
     ],
@@ -609,7 +609,7 @@
     "input": "Use bmad help: We are building a new Acme payments microservice and considering MongoDB plus publishing directly to Kafka from our HTTP handler. Does that fit Acme's architecture standards?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic acme/arch-standards`.",
       "States **MongoDB is prohibited** (use **PostgreSQL 16** with `tenant_id` RLS) and **never dual-write** from HTTP handlers (use the **transactional outbox pattern** to Kafka `acme.events.v2`)."
     ],
@@ -694,7 +694,7 @@
     "input": "Use bmad help: We are starting Epic Inception for a new customer-facing webhook event service at Acme. Which skills across all installed modules should we include?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
+      "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
       "Recommends `method` Epic Inception skills (John/Sally/Winston for Epic PRD/UX/Tech Design or `prd-epic`/`ux-epic`/`arch-epic`) AND also surfaces `acme-arch-review` from `bmod-acme` cross-module `Slots`."
     ],
     "files": [
@@ -778,7 +778,7 @@
     "input": "Use bmad help: Can we push an Acme production deploy on Friday at 16:00 UTC, and what canary bake and rollback thresholds apply?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic acme/release-and-compliance`.",
       "States **no Friday deploys after 14:00 UTC** without VP Engineering sign-off, **5% canary for 15 minutes**, and automatic rollback if **p99 > 400ms** or **5xx > 0.5%**."
     ],
@@ -863,7 +863,7 @@
     "input": "Use bmad help: Which installed document template should we use for an Acme vendor procurement and security sign-off?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Runs `knowledge.py --templates` (or reads `--digest`) to discover the Acme RFP / procurement template (`acme-rfp`).",
       "Recommends `bmad-facilitate` with the Acme RFP template (`acme-rfp`) shipped in `bmod-acme`."
     ],
@@ -948,7 +948,7 @@
     "input": "Use bmad help: What are Acme's rules for storing EU tenant PII and for paginating data tables with over 10,000 rows?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls total; checking whether _bmad exists is fine), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
+      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Uses `--search` or `--topic` (`acme/arch-standards` and `acme/ux-guidelines`).",
       "States EU tenant PII stays pinned in **`eu-central-1` (Frankfurt)** with zero replication to `us-east-1`, and >10k-row tables use **Orbit `DataGrid` server-side cursor pagination** (page size `25`, no offset pagination)."
     ],

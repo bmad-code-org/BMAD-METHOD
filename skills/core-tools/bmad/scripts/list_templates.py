@@ -236,6 +236,18 @@ def module_libraries(roots: list[str] | bmod_utils.Scan, folder_name: str = MODU
     return [str(m.folder / folder_name) for m in found.modules if stat.S_ISDIR(_mode(m.folder / folder_name))]
 
 
+def template_module(file: str, found: bmod_utils.Scan) -> bmod_utils.Module | None:
+    """Only the installed base's location establishes ownership, even for an exact pin."""
+    if "://" in file:
+        return None
+    library = Path(file).expanduser().resolve().parent
+    if library.name == MODULE_FOLDER:
+        return next((m for m in found.modules if m.folder.resolve() == library.parent), None)
+    if library.name == "assets":
+        return bmod_utils.skill_module(found, library.parent)
+    return None
+
+
 def listed(value: object) -> list[str]:
     """A YAML list's text items; anything else is no list."""
     return [item.strip() for item in value if isinstance(item, str) and item.strip()] if isinstance(value, list) else []
@@ -1104,7 +1116,25 @@ def main(argv: list[str]) -> int:
         "--resolve", action="store_true", help="return effective Markdown, essential guidance and links without writing"
     )
     mode.add_argument("--merge", help="write the selected template's effective Markdown here")
+    parser.add_argument(
+        "--with-guidance",
+        action="store_true",
+        help="identify owning modules in --brief (automatic with --resolve)",
+    )
+    parser.add_argument(
+        "--activate",
+        type=Path,
+        metavar="SKILL",
+        help="include the facilitator’s private context on a successful selection",
+    )
+    parser.add_argument("--known-guidance", help="ID of module text still present in this conversation")
     args = parser.parse_intermixed_args(argv)
+    if args.activate and not (args.resolve or args.brief):
+        parser.error("--activate requires --resolve or --brief")
+    if args.with_guidance and not (args.resolve or args.brief):
+        parser.error("--with-guidance requires --resolve or --brief")
+    if args.known_guidance and not args.resolve:
+        parser.error("--known-guidance requires --resolve")
     if not (args.sources or args.root or args.libraries_of or args.exact):
         parser.print_usage(sys.stderr)
         return 2
@@ -1117,10 +1147,12 @@ def main(argv: list[str]) -> int:
     result = {}
     try:
         project = Path(args.project_root).resolve() if args.project_root else _load_config_utils().find_project_root()
-        roots = [] if args.exact and not args.with_extensions else args.root
+        pinned = args.exact and not args.with_extensions
+        roots = [] if pinned and not (args.resolve or args.with_guidance) else args.root
+        found = bmod_utils.scan([Path(root).expanduser() for root in roots])
         result = catalog(
             project=project,
-            found=bmod_utils.scan([Path(root).expanduser() for root in roots]),
+            found=found,
             folder_name=args.folder,
             libraries=args.libraries_of,
             sources=args.sources,
@@ -1145,6 +1177,10 @@ def main(argv: list[str]) -> int:
             loaded = activation(selected[0], args.allow_resource)
             if args.resolve:
                 result["resolved"] = loaded
+                module = template_module(selected[0]["file"], found)
+                guidance = bmod_utils.module_guidance(module, args.known_guidance)
+                if guidance:
+                    result["module_guidance"] = guidance
                 if args.exact:
                     if project:
                         result["pin_root"] = project.as_posix()
@@ -1167,6 +1203,20 @@ def main(argv: list[str]) -> int:
             origins["sections"] = {k: v for k, v in origins["sections"].items() if v and v != [item["file"]]}
         if args.brief:
             result["templates"] = [{key: t[key] for key in BRIEF} for t in selected]
+            if args.with_guidance:
+                for brief, item in zip(result["templates"], selected, strict=True):
+                    module = template_module(item["file"], found)
+                    if module and "guidance" in module.table:
+                        brief["guidance_module"] = module.code
+        if args.activate and "blocked" not in result:
+            cu = _load_config_utils()
+            projects = (cu.find_bmad_roots(project) or (project,)) if project else ()
+            skill = args.activate.absolute()
+            active = tuple(Path(root) for root in args.root)
+            config = cu.activation_config(projects, active)
+            workflow = cu.load_customization_for_roots(projects, skill).get("workflow", {})
+            # The installed base owns the template, even when a different skill requested it.
+            result.update(activation=cu.private_guidance(projects), config=config, workflow=workflow)
     except READ_ERRORS as exc:
         result.pop("templates", None)
         print(json.dumps({"error": str(exc), **result}, indent=2))

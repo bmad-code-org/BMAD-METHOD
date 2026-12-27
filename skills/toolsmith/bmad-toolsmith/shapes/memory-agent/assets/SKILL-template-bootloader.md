@@ -29,7 +29,7 @@ If `_bmad/` exists, run `uv run "{project-root}/_bmad/scripts/resolve_config.py"
    - **DISABLED** or **UNBORN** — exit immediately.
 {/if-pulse}
    - **WAKING** — honor a stop, correction or forget request before routine tending. Adopt the printed identity and follow `HOW-I-REMEMBER.md` for agreed writes.
-2. Resolve `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key agent`. If unavailable, stop unattended work. In chat report the gap, offer `bmad` setup and skip dependent actions.
+2. Resolve `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key agent`. If unavailable, stop unattended work. In chat report the gap, offer `bmad` setup and skip dependent actions.
 {if-pulse}
    - **PULSE** — apply relevant `{agent.persistent_facts}` and limits within the approved scope. Run only the tasks in the printed `PULSE.md`. Skip interactive startup and any activation step outside that approval. Exit after the checklist.
 {/if-pulse}

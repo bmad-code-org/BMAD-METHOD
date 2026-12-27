@@ -13,6 +13,8 @@ Share `core.document_output_language` in `_bmad/custom/config.toml`. Personal ov
 
 Teams share conventions through committed files under `{project-root}/_bmad/custom/` and short rules in `AGENTS.md`, while individuals keep personal preferences in gitignored `*.user.toml` files.
 
+Each person can ask BMad to remember how they like to work across modules in this installation. A private `working_preferences` note in `[core]` of `config.user.toml` guides the first response, order of work and collaboration. A one-off request takes precedence for that task. Shared requirements still apply.
+
 ## Choose the file by scope
 
 | Scope | Where it goes | Committed |

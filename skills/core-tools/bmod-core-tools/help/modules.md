@@ -9,13 +9,14 @@ related: [bmad-party-mode/party-mode, core-tools/team-adoption]
 
 A BMad module bundles related skills with a module record so `bmad` discovers, configures, validates, and updates them automatically with zero central registry or build step.
 
-For a skill recommendation, the BMad Agent checks startup status and reads the installed routing digest together. A clear match in the digest is enough to answer. Detailed topic guides cover follow-up questions.
+The BMad Agent uses the installed routing digest to identify relevant modules and applies their shared guidance before recommending a skill. Specialists and templates also receive that guidance when they start. For chat-only advice, a specialist can load its instructions without saving a workflow snapshot. Detailed topic guides cover follow-up questions.
 
 ## Module record contents (`bmod-<code>/`)
 
 | Piece | Role |
 |---|---|
 | Module manifest | Declares the module code, version, member list, dependencies, and setup questions answered during `bmad setup`. |
+| Shared guidance | Optional practices that apply from the first recommendation across the module's skills and templates. |
 | Stub skill & `help/routing.toml` | Marks the record as installable and provides routing metadata, rules, and optional cross-module slots for `bmad` Help. |
 | `help/<topic>.md` | Cross-cutting frontmatter-indexed topic guides retrieved on demand via `knowledge.py`. |
 | `doc-templates/` | Optional `bmad-facilitate` templates owned by the module (`agents:` wires them to owning personas). |

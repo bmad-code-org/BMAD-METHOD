@@ -1,14 +1,12 @@
 [module]
-role = "Software delivery across Story -> Epic -> Initiative (+ optional Program) via Intent-Spec Tree."
+role = "Plan, build and verify software from an idea, a spec or tracked work."
 not_for = "Creative writing/talks (creative), startup finance (founder), or skill authoring (toolsmith)."
 status_script = 'uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" status'
 docs_url = "https://docs.bmad-method.org/"
 rules = [
   "Initiatives write to {output_folder}/{active_initiative}/ (else {output_folder}/).",
-  "Lowest altitude holding blast radius; session count never forces an epic.",
-  "Fresh chat per specialist: Sofia never runs John/Sally/Winston inline.",
-  "Recommend across installed modules/custom templates; state gaps plainly.",
-  "Stop when intent, checks, and review settle — not every skill.",
+  "Consider installed modules and custom templates.",
+  "Stop once intent, checks and review are settled.",
 ]
 
 [[routes]]
@@ -27,18 +25,18 @@ topic = "method/implementation-skills"
 
 [[routes]]
 kind = "entry"
-when = "1 cohesive multi-story capability (epic-*)"
+when = "Refine a selected epic"
 recommend = "bmad-agent-pm (prd-epic)"
 alt = ["bmad-agent-po (settled)"]
-why = "Auto Mini-Spine or PM discovery."
+why = "Clarify remaining behavior and checks."
 topic = "method/altitudes"
 
 [[routes]]
 kind = "entry"
-when = "2+ coupled capabilities (initiative-*)"
+when = "Plan a product or agree on shared outcomes"
 recommend = "bmad-agent-pm (prd)"
 alt = ["bmad-agent-analyst", "bmad-agent-ux-designer (ux-system)", "bmad-agent-po (settled)"]
-why = "Thin spine + optional ux-system/arch-spine before SOT."
+why = "Specify the work at the requested depth."
 topic = "method/altitudes"
 
 [[routes]]
@@ -58,10 +56,10 @@ topic = "method/ticketing-and-epics"
 
 [[routes]]
 kind = "state"
-when = "Container exists, unsliced"
+when = "User wants separately managed work"
 recommend = "bmad-agent-po"
 alt = ["bmad-agent-ux-designer (ux-system)", "bmad-agent-architect (arch-spine/enterprise)"]
-why = "Slices PRD verbatim into thin children."
+why = "Propose a split and preserve existing IDs on approval."
 topic = "method/planning-skills"
 
 [[routes]]
@@ -69,21 +67,21 @@ kind = "state"
 when = "Epic refined: false (Epic Inception)"
 recommend = "bmad-agent-pm (prd-epic)"
 alt = ["bmad-agent-po", "bmad-agent-ux-designer (ux-epic)", "bmad-agent-architect (arch-epic)"]
-why = "PM/Design/Eng alignment before slicing."
+why = "Settle what the next builder needs."
 topic = "method/epic-sizing-and-inception"
 
 [[routes]]
 kind = "state"
-when = "Epic refined: true, no stories yet"
+when = "User wants separate stories for a refined epic"
 recommend = "bmad-agent-po"
-why = "Slices chunky journey stories + Refined Stories."
+why = "Propose independently verifiable stories."
 topic = "method/ticketing-and-epics"
 
 [[routes]]
 kind = "state"
 when = "Refined/ready stories exist"
 recommend = "bmad-agent-dev"
-why = "Fresh chat per story or ORCHESTRATE epic."
+why = "Build and verify the authorized work."
 topic = "method/implementation-skills"
 
 [[routes]]

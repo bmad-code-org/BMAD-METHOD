@@ -34,14 +34,14 @@ Full acceptance criteria ("Reviewing or refining an existing ticket" says when) 
 - Short plain sentences in the project's vocabulary, no invented terms. Offer the user a rewrite where their text breaks this.
 - A reference is a References line, `type — location, section`; location is a path from `{project-root}` or a url, opened before citing; cite the nearest document. Before drafting, read `tickets.reference` from the store config (`read_store.py -k tickets`; the repo store has none).
 - No source-code paths or snippets unless the snippet is the decision; a path the user wants kept goes in Notes.
-- A UI ticket cites the UX artifacts relevant to the work (`DESIGN.md`, relevant `EXPERIENCE.md#<section>`, promoted mockup or wireframe paths) plus relevant `arch-epic` / `contract.yaml` / `AD-n` anchors in `References` and `context:` while keeping criteria functional. If user-facing work has no UX design yet (at real stakes), offer Sally (`bmad-agent-ux-designer`) in a **fresh chat**; if declined, warn that the builder will guess layout and states unless Notes supplies them.
+- A UI ticket cites the UX artifacts relevant to the work (`DESIGN.md`, relevant `EXPERIENCE.md#<section>`, promoted mockup or wireframe paths) plus relevant `arch-epic` / `contract.yaml` / `AD-n` anchors in `References` and `context:` while keeping criteria functional. If user-facing work has no UX design yet (at real stakes), offer Sally (`bmad-agent-ux-designer`); if declined, warn that the builder will guess layout and states unless Notes supplies them.
 - `hitl: true` only when a person does part of the work; name that step in Description and list known steps in criteria or Notes.
 - Risk on every ticket: `low`, `medium`, or `high` business impact if wrong, proposed with a one-line reason; the user decides. A high-risk ticket names in Notes one check beyond its criteria.
 - Record an `estimate` only when the user gives one, on the entry or frontmatter; never propose one.
 - A bug carries reproduction steps and a cause hypothesis, never a fix; ask for missing steps and tighten unclear ones. Criteria name the other valid outcome: proof no change is needed.
   - Validate the defect on `HEAD` via the closest real path (tests, API/CLI, or local app with demo/seeded data), cleaning up repro artifacts without disturbing other edits. If expected behavior already holds, show evidence and create nothing; if it cannot yet be reproduced locally (prod-only, timing, external system), show what you tried and ask whether to gather details or file `refined: false` with the attempt and missing evidence (headless runs file `refined: false` with an `Open question:`; repro stays required before `refined: true`).
 - A spike names the question, who waits on it, and where the answer goes. A question several epics wait on is a shared decision per `slice.md`.
-- Notes holds marked lines local to this ticket; what spans tickets goes in the parent's Notes, referenced. Confirm each `Assumption:` with the user; the answer is a dated `Decision:`. An `Open question:` is answered during the work (for open product or UX questions, offer John or Sally in a fresh chat unless the user supplies the call).
+- Notes holds marked lines local to this ticket; what spans tickets goes in the parent's Notes, referenced. Confirm each `Assumption:` with the user; the answer is a dated `Decision:`. An `Open question:` is answered during the work (for open product or UX questions, offer John or Sally here unless the user supplies the call).
 - An `Unknown:` on a leaf file or an entry's `unknown` gates the start: settle it per `board.md`, or as a spike in its dependents' `after` when the user asks, rather than guessing. With a `.memlog.md`, `Assumption:` and `Open question:` lines go to the memlog first (`spec.md`, Memory and derivation).
 
 ## Reviewing or refining an existing ticket
@@ -77,6 +77,6 @@ Once the user approves full requirements and verification, run `tickets.py trace
 {% else %}
 Once the user approves full requirements and verification, run `tickets.py trace <folder>` alongside `validate.md`, set `refined: true`, and save via `write` (`board.md`) — or keep local until published.
 {% endif %}
-Report the file path and invite the user to start a fresh chat for `bmad-agent-dev` (or start it per `board.md`).
+Report the file path and offer to continue here with `bmad-agent-dev` (or start it per `board.md`).
 
 {{ workflow.refine_after }}

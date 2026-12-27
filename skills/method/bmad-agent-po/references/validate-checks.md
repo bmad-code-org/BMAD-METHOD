@@ -49,7 +49,7 @@ The container (`program` or `initiative`), its `tickets.toml` (draft or committe
 {% else %}
 - Every parent `INIT-01..`, `CAP-N`, `E01..`, `OKR-N`, and baseline (including long-horizon targets) maps verbatim to an owning child (`covers`, `okrs`, `Invariants`) or explicit `Parked:` / `Open question:` gap, and `tickets.py trace <container>` reports `clean: true` outside unrefined stubs.
 {% endif %}
-- When a `prd-program` (`INIT-01`..) or `prd` (`CAP-N`, `E01`..) map exists, names, verbatim IDs, and boundaries match (barring a recorded `Decision:`); on non-PRD slices, 1 capability = 1 epic (single-story capabilities stay stories; no rollout, migration, or pilot phases cut as epics or initiatives).
+- For approved `prd-program` (`INIT-01`..) and `prd` (`CAP-N`, `E01`..) maps, preserve names, IDs and boundaries unless a recorded `Decision:` changes them. Otherwise check each proposed split for independent value, ownership, delivery or verification. Keep rollout phases within the work they verify.
 - Each child's `covers` cites parent IDs verbatim without minting `R<n>` wrappers (legacy `R<n>` trees stay valid untouched); a grandchild's `covers` resolves through its parent's `Capabilities` or `Requirements`.
 - Every source id on a `Capabilities` or `Requirements` line exists in `sources:`; every parent id exists in the parent's `Capabilities` or `Requirements`; `tickets.py status` shows final `unadopted_runs` reconciled (or explicitly deferred) and draft runs flagged; upstream inputs sit in `sources:` and adopted design, architecture, or test contracts sit in `companions:`.
 - Every unit the source touches is an epic, out of scope, or a touch point (consumed or configured only, named in the initiative's Boundaries with its owner).

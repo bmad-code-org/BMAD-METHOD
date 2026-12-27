@@ -76,8 +76,10 @@ The skill must run cleanly with zero overrides. Avoid boolean feature toggles, b
 The skill resolves its tables on activation, then references each resolved value as `{workflow.<key>}` or `{agent.<key>}`.
 
 ```bash
-uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow
+uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<active skills folder>" --key workflow
 ```
+
+One call supplies the selected work, languages, private preferences and applicable module guidance. Request additional settings with `--config-key modules.<code>.<key>`. For a rendered skill, [the renderer handles guidance](../reference/module-files.md#shared-guidance) automatically.
 
 Declaring a key in `customize.toml` while hardcoding the value in `SKILL.md` is a defect because overrides will silently do nothing. Smithy's review checks for dead keys.
 
