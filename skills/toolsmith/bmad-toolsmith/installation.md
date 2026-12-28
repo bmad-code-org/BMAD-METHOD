@@ -3,7 +3,7 @@
 Skip for unregistered plain skills. Inspect installed capabilities:
 
 - Skills and records: `uv run "{skill-root}/scripts/registry.py" --project-root "{project-root}"`
-- Agents: `uv run "{project-root}/_bmad/scripts/roster.py" --skill "{skill-root}" --project-root "{project-root}"`
+- Agents: `uv run "{project-root}/_bmad/scripts/roster.py" --root "<each active skills folder, project first>" --skill "{skill-root}" --project-root "{project-root}"`
 - Module help: `uv run "{project-root}/_bmad/scripts/knowledge.py" --root "<skills root>" --digest`
 
 Record `required_skills` (invoked) and `recommended_skills` (helpful siblings) in `bmod.toml` under `[bmod]` (single-skill or module-wide) or `[skill]` (member-only), using a plain name for the same source or `{ skill = "<name>", source = "<source>", version = "<min>" }` across sources. Offer to install missing dependencies; never install unasked.

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -73,6 +74,19 @@ class DevAgentRenderTests(unittest.TestCase):
             check=False,
         )
 
+    def test_existing_blank_voice_overrides_and_a_personal_voice(self):
+        custom = self.project / "_bmad/custom/bmad-agent-dev.user.toml"
+        for field in ("role", "identity", "communication_style"):
+            with self.subTest(field=field):
+                custom.write_text(f'[agent]\n{field}=""\n', encoding="utf-8")
+                self._assert_clean_snapshot(rs.render(self.project, DEV_SKILL).parent)
+        custom.write_text(
+            '[agent]\nrole=""\nidentity=""\ncommunication_style="Explain failing checks first."\n', encoding="utf-8"
+        )
+        self.assertIn("Explain failing checks first.", rs.render(self.project, DEV_SKILL).read_text(encoding="utf-8"))
+        quiet = rs.render(self.project, DEV_SKILL, assignments=["workflow.interactive=false"])
+        self.assertNotIn("Explain failing checks first.", quiet.read_text(encoding="utf-8"))
+
     def test_default_interactive_medium_render_and_progressive_disclosure(self):
         workflow = rs.render(self.project, DEV_SKILL)
         snap = workflow.parent
@@ -115,11 +129,13 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertFalse((snap / "references" / "review.md").exists())
         self.assertFalse((snap / "references" / "review-low.md").exists())
 
-        # workflow.md links to compiled snapshot references (never raw source paths) and omits empty persona fields.
+        # Interactive work and discussions share the developer's defaults.
         self.assertIn("# Amelia — Developer", wf_text)
         self.assertIn("👩🏻‍💻", wf_text)
-        for omitted in ("Role:", "Identity:", "Style:", "Principles:"):
-            self.assertNotIn(omitted, wf_text)
+        agent = tomllib.loads((DEV_SKILL / "customize.toml").read_text(encoding="utf-8"))["agent"]
+        for key in ("role", "identity", "communication_style"):
+            self.assertIn(agent[key], wf_text)
+        self.assertNotIn("Principles:", wf_text)
         for p in (build_path, orchestrated_path, refactor_path, simplify_path, debug_path, test_e2e_path):
             self.assertIn(p.as_posix(), wf_text)
             self.assertNotIn((DEV_SKILL / "references" / p.name).as_posix(), wf_text)

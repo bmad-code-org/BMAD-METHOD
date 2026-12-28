@@ -68,6 +68,7 @@ def load(name: str, path: Path):
 
 setup = load("bmad_setup_validate", SCRIPTS / "setup.py")
 knowledge = load("bmad_knowledge_validate", SCRIPTS / "knowledge.py")
+roster = load("bmad_roster_validate", SCRIPTS / "roster.py")
 import frontmatter  # noqa: E402
 
 
@@ -792,6 +793,13 @@ def runtime_problems(skills_dir: Path, folders: dict[str, Path], *, strict_v7_re
             problems.append(f"skills/: setup.py reports: {error}")
     report = knowledge.collect([skills_dir])
     problems += [f"skills/: knowledge.py reports: {problem['problem']}" for problem in report["problems"]]
+    people = roster.discussion([skills_dir])
+    problems += [f"skills/: roster.py reports: {issue['problem']}" for issue in people["problems"]]
+    if strict_v7_repo:
+        for group in people["groups"]:
+            _, missing = roster.resolve_members(group.get("members", []), people["pool"], people["index"])
+            for code in missing:
+                problems.append(f"skills/: party {group['id']!r} names unknown member {code!r}")
 
     index = knowledge.build_index([skills_dir])
     problems += [f"skills/: knowledge.py index reports: {problem['problem']}" for problem in index["problems"]]

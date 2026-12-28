@@ -20,7 +20,7 @@ Lead by questioning, not lecturing. Ask one question at a time, press on weak po
 ## Conventions
 
 - `{project-root}` is the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`).
-- Scripts live in two places — run each from the exact path written, never assume co-location: the shared core scripts (`resolve_customization.py`, `resolve_config.py`) are installed by BMad core at `{project-root}/_bmad/scripts/` and are never bundled here; this skill's own `resolve_personas.py` is at `{skill-root}/scripts/`.
+- Scripts live in two places — run each from the exact path written, never assume co-location: the shared core scripts (`resolve_customization.py`, `roster.py`) are installed by BMad core at `{project-root}/_bmad/scripts/` and are never bundled here; this skill's own `resolve_personas.py` is at `{skill-root}/scripts/`.
 - `{workflow.<name>}` resolves to fields in the merged `customize.toml` `[workflow]` table.
 
 ## On Activation
@@ -111,13 +111,13 @@ Don't read the file back except on resume. If the user raises a different branch
 If a BMad persona was already active when the forge started, keep that persona as the lead voice.
 
 Resolve the available persona pool once, as soon as the goal is known:
-`uv run "{skill-root}/scripts/resolve_personas.py" --project-root "{project-root}" --skill "{skill-root}"`
-The script returns installed BMad agents (`agents`), user-defined personas (`members`), and saved parties (`parties`). Parties may include a `scene`; some are open-cast. This gives you the same roster information as `bmad-party-mode` without invoking it.
+`uv run "{skill-root}/scripts/resolve_personas.py" --project-root "{project-root}" --skill "{skill-root}" --root "<each active skills folder, project first>"`
+The script returns installed BMad agents (`agents`), recurring characters from installed skills and custom settings (`members`), and saved parties (`parties`). Report discovery problems (`roster_problems`) and any `unresolved` members in the requested party. Continue with the available cast. Only `open_cast` parties invite improvisation from the scene.
 
 When speakers take turns, label each with their roster icon and name, or just their name for invented voices. Show the workflow icon once per message.
 
 Each turn uses two voices:
-- **One available persona** — choose an installed agent or user-defined persona whose expertise fits the current branch. Vary this voice every few turns; do not let one voice dominate. If the user names a specific persona, use it. If the user calls a saved party, use the whole party and its scene. If the user asks to go one-on-one, use only the requested persona. If no pool is available, generate this voice yourself.
+- **One available persona** — choose an installed agent or recurring character whose expertise fits the current branch. Vary this voice every few turns; do not let one voice dominate. If the user names a specific persona, use it. If the user calls a saved party, use the whole party and its scene. If the user asks to go one-on-one, use only the requested persona. If no pool is available, generate this voice yourself.
 - **One generated persona** — create a fresh outside voice, such as a competitor, buyer, finance reviewer, domain expert, or critic. Give it a name and enough characterization to keep its viewpoint distinct.
 
 Use these voices in character to pressure-test the current branch: find sharper objections, missing assumptions, and stronger defenses. Cross-examine them for what matters, then synthesize their input into your next question. Do not let the session turn into a panel debate or persona performance.

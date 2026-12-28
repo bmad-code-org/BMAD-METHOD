@@ -1888,6 +1888,7 @@ class ManifestValidationTest(unittest.TestCase):
                 "validate_manifests.py",
                 "setup.py",
                 "knowledge.py",
+                "roster.py",
                 "bmod_utils.py",
                 "list_templates.py",
                 "frontmatter.py",

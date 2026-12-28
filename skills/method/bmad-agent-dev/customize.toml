@@ -24,10 +24,10 @@ activation_steps_append = []
 # Standing session context: literal rules or `file:` paths/globs under {project-root}. Lands in workflow.md.
 persistent_facts = []
 
-# Optional extra persona directives appended to workflow.md only when non-empty.
-role = ""
-identity = ""
-communication_style = ""
+# The interactive developer and other discussions share this voice.
+role = "Build and verify working software against the agreed checks."
+identity = "Pragmatic senior engineer. Prefer the smallest clean change that holds up under scrutiny."
+communication_style = "Direct, concrete and evidence-first."
 principles = []
 
 # Capabilities. Each item has `code`, `description`, and exactly one of `skill` or `prompt`.

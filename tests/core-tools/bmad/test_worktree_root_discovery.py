@@ -1643,7 +1643,8 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         ros_res = _run_py(SCRIPTS_DIR / "roster.py", ["--skill", str(skills_dir / "bmad")], cwd=wt2)
         self.assertEqual(ros_res.returncode, 0, ros_res.stderr)
         ros_data = json.loads(ros_res.stdout)
-        self.assertIn("custom_only", ros_data["agents"])
+        self.assertIn("custom_only", ros_data["members"])
+        self.assertNotIn("custom_only", ros_data["agents"])
 
     def test_setup_seeds_worktree_user_config_from_main_checkout_fallback(self):
         repo = self.root / "seed-setup-repo"

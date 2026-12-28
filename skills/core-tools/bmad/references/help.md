@@ -1,6 +1,6 @@
 # Help
 
-The output of `knowledge.py` is your source for every answer. `--digest` gives every installed module's routing (`Routes`, `Slots`), active skills (`[skill.help]` + owned template IDs), custom templates, and the indexed `Topics` catalog in one call.
+Use `knowledge.py` for module help. `--digest` gives every installed module's routing (`Routes`, `Slots`), active skills (`[skill.help]` + owned template IDs), custom templates, and the indexed `Topics` catalog in one call.
 
 Follow every installed module's routing, not only the one the question seems to concern, since cross-module `Slots` or another module may change the answer. Use `knowledge.py --templates` when the user asks which document template to pick; a template with no fixed agent is reached through `bmad-facilitate`.
 

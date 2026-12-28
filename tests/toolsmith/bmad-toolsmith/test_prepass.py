@@ -58,6 +58,17 @@ def prepass(skill: Path):
 
 
 class PrepassTest(unittest.TestCase):
+    def test_shared_party_entries_are_consumed_by_discovery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = make_skill(
+                Path(tmp),
+                files={
+                    "customize.toml": '[[workflow.party_members]]\ncode="critic"\n'
+                    '[[workflow.party_groups]]\nid="panel"\nmembers=["critic"]\n',
+                },
+            )
+            self.assertEqual(prepass(skill)["customize_findings"], [])
+
     def test_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
             skill = make_skill(

@@ -363,8 +363,14 @@ def _format_review_layers(layers: list[dict[str, str]]) -> str:
 def _resolve_customization_value(value: Any, default: Any, label: str) -> Any:
     """Validate an effective customization leaf against the shape of its shipped default."""
     if isinstance(default, str):
-        # An empty chat icon hides the prefix even when the skill ships a default.
-        allow_empty = not default.strip() or label in {"customization.agent.icon", "customization.workflow.icon"}
+        # Agent voice fields and chat prefixes can be explicitly cleared.
+        allow_empty = not default.strip() or label in {
+            "customization.agent.icon",
+            "customization.workflow.icon",
+            "customization.agent.role",
+            "customization.agent.identity",
+            "customization.agent.communication_style",
+        }
         return _require_string(value, label, allow_empty=allow_empty)
     if isinstance(default, list):
         if default and all(isinstance(item, dict) for item in default):

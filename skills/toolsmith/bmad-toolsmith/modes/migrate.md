@@ -20,7 +20,7 @@ Files, old to new:
 
 - Legacy packaging files: deleted. `retired.toml` lists the old setup skill under `removed` when one existed.
 - `module.yaml` to the record's `bmod.toml` (`bmod-<code>/`, or the skill's own folder for one skill): `code`, `version`, `skills`, `update_source`, and `post_install_message` (from `module_greeting`). Put defaults most teams leave unchanged under `[bmod.config_defaults]`, keeping `[[bmod.config_questions]]` only for choices users must answer (`scope = "user"` where `user_setting` was true). <!-- legacy migration input -->
-- `agents` in `module.yaml` to `roster.toml`: `code`, `skill`, `name`, `icon`, `title`, and `description` as `persona`. <!-- legacy migration input -->
+- Move each agent’s identity and personality into its skill’s `[agent]` settings. Preserve recurring characters and parties in `workflow.party_members` and `workflow.party_groups` with the same codes and IDs.
 - `module-help.csv` rows to `help/routing.toml` (module rules and routes), `[skill.help]` in each member's `bmod.toml`, and optional frontmatter-indexed `help/<topic>.md` files (`title`, `when`, `tags`, `related`) when a domain needs depth. <!-- legacy migration input -->
 - Each member skill: `bmod.toml` with `[skill]` (`bmod`, `source`, and `scripts` when it ships any).
 
@@ -45,7 +45,7 @@ Unconvertible features and their impact:
 
 After approval, stage the module in a temporary project with a recovery copy. Keep prior answers available for re-entry and preserve user assets in any retiring folder.
 
-Load and read `shapes/module/shape.md` in full. Write the record, member manifests, roster, help and retirements. Apply the planned config changes and remove only the listed legacy files in staging.
+Load and read `shapes/module/shape.md` in full. Write the record, member manifests, help and retirements. Apply the planned config changes and remove only the listed legacy files in staging.
 
 Validate the replacement, setup answers, dependencies, routes and retained assets there. On failure leave the original intact. On success apply only the approved diff to the unchanged source, preserving the recovery copy through verification.
 

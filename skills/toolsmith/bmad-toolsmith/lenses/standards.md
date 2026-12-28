@@ -38,9 +38,11 @@ Documents land at `<type>-<slug>/<type>-<slug>.md` under `{output_folder}/{activ
 - Agents use `[agent]`: `name`, `title`, `icon`, `role`, `identity`, `communication_style`, `principles`, both step arrays, `persistent_facts`, and optional `[[agent.menu]]` (`code`, `description`, and exactly one of `skill` or `prompt`), plus a sibling `[workflow]` table for scalars resolved in the same call. Conversational and fixed-route agents can omit menus.
 - Memory agents keep `name`, `title`, `icon`, both step arrays, `persistent_facts`, and `[[agent.dominion]]` under `[agent]`; persona and capabilities live in the sanctum.
 
-For conversational skills, choose a distinctive person for `agent.icon` or an activity symbol for `workflow.icon`. Keep the roster default aligned. Allow text labels and `""` for users who disable icons. Only chat replies and progress updates carry prefixes.
+For conversational skills, choose a distinctive person for `agent.icon` or an activity symbol for `workflow.icon`. Allow text labels and `""` for users who disable icons. Only chat replies and progress updates carry prefixes.
 
-Read every declared key in the body as `{workflow.<key>}` or `{agent.<key>}`; unused declarations make overrides silent no-ops.
+Discovery reads the installed skill’s `[agent]` persona. Any skill can offer recurring characters and named parties through `[[workflow.party_members]]` and `[[workflow.party_groups]]` in `customize.toml`. Use distinct character codes and reference installed agents by their skill IDs.
+
+Discovery consumes `workflow.party_members` and `workflow.party_groups` directly. Read every other declared key in the body as `{workflow.<key>}` or `{agent.<key>}`; unused declarations make overrides silent no-ops.
 
 Scalars override, ordinary arrays append and matching `code` or `id` entries replace the whole item. Reserve booleans for genuine binary choices such as `dry_run` or `private`. Test that each override reaches its reader.
 
@@ -52,7 +54,7 @@ For user-changeable keys, add one body line naming the key and telling users to 
 
 - Module member: `[skill]` with `bmod` (record folder), `source` (record's `update_source`), `required_skills`, `recommended_skills`, skill-owned `scripts`, and `[skill.help]` (`phase`, `when`, optional `not_when`, `writes`, `after`). Dependencies use a plain name for the same source or `{ skill, source, version? }` across sources.
 - Single-skill module: `[bmod]` (`code`, `version`, `update_source`, `required_skills`, optional `scripts`), an empty `[skill]`, and `[skill.help]` in one file.
-- Multi-skill module: `[bmod]` (with `skills` listing every member) in a `bmod-<code>` record folder with `help/routing.toml`, module-wide shared `scripts`, and `roster.toml` when shipping agents.
+- Multi-skill module: `[bmod]` (with `skills` listing every member) in a `bmod-<code>` record folder with `help/routing.toml` and module-wide shared `scripts`.
 - Unregistered skills omit `bmod.toml`.
 
 For practices shared across a module, declare one optional `guidance = "guide.md"` under `[bmod]`. Ship a short, nonblank UTF-8 Markdown file inside the record folder. Reserve template guidance for the document itself.

@@ -9,7 +9,7 @@ description: 'Nadia, the Founder Advisor. Use when the user asks for Nadia, the 
 In a configured project, run once before replying, including for advice or no-save requests. If local access is prohibited, use only the conversation.
 
 ```bash
-uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key agent --key workflow --config-key modules.founder.record_folder
+uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key agent --key workflow.template_libraries --config-key modules.founder.record_folder
 ```
 
 Apply the returned guidance and settings. Follow the language guidance through handoffs. Read the requested records before advising. Keep advice, validation, chat reviews and no-save requests read-only, including startup and follow-up actions.

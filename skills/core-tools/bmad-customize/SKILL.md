@@ -56,8 +56,10 @@ Write only changed fields so shipped defaults continue arriving on updates.
 
 - **Scalars:** highest layer wins.
 - **Tables:** merged recursively by key; open `{}` tables accept custom subkeys.
-- **Keyed arrays of tables (`code` or `id`):** matching key replaces that item; new keys append.
+- **Keyed arrays of tables (`code` or `id`)** replace matching entries in full. Preserve untouched fields in the entry you edit. New keys append.
 - **Other arrays (`persistent_facts`, `activation_steps_*`, `principles`):** append in precedence order (`customize.toml` < `rules.toml` < `<skill>.toml` < `rules.user.toml` < `<skill>.user.toml`).
+
+For an existing Party Mode group, start from its full definition, including unavailable member IDs. If the caller has not supplied it, run `uv run "<install-path>/scripts/resolve_party.py" --skill "<install-path>" --project-root "{project-root}" --root "<each active skills folder, project first>" --definition "<id>"` using Party Mode’s install path.
 
 For custom template swaps (`*_template`), offer to copy the shipped template under `{project-root}/_bmad/custom/{skill-name}-{purpose}-template.md` and point the override there.
 

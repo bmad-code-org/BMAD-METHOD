@@ -2095,8 +2095,16 @@ def customize_findings(
             if not isinstance(declared, dict) or key not in declared:
                 add("unknown-token", text.count("\n", 0, offset) + 1, f"{table}.{key} is not declared", where)
 
+    # Party discovery consumes these entries even when the owner has no activation of its own.
+    party_keys = {"party_members", "party_groups"}
+    workflow = data.get("workflow")
+    parties_only = set(data) == {"workflow"} and isinstance(workflow, dict) and set(workflow) <= party_keys
     if not rendered:
-        if path.is_file() and not any("resolve_customization.py" in t for t in prompt_texts.values()):
+        if (
+            path.is_file()
+            and not parties_only
+            and not any("resolve_customization.py" in t for t in prompt_texts.values())
+        ):
             add("missing-resolver-call", 1, "customize.toml exists but no prompt file calls resolve_customization.py")
         for where, text in prompt_texts.items():
             masked = _blank_non_executable_jinja(text)
@@ -2114,10 +2122,11 @@ def customize_findings(
                 continue
             found.extend(_template_runtime_var_findings(where, text))
 
-    workflow = data.get("workflow")
     if isinstance(workflow, dict):
         others = "\n".join(text for rel, text in all_texts.items() if rel != "customize.toml")
         for key in workflow:
+            if key in party_keys:
+                continue
             if key in PERSONA_KEYS:
                 add("persona-in-workflow", key_line(raw, "workflow", key), f"workflow.{key} belongs in [agent]")
             if not re.search(rf"""(?:\bworkflow\.|["']){re.escape(key)}(?![\w-])""", others):

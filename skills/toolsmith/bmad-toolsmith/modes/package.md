@@ -17,7 +17,7 @@ Show how someone would ask BMad for the right skill. Explain the recommended pac
 - The prefix: members carry the module code as prefix (`acme-...`, agents `acme-agent-...`); `bmad-` is reserved for bmad-code-org modules. Offer a rename for a member that lacks it, say that renaming changes how the skill is invoked, and get approval. If declined, leave it standalone or reference it as an external dependency. Do not register a member with an invalid prefix.
 - `update_source`: the pushed repo, `github:<owner>/<repo>` or `github:<owner>/<repo>/<path>`; name the parent containing the installable folders. Verify it against the release layout.
 - The config questions, one per path or setting the skills hardcode or share, each with `key`, `prompt`, `default` and `scope`. A value several skills read the same way is one question.
-- The roster entries for agents, from each `customize.toml` `[agent]`.
+- Each agent’s `[agent]` settings and any recurring characters or named parties in `customize.toml`.
 - `help/routing.toml` (module rules and disambiguations) and each skill's `[skill.help]` in `bmod.toml` (plus `help/<topic>.md` files only for cross-cutting or deep guidance): what each gives, when to recommend it, and what comes next.
 - Dependencies: `bmad` required; skills a member invokes as required or recommended, in the record when module-wide, in the member otherwise.
 - The files to write and the config reads to change, by file.

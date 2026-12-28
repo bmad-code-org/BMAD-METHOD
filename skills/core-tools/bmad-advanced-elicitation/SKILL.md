@@ -43,7 +43,7 @@ For “just the answer” return only the result. “AE direct” selects Direct
 
 **Direct.** Lead with the improved answer. Briefly explain the difference. Skip roster lookup, dialogue and method lists.
 
-**Scene.** Use a requested cast or familiar agents in context. Otherwise fetch the roster once with `uv run "{project-root}/_bmad/scripts/roster.py" --skill "{skill-root}" --project-root "{project-root}" --brief`. Use their names, enabled icons and specialties. Show the workflow icon once, after the first speaker’s icon or on opening narration. If the roster has no agents, invent fitting roles. Voice the characters yourself. Imagined events cannot serve as evidence or independent review.
+**Scene.** Use a requested cast or familiar agents in context. Otherwise fetch the roster once with `uv run "{project-root}/_bmad/scripts/roster.py" --root "<each active skills folder, project first>" --skill "{skill-root}" --project-root "{project-root}" --brief`. Use their names, enabled icons and specialties. Show the workflow icon once, after the first speaker’s icon or on opening narration. If the roster has no agents, invent fitting roles. Voice the characters yourself. Imagined events cannot serve as evidence or independent review.
 
 Show two characters using the proposal. Let the technique shape what one notices that the other missed. Prefer a surprise that follows even if the plan works perfectly. Keep the scenario plausible. Never invent facts to justify a change. Stop at the discovery after 2–4 short lines.
 

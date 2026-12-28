@@ -1,0 +1,13 @@
+# Named parties use installed agent IDs and recurring character codes.
+[[workflow.party_groups]]
+id = "product-team"
+name = "The Product Team"
+scene = "A product team in a planning room with the whiteboard half full. Mary wants evidence, John wants the user's job stated in one sentence, Sally wants to see the screen, Winston wants to know what breaks at scale, and Amelia wants acceptance criteria she can test. They like each other and they do not let a weak argument pass."
+members = [
+  "bmad-agent-analyst",
+  "bmad-agent-pm",
+  "bmad-agent-ux-designer",
+  "bmad-agent-architect",
+  "bmad-agent-dev",
+]
+memory = true

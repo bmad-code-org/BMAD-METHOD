@@ -43,4 +43,4 @@ The description follows the canon's rule for agents: "<Name> the <Title> <short 
 
 ## Roster
 
-An agent joining a module gets a `[[members]]` entry in the record's `roster.toml`: `code` and `skill` (both the skill name), `name`, `icon`, `title`, `persona` (how they think, then how they speak; two sentences). Draft it; the module shape or package mode writes it.
+BMad discovers the installed skill from its `[agent]` definition. Confirm the same style and principles reach Party Mode after an override.

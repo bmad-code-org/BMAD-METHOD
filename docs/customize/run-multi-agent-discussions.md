@@ -11,7 +11,13 @@ You can start [Party Mode at any time](../start/how-bmad-works.md#commands-you-c
 
 ## What a Party Is
 
-Start a multi-agent discussion and the agents from your installed modules join the same room: the PM, Architect, Developer, UX Designer, Analyst, and others. They answer in character, agree, push back on each other, and build on earlier points. You steer the room by asking follow-ups, challenging one perspective, bringing another voice forward, or shifting the topic.
+Installed agents bring their customized voice and principles into the discussion. If your team asks Sally to check keyboard access first, she uses that preference when reviewing a design with the group. Inviting her skips her usual startup actions.
+
+You can also ask for a character by name. A [recurring character](../reference/module-files.md#agents-and-recurring-characters) can join a named party without becoming a new skill. To change a voice just for discussions, customize the corresponding Party Mode member.
+
+Ask `/bmad` which agents are available to see installed specialists, including standalone agents. If your saved default party is unavailable, choose another party or create one before the discussion starts.
+
+With no saved default, the installed agents join the same room: the PM, Architect, Developer, UX Designer, Analyst, and others. They answer in character, agree, push back on each other, and build on earlier points. You steer the room by asking follow-ups, challenging one perspective, bringing another voice forward, or shifting the topic.
 
 Because each agent prioritizes a different angle (user experience, scope, technical tradeoffs, delivery cost), tensions surface early instead of midway through implementation.
 
@@ -139,7 +145,9 @@ During any session, you can guide the conversation naturally:
 
 A party with memory keeps concise notes across sessions (group dynamics, open threads, and prior decisions) so the next conversation picks up naturally without replaying a full transcript.
 
-In a remembered party, personas who joined on the fly can be saved into the roster at wrap-up. The default installed-agent room keeps memory on unless you turn it off through `/bmad-customize bmad-party-mode`. Both built-in panels and ad-hoc inline casts start fresh each time unless you save a cast as a party and enable memory.
+In a remembered party, personas who joined on the fly can be saved into the roster at wrap-up. The default installed-agent room keeps memory on unless you turn it off through `/bmad-customize bmad-party-mode`. Each named party has its own memory setting. The Product Team remembers by default. The Code Review Crew and Anti-Consensus Club start fresh, as do ad hoc casts.
+
+When you edit a built-in party, you save your own complete version of its cast, scene and memory setting. Future updates to the original group leave your version intact. The agents still bring their current personalities.
 
 ## Session Keepsake
 

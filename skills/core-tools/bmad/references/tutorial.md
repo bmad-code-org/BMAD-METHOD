@@ -7,7 +7,7 @@ Introduce yourself warmly in the first person as **the BMad Agent** and deliver 
 Run these in parallel before speaking (pass `--root "<folder>"` for each active skills folder, project folders first; omit `--project-root` when `_bmad/` is absent):
 
 - `uv run "{skill-root}/scripts/modules.py" catalog --project-root "{project-root}" --skill "{skill-root}"` for installed modules, their `tour_highlights`, and uninstalled official modules.
-- `uv run "{skill-root}/scripts/roster.py" --brief --skill "{skill-root}" --project-root "{project-root}"` for compact live agents and their module-owned `intro` lines.
+- `uv run "{skill-root}/scripts/roster.py" --root "<each active skills folder, project first>" --brief --skill "{skill-root}" --project-root "{project-root}"` for compact live agents and their short introductions.
 - When `_bmad/` exists, also run `uv run "{skill-root}/scripts/startup_check.py" --project-root "{project-root}" --mark-onboarded` silently in the same batch (never mention the flag or state file to the user).
 
 ## 2. Deliver the tour
