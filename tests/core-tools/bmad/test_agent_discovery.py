@@ -206,6 +206,19 @@ class DiscoveryTests(unittest.TestCase):
     def forge(self, **kwargs):
         return self.invoke(FORGE, "resolve_personas", **kwargs)
 
+    def test_custom_character_with_agent_in_its_code_survives_a_saved_party(self):
+        code = "secret-agent-smith"
+        self.assertEqual(self.party("--check-codes", code)["clear"], [code])
+        (self.custom / "bmad-party-mode.user.toml").write_text(
+            f'[[workflow.party_members]]\ncode="{code}"\nname="Smith"\npersona="Notice small details."\n'
+            f'[[workflow.party_groups]]\nid="agency"\nname="Agency"\nmembers=["{code}"]',
+            encoding="utf-8",
+        )
+        for room in (self.party("--party", "agency"), self.forge()["parties"][0]):
+            self.assertEqual(room["unresolved"], [])
+            self.assertEqual([m["code"] for m in room["members"]], [code])
+        self.assertEqual([m["name"] for m in self.party()["members"]], ["Sam"])
+
     def test_personal_party_edit_preserves_all_member_ids_and_dormant_settings(self):
         for name in ("bmod-method", "bmad-agent-ux-designer"):
             shutil.copytree(SKILLS / "method" / name, self.root / name)
@@ -321,7 +334,7 @@ class DiscoveryTests(unittest.TestCase):
             self.assertFalse(data.get("agents_resolved", data.get("installed_agents_resolved")))
 
     def test_bad_override_preserves_identity_and_independent_groups(self):
-        (self.agent / "customize.toml").write_text(PERSON + CHARACTER)
+        (self.agent / "customize.toml").write_text(PERSON + CHARACTER, encoding="utf-8")
         (self.custom / "my-specialist.toml").write_text("[agent")
         for data in (self.invoke(), self.forge()):
             self.assertIn("Sam", str(data["agents"]))

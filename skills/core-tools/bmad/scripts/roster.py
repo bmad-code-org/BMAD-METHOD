@@ -135,6 +135,11 @@ def resolve_settings(layers, folder, defaults, problems):
         return defaults
 
 
+def declared_skill_ids(found) -> set[str]:
+    """Keep overrides for missing module skills dormant until the skills return."""
+    return {name.casefold() for module in found.modules for name in module.skills}
+
+
 def _collect(found, project_root, layers) -> dict:
     problems = list(found.problems)
     skills = found.folders
@@ -145,7 +150,7 @@ def _collect(found, project_root, layers) -> dict:
     # Resolve each physical skill once, with the same customization key as direct activation.
     records = {m.folder.name: m.code for m in found.modules}
     rejected = {item.get("skill") for item in problems if item["kind"] in {"module", "manifest"}}
-    declared = {name for m in found.modules for name in m.skills}
+    declared = declared_skill_ids(found)
     contributions = []
     profiles = {}
     migrated = set()
@@ -415,7 +420,7 @@ def apply_central_agents(
             continue
         entry = agents.get(code)
         if entry is None:
-            if code in members or info.get("skill") or info.get("module") or reserved_agent(code, declared):
+            if code in members or info.get("skill") or info.get("module") or code.casefold() in declared:
                 continue
             entry = members[code] = {"code": code, "source": "config"}
         for field in (*MEMBER_FIELDS, "team"):
@@ -451,11 +456,6 @@ def add_alias(agent, alias):
         values = agent.setdefault("aliases", [])
         if alias not in values:
             values.append(alias)
-
-
-def reserved_agent(code, declared):
-    """A missing skill's ID is still the target of edits, never a new guest."""
-    return "-agent-" in code.casefold() or code in declared
 
 
 def build_collective(agents: dict, party_members: list, guests: dict | None = None, *, declared=()):
@@ -523,7 +523,7 @@ def build_collective(agents: dict, party_members: list, guests: dict | None = No
             continue
         # A custom member overrides an installed agent it matches by code/alias/name.
         canonical = index.get(code) or index.get(code.lower()) or code
-        if canonical not in collective and (code in unavailable or reserved_agent(code, declared) or not m.get("name")):
+        if canonical not in collective and (code in unavailable or code.casefold() in declared or not m.get("name")):
             continue
         # Start from the installed entry so fields the override omits
         # (icon, title, persona, module) survive.
@@ -592,7 +592,7 @@ def discussion(roots: list[Path], project_root: Path | None = None, party_skill:
     agents = catalog["agents"]
     groups = {group["id"]: group for group in catalog["groups"]}
     problems = catalog["problems"]
-    declared = {name for module in found.modules for name in module.skills}
+    declared = declared_skill_ids(found)
     party = party_skill or found.folders.get("bmad-party-mode")
     defaults = {}
     skill = party or Path("bmad-party-mode")
