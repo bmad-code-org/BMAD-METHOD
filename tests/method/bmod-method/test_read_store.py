@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[3] / "skills/method/bmad-agent-po/scripts/read_store.py"
+SCRIPT = Path(__file__).resolve().parents[3] / "skills/method/bmod-method/scripts/read_store.py"
 
 REPO = '''
 # comment that must never be printed
@@ -109,6 +109,30 @@ class ReadStoreTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("missing: verbs.query", result.stderr)
 
+    def test_project_overrides_follow_the_selected_connection(self):
+        custom = self.root.parent / "_bmad" / "custom"
+        custom.mkdir(parents=True)
+        (custom / "ticketing-store-config.toml").write_text(
+            '[tickets]\nstore = "jira"\nkey = "SHOP"\nlabels = ["team"]\n[verbs]\nwrite = "team jira edit"\n'
+        )
+        self.project('[tickets]\nlabels = ["project"]\n[verbs]\nquery = "project lookup"\n')
+        inherited = json.loads(self.read().stdout)
+        self.assertEqual(inherited["tickets"]["labels"], ["project"])
+        self.assertEqual(inherited["verbs"], {"write": "team jira edit", "query": "project lookup"})
+        self.project('[tickets]\nstore = "pitlane"\n[verbs]\nquery = "list jobs"\n')
+        switched = json.loads(self.read().stdout)
+        self.assertEqual(switched, {"tickets": {"store": "pitlane"}, "verbs": {"query": "list jobs"}})
+        self.project('[tickets]\nstore = "repo"\n')
+        self.assertEqual(self.read("verbs.write").stdout, "Edit the file.\nCommit it.\n")
+
+    def test_implicit_repo_verbs_stay_with_the_repo_store(self):
+        custom = self.root.parent / "_bmad" / "custom"
+        custom.mkdir(parents=True)
+        (custom / "ticketing-store-config.toml").write_text('[verbs]\nwrite = "local edit"\n')
+        self.assertEqual(self.read("verbs.write").stdout, "local edit\n")
+        self.project('[tickets]\nstore = "jira"\n')
+        self.assertEqual(self.read("verbs.write").stdout, "acli create\n")
+
     def test_a_store_name_that_is_no_file_name_reads_no_starter(self):
         self.project('[tickets]\nstore = "../repo"\n')
         self.assertEqual(self.read("verbs.write").returncode, 2)
@@ -137,8 +161,15 @@ class ReadStoreTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {"jira": "Jira through acli.", "repo": "Files in the repo."})
 
+    def test_listing_and_loading_a_starter_use_the_same_table_check(self):
+        (self.starters / "jira-ticketing.toml").write_text('tickets = "jira"\n', encoding="utf-8")
+        self.project('[tickets]\nstore = "jira"\n')
+        for result in (self.run_script("--starters"), self.read("tickets")):
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("jira-ticketing.toml: expected a [tickets] table", result.stderr)
+
     def test_every_shipped_starter_parses_and_is_named_for_its_store(self):
-        shipped = SCRIPT.parents[1] / "config"
+        shipped = SCRIPT.parent / "stores"
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--starters"], encoding="utf-8", capture_output=True, check=False
         )

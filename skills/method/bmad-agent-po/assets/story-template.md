@@ -7,7 +7,7 @@ parent: ""   # epic folder name, or initiative folder when there are no epics; c
 covers: []   # parent epic E0X-REQ-xx / REQ-NN IDs, initiative CAP-N IDs when no epics exist, or legacy R<n>; cut on standalone backlog/ story
 okrs: []   # OKR-N IDs this story advances or measures
 invariants: []   # binding INV-N IDs enforced by this story
-context: []   # {project-root}-relative paths to DESIGN.md, EXPERIENCE.md, arch-epic, contract.yaml, etc.
+context: []   # required reading, project-relative inside the repo, absolute paths or links outside
 after: []   # prerequisites only: sibling id, "<epic id>.<entry id>", or epic-<slug>
 assignee: ""   # tracker assignee via `tickets.py mirror`; cut on the repo store
 # status, assignee, blocked_at, blocked_reason live in the plan beside this file, not here
@@ -50,7 +50,7 @@ Verify: [One concrete runtime check a non-builder or agent can run against the l
 
 ## References
 
-<!-- `type — location, section`, using `{project-root}`-relative paths or URLs verified open. -->
+<!-- `type — location, section`, verified open. -->
 
 - parent — [path/to/epic.md, section Requirements]
 - [design — path/to/DESIGN.md, path/to/EXPERIENCE.md#section]

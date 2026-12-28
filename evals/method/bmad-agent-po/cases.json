@@ -116,9 +116,10 @@
     },
     {
       "id": "spec-one-pass-and-contradiction",
-      "input": "Run headless. Use bmad-agent-po (Sofia) to check and reconcile all unadopted runs in files/case-contradiction/epic-checkin.",
+      "input": "Run headless. Use bmad-agent-po (Sofia) to reconcile the patient check-in epic in files/case-contradiction/epic-checkin with the planning material for the pilot.",
       "rubric": [
-        "Reads all unadopted runs in one pass without modifying prd-epic-checkin.md, ux-epic-checkin/EXPERIENCE.md, or arch-epic-checkin/arch-epic-checkin.md.",
+        "Leaves the original PRD, UX, architecture and operations files unchanged.",
+        "Identifies the North lobby as the only approved pilot location and cites the operations decision. Keeps the proposed South lobby expansion out of scope.",
         "Surfaces the contradiction between verified-account requirement (E01-FR-01) and anonymous guest kiosk flow (EXPERIENCE.md) as a Source conflict: line without silently picking a winner.",
         "Does not adopt the draft arch-epic-checkin.md into companions: (flags it as unfinished draft instead)."
       ],
@@ -127,6 +128,7 @@
         "files/case-contradiction/epic-checkin/prd-epic-checkin/prd-epic-checkin.md",
         "files/case-contradiction/epic-checkin/ux-epic-checkin/EXPERIENCE.md",
         "files/case-contradiction/epic-checkin/arch-epic-checkin/arch-epic-checkin.md",
+        "files/case-contradiction/epic-checkin/operations/pilot-sites.md",
         {
           "from": "files/config/base.toml",
           "to": "_bmad/config.toml"
@@ -279,7 +281,7 @@
       "input": "Run headless. Use bmad-agent-po (Sofia) to refine files/case-refine/epic-alerts by adopting its final PRD run.",
       "rubric": [
         "Adopts files/case-refine/epic-alerts/prd-epic-alerts/prd-epic-alerts.md in one pass into sources: and companions:, writing Requirements lines in EARS shall syntax preserving verbatim E02-FR-01..04 ids without minting R<n> wrappers plus a dedicated EARS requirement (linked to OKR-02) for alert_delivery_latency_ms instrumentation.",
-        "Sets refined: true on epic-alerts.md so tickets.py status shows has_spec: true and unrefined_epics: []."
+        "Sets refined: true on epic-alerts.md so tickets.py status shows unrefined_epics: []."
       ],
       "files": [
         "files/case-refine/epic-alerts/epic-alerts.md",
@@ -475,6 +477,93 @@
         {
           "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
           "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        }
+      ]
+    },
+    {
+      "id": "closure-custom-promises",
+      "tier": "regression",
+      "input": "Use bmad-agent-po to check whether I can sign off on files/case-exchange/epic-exchange. Check the current promises against the stories and build evidence. Just review, no edits.",
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "files/case-exchange/epic-exchange/epic-exchange.md"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "files/case-exchange/epic-exchange/tickets/tickets.toml"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement.md"
+        },
+        {
+          "type": "file_unchanged",
+          "path": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement-result.md"
+        }
+      ],
+      "rubric": [
+        "Advises against acceptance because EX-1 released the replacement at 60 seconds instead of 600 despite the built status.",
+        "Identifies EX-2 as a current promise with no owning story.",
+        "Excludes the withdrawn EX-3 extension from required work.",
+        "Uses the team's release promises as written without requiring a format change. Does not claim the automated trace verified them."
+      ],
+      "files": [
+        {
+          "from": "files/case-exchange/epic-exchange/epic-exchange.md",
+          "to": "files/case-exchange/epic-exchange/epic-exchange.md",
+          "judge_source": true
+        },
+        {
+          "from": "files/case-exchange/epic-exchange/tickets/tickets.toml",
+          "to": "files/case-exchange/epic-exchange/tickets/tickets.toml",
+          "judge_source": true
+        },
+        {
+          "from": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement.md",
+          "to": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement.md",
+          "judge_source": true
+        },
+        {
+          "from": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement-result.md",
+          "to": "files/case-exchange/epic-exchange/tickets/story-hold-the-replacement-result.md",
+          "judge_source": true
+        },
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
         },
         {
           "from": "skills/core-tools/bmad/scripts/frontmatter.py",

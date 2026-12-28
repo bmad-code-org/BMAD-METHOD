@@ -52,7 +52,7 @@ On a program or parent initiative container:
 
 - `tickets.py find`, `pull`, `mark`, `mirror`, `note`, `add`, and `move` exit with an error stating that the container holds initiatives. Point `core.active_initiative` at a child initiative (for example, `program-shop/tickets/initiative-checkout`) before building stories.
 - `tickets.py next` reports `initiatives`, `order_conflict`, and `ready`.
-- `tickets.py status` reports `initiatives[]` and recursively rolls up open child initiatives into aggregate `counts`, `unrefined_epics` (`<child>/<epic>`), `ready_entries` (`<child>/<ref>`), and `open_questions_count` (`done` and `dropped` children contribute only to `counts`, and `waiting_on`-blocked children are omitted from `ready_entries`).
+- `tickets.py status` reports `initiatives[]` and recursively rolls up open child initiatives into aggregate `counts`, `unrefined_epics` (`<child>/<epic>`), and `ready_entries` (`<child>/<ref>`) (`done` and `dropped` children contribute only to `counts`, and `waiting_on`-blocked children are omitted from `ready_entries`).
 - `tickets.py trace` rolls up child initiative traces and verifies parent declared IDs and governing invariants across children.
 
 `tickets.py` refuses older layouts where `tickets.toml` or child containers sit beside `<folder>.md` instead of inside `tickets/`; run `bmad migrate method` to upgrade.
@@ -71,7 +71,11 @@ Each container file (`program-*.md`, `initiative-*.md`, `epic-*.md`) is the spec
 | References | Companion documents downstream skills read beside the ticket (such as UX docs and `arch-spine` / `arch-epic`) | Sofia |
 | Notes | `Assumption:`, `Open question:`, dated `Decision:`, and `Dropped:` lines | Sofia |
 
-Frontmatter lists `sources:` (upstream documents Sofia distilled into the ticket; only Sofia re-reads them during updates) and `companions:` (downstream specs read alongside the ticket). An unrefined epic carries `refined: false` until Sofia refines its requirements; an epic without a `refined` key counts as refined.
+The container's frontmatter lists the inputs Sofia used in `sources:`. It lists the documents the team needs to build or verify the work in `companions:`. An approved customer flow that serves both purposes belongs in both lists, whatever its format.
+
+Sofia puts the material a builder needs for one story in its `context:` and cites the relevant sections in References. For example, a checkout story could link to a design in the repo and a signed price schedule in a shared folder. Use a project-relative path for the design. Give the schedule an absolute path or a stable link because `../` can point somewhere else in another worktree.
+
+An unrefined epic carries `refined: false` until Sofia refines its requirements. An epic without a `refined` key counts as refined.
 
 A **Refined Story** file (`tickets/story-<slug>.md`) uses `story-template.md` by default: Description, flat atomic EARS `Requirements`, `Invariants & Boundaries`, `Verification` I/O matrix, References, Notes, `okrs`/`invariants`/`context` frontmatter, and `refined: true` once approved (or `refined: false` while unapproved). By default, `bmad-agent-po` uses `initiative_ticket_template`, `epic_ticket_template`, and `story_ticket_template`; setting a non-empty `ticket_template` in `_bmad/custom/bmad-agent-po.toml` overrides all altitudes (`program`, `initiative`, `epic`, `story`) to that single legacy Given/When/Then template. A bug leaf file adds Reproduction, Cause Hypothesis, and EARS Acceptance Criteria (`severity`: `P0` to `P3`). A spike leaf file adds Approach and `Verify:` acceptance criteria and defaults to `hitl: true`.
 
@@ -132,7 +136,7 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | `plan_checkpoint` | Honored natively by `bmad-agent-dev` in `auto` mode (halts at `ready-for-dev` on unrefined tickets with `refined: false` that have no existing `ready-for-dev` result file yet; resumes directly on the next run) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 | `done_checkpoint` | Honored by `bmad-agent-dev` (flags for human sign-off at `built`) and by orchestrators (ignored by legacy `bmad-build-auto`) |
 
-Optional keys include `okrs`, `invariants`, `context` (`{project-root}`-relative companion and design paths), `estimate`, `references`, and `notes`. Sofia details immediate and parallel work by default, or all stories on request. She records approval in the story file (`refined: true`). Later entries keep `refine = true` for pickup. Check `tickets.py next` for readiness. Unmet prerequisites keep an entry blocked even if its detail is deferred.
+Optional keys include `okrs`, `invariants`, `context` (project-relative paths, absolute paths to external files or links to governing material), `estimate`, `references`, and `notes`. Sofia details immediate and parallel work by default, or all stories on request. She records approval in the story file (`refined: true`). Later entries keep `refine = true` for pickup. Check `tickets.py next` for readiness. Unmet prerequisites keep an entry blocked even if its detail is deferred.
 
 Once a leaf file exists, it is the source of truth for builds, and Sofia keeps the entry's `id`, `type`, `title`, `covers`, `after`, and `hitl` aligned with it (`tickets.py status` flags `drift` when `after` or `hitl` diverge). A build may append a one-line handoff note to a later unstarted entry in the same epic with `tickets.py note` (repo store only).
 
@@ -178,11 +182,11 @@ On the repository store, a ticket's live `status` lives in its local result file
 | Status | Written by | Board state |
 | --- | --- | --- |
 | No result/plan and no leaf file (bare entry) | Nobody yet | `planned` |
-| Leaf file with no result/plan yet; then `draft`, `ready-for-dev` | Sofia (leaf file); then Build on checkpoints (`draft` is legacy) | `backlog` |
+| Leaf file with no result/plan yet; then `draft`, `ready-for-dev` | Sofia creates the leaf. Amelia saves a draft and checks its coverage before marking it ready. | `backlog` |
 | `in-progress` | Build (`tickets.py mark <ref> in-progress --baseline <sha>`) | `in-progress` |
 | `blocked` | `bmad-agent-dev` when it halts on an unresolved blocker or check failure, with `blocked_reason` | `in-progress` |
 | `in-review`, `built` | `bmad-agent-dev` writes `built` as its final status (`in-review` is written by legacy `bmad-build` / `bmad-build-auto`) | `review` |
-| `done` | Sofia when you tell her (any store), or an orchestrator via `tickets.py mark` | `done` |
+| `done` | Sofia when you tell her (any store), or an orchestrator through the configured store | `done` |
 | `dropped` | Sofia on user confirmation, with a `Dropped:` note | `dropped` |
 
 Key frontmatter fields on `<type>-<slug>-result.md` (and legacy `*-plan.md`):
@@ -195,54 +199,77 @@ Key frontmatter fields on `<type>-<slug>-result.md` (and legacy `*-plan.md`):
 | `status` | One of the statuses above |
 | `baseline_revision` | Commit SHA recorded before implementation begins (used by code review and retrospective) |
 | `interactive`, `review`, `review_model` | Whether the run was interactive (`true`/`false`), executed review level (`none`, `low`, `medium`, `high`, or custom), and optional reviewer target when used (`bmad-agent-dev`; legacy result files may carry `mode`) |
-| `assignee`, `blocked_at`, `blocked_reason` | Ownership and block details written by `tickets.py mark` |
+| `assignee`, `blocked_at`, `blocked_reason` | Block details and repository-store assignment. Tracker assignment stays in the leaf file. |
 
-On completed builds, `bmad-agent-dev` writes `## Verification & AC Proof` and (unless `review=none`) `## Review` into `<type>-<slug>-result.md` (and parent `epic-<slug>-result.md` when orchestrated; `ready-for-dev` checkpoints record specification sections instead), while standalone `bmad-code-review` appends dated findings under `## Code Review` and never alters `status`. On tracker stores, `tickets.py mirror` writes `tracker_id`, `remote`, and `tracker_status` to the leaf file, and `tracker_status` drives board state and ready lists (while a `blocked` result file still places an open story in Blocked).
+On completed builds, `bmad-agent-dev` writes `## Verification & AC Proof` and (unless `review=none`) `## Review` into `<type>-<slug>-result.md` (and parent `epic-<slug>-result.md` when orchestrated; `ready-for-dev` checkpoints record specification sections instead), while standalone `bmad-code-review` appends dated findings under `## Code Review` and never alters `status`.
+
+Build different tickets in parallel with one active owner per ticket. In an orchestrated build, the parent records the shared result and tracker updates. Stop the previous build before handing the same ticket to a new owner.
+
+On tracker stores, `tickets.py mark --receipt-only` records the build under the local entry ID or file stem. It sends nothing to the tracker. Amelia updates the published issue through the configured connection, verifies the change and runs `tickets.py mirror`. A `built` result remains local after acceptance.
+
+On a tracker, mirrored status and assignment take precedence over an older result. A replacement build in progress holds dependents even if the tracker still shows review. A local blocker also holds epic gates. `next` shows the reason even when the tracker says `done`. Switching to `repo` restores local status and assignment without erasing the binding.
+
+For a local build, `mark --receipt-only <folder> <ref> built` records completion. After checking that the tracker confirms review of the current work, send `tracker_status: review` to `mirror`. The CLI copies the result’s `build_id` to `reviewed_build` on the local ticket. A replacement build waits for a fresh confirmation. Neither field needs a tracker mapping.
+
+If active work and review share a column, use the team's evidence to tell them apart. Mirror resumed work as `in-progress`. If the distinction is unclear, hold dependent work until you can verify it.
 
 ## What Is Ready
 
-Ask Sofia "what's next?" or run `tickets.py next` (with `--synced` on tracker stores after mirroring status):
+Ask Sofia “what’s next?” or run `tickets.py next`. On a tracker, `--synced` tells the command to trust local data. Refresh the tickets and prerequisites first. If any are inaccessible, hold the affected work even if it appears ready.
 
 | List | Included when |
 | --- | --- |
-| **Blocked** | The result/plan is `blocked`; a prerequisite is not yet `in-review`, `built`, or `done`; a whole epic it waits on is not `done`; a prerequisite was `dropped`; or an unblocked `unknown` exists when no refinement is pending |
-| **In progress** | The result/plan is `in-progress`, `in-review`, or `built` |
+| **Blocked** | The build is blocked, a prerequisite is unmet or dropped, or an `unknown` remains after refinement |
+| **In progress** | The board state is `in-progress` or `review` |
 | **Ready to refine** | A bug, an unattached ticket, or an entry with `refine = true` that lacks an approved Refined Story file (`tickets/story-<slug>.md` missing or carrying `refined: false`) |
-| **Ready to start** | Any other open ticket whose prerequisites are satisfied (`in-review`, `built`, or `done`), including entries with `refine = true` whose Refined Story file has `refined: true` |
+| **Ready to start** | Any other open ticket whose prerequisites and refinement requirements are met |
 
-A story at `built` satisfies entry-level `after` prerequisites for downstream stories so implementation can proceed without waiting for final closure.
+A ticket prerequisite is met at `review` or `done`. On the repo store, `built` counts as review. A tracker needs a confirmed board state. A local blocker holds dependent work even when the last update said `review`. An epic prerequisite always waits for `done`.
 
 ## Container Status Metadata
 
-`tickets.py status` emits seven template-agnostic metadata fields on every container (and `backlog/`):
+`tickets.py status` reports board state for each container and `backlog/`. It checks that `sources:` and `companions:` are lists of strings without opening the linked documents.
 
 | Field | Meaning |
 | --- | --- |
 | `container_type` | `"program"`, `"initiative"`, `"epic"`, or `null` (`backlog/`) |
-| `has_spec` | `true` when `<folder>.md` exists, `refined` is not `false`, and `## Requirements`, `## Capabilities`, or `## Capabilities Matrix` has non-empty content |
-| `unadopted_runs` | Container-local `[{path, template, status}]` entries for non-reserved run folders with frontmatter not yet listed in `sources:` or `companions:` |
-| `companions` | `[{path, template}]` entries resolved from frontmatter `companions:` |
 | `unrefined_epics` | Open epic slugs with `refined: false` (`<child>/<epic>` on program rollups) |
 | `ready_entries` | Ready-to-start entry refs (`<child>/<ref>` on program rollups, or file names under `backlog/`) |
-| `open_questions_count` | Count of active `Open question:` / `Unknown:` lines on the container (and open child epics) plus open tickets' `unknown` fields |
+
+Ask Sofia to check the tickets for the scope and remaining decisions. She reads the team's own wording and considers later answers. A ticket's `unknown` field or its `Unknown:` line after pull still blocks pickup until resolved.
+
+For document links, read `sources:` and `companions:` from the container ticket. Ask Sofia to check the planning material to find related work that the ticket doesn't mention. She follows relevant links, checks nearby files and uses your configured tracker connection when needed. She flags conflicts, drafts and sources she couldn't verify.
 
 ## `tickets.py` Subcommands
 
-`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `mirror`, and `note` resolve `core.active_initiative` — or fall back to the sole top-level container under `{output_folder}` when unset, reporting `"active_initiative_source": "only-container"` (`next`, `status`, and `trace` also report `backlog/`).
+`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `reconcile`, `mirror`, and `note` resolve `core.active_initiative` — or fall back to the sole top-level container under `{output_folder}` when unset, reporting `"active_initiative_source": "only-container"` (`next`, `status`, and `trace` also report `backlog/`).
+
+:::note[Upgrading scripts from 7.3]
+`tickets.py status` no longer returns `has_spec`, `unadopted_runs`, `companions` or `open_questions_count`. Read declared `companions:` from the ticket and ask Sofia to check planning documents and open decisions. If your scripts called Sofia's private `scripts/read_store.py`, use [`_bmad/method/scripts/read_store.py`](./map-your-tracker.md#change-the-mapping).
+:::
 
 | Subcommand | Purpose |
 | --- | --- |
 | `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
 | `status [dir]` | Resolves every ticket, container metadata field, drift warning, and dependency flag (`unpinned_after`, `undeclared_after`, `order_conflict`) |
-| `trace [dir]` | Checks end-to-end coverage of declared requirements, invariants, OKRs, and story `context:` file paths (plus result/plan ID coverage) across an epic, initiative, program, or `backlog/` |
-| `find [dir] <ref>` | Resolves one ticket: its entry, `okrs`, `invariants`, `context`, epic file, leaf file (if present), `refined` state, prerequisites, and result/plan path (`plan` key) |
-| `body [dir] <ref>` | Renders the title and full markdown body to publish to an external tracker (resolving `covers` lines from the epic) |
+| `trace [dir]` | Checks declared IDs, invariant and OKR mappings, local context files and citations in plans or results. Result bodies must cite the story’s `covers`, `invariants` and `okrs` IDs. |
+| `find [dir] <ref>` | Resolves the ticket, store, prerequisites, local files and result path (`plan`). Check `problems` for unlinked results. |
+| `body [dir] <ref>` | Previews the title and Markdown body for a tracker. Verify any `unchecked_covers` against the parent before publishing. |
 | `pull <dir> <id>` | Writes an entry's leaf file (`tickets/<type>-<slug>.md`) in the given folder |
-| `mark [dir] <ref> <status> [--assignee <who>] [--baseline <sha>] [--blocked <reason>]` | Writes `status` (plus optional assignee, baseline SHA, or block reason) to the ticket's `<stem>-result.md` file (or existing legacy `*-plan.md`), creating a frontmatter-only result file if needed (repo store only) |
-| `mirror [dir]` | Writes tracker ids, remote links, and tracker statuses into leaf files (tracker stores only) |
+| `mark [dir] <ref> <status> [--receipt-only] [--assignee <who>] [--baseline <sha>] [--blocked <reason>]` | Records local progress in the result or legacy plan. Tracker stores require `--receipt-only` and reserve assignment, `done` and `dropped` for the tracker. |
+| `reconcile [dir] [--tracker FILE]` | Compares published tickets with a [tracker listing](./map-your-tracker.md#audit-a-tracker) from a file or standard input. Leaves both sides unchanged. |
+| `mirror [dir]` | Saves verified tracker IDs, links, board states, assignees and prerequisites to leaf files on tracker stores. |
 | `note [dir] <ref> <text>` | Appends a one-line handoff note to an unstarted ticket's entry `notes` or leaf `## Notes` (repo store only; refuses tickets with a plan or status) |
 | `add <dir>` | Appends a new entry to a folder's `tickets/tickets.toml` using `next_id` |
-| `move <from> <ref> <to>` | Moves an entry, its leaf file, and its plan to another folder under that folder's `next_id` and rewrites every `after` pointing to it |
+| `move <from> <ref> <to>` | Moves the entry, leaf and plan under the destination’s `next_id` and rewrites references in `after`. A short destination name uses the source project or `--project-root`. Use an explicit path for another project. |
+
+A clean trace confirms that the recognized links and citations line up. Before closing a container, Sofia checks its requirements and capabilities against the implementation and test outcomes. A result can cite an ID even when its test failed.
+
+A `draft` or `ready-for-dev` plan with a body must carry the story’s `context`, even when it occupies the eventual result path. A `built` or `done` result with an empty or comment-only body fails the check, including at a legacy `-plan.md` path. Look for `empty_result` in `plan_coverage`. An unlinked result or invalid plan status appears in its folder’s `problems` and prevents a clean trace, including when the result sits directly under an initiative. Starting or blocking work can leave a status stub.
+
+If `trace` finds no declarations in a container that needs them, it flags `unchecked_spec`. Check the team's actual requirements against the children, including promises with no story. The command checks local paths and lists external links under `unchecked_context` for you or your configured tools to verify. Either condition prevents a clean trace.
+
+Run from the project to use its connection for a shared `output_folder` inside a surrounding workspace. An explicit ticket path inside another project uses that project’s connection. Pass `--project-root <project>` before the subcommand to choose the project directly.
 
 Commands that rewrite a file keep its line endings (CRLF when most of its lines use CRLF) and its UTF-8 byte-order mark; files they create use LF on every platform.
 
@@ -258,4 +285,4 @@ A multi-file move or mirror is consistent for cooperating CLI readers during nor
 
 Direct editor writes do not acquire these locks. Give each result file one active writer, and coordinate parent/worker handoffs before editing it. A `next` followed by `mark` is not an atomic assignment: one dispatcher must own assignment within a shared store.
 
-Exit codes: `0` on success, `2` when the configured store forbids the operation (such as `mark` on a tracker store), and `1` on any other error (such as a malformed tree, program-level build command, or missing active initiative).
+Exit codes: `0` on success, `2` when the configured store forbids the operation (such as `mark` without `--receipt-only` on a tracker store), and `1` on any other error (such as a malformed tree, program-level build command, or missing active initiative).

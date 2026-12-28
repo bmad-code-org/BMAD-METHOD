@@ -242,7 +242,11 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertIn("plan_checkpoint", build_text)
         self.assertNotIn("spec.md", build_text)
         self.assertIn("or `medium`", verify_review_text)
-        self.assertIn("mark <ref> blocked --blocked", verify_review_text)
+        self.assertIn(factory_path.as_posix(), verify_review_text)
+        progress_path = snap / "references" / "ticket-progress.md"
+        self.assertTrue(progress_path.is_file())
+        for text in (wf_text, factory_text, finalize_text):
+            self.assertIn(progress_path.as_posix(), text)
         self.assertIn("interactive: false", finalize_text)
         self.assertIn("done_checkpoint", finalize_text)
         self.assertIn(factory_path.as_posix(), finalize_text)

@@ -39,7 +39,7 @@ Writes go through `{skill-root}/scripts/memlog.py`:
 
 ## The Operation
 
-Run `tickets.py status` on the container first when a container file exists; when no container file exists yet, inspect the folder directly for existing run directories. Read the input, any linked `sources:`/`companions:`, and every final entry in `unadopted_runs` in **one pass**. Flag `status: draft` runs as unfinished work-in-progress rather than adopting them into `companions:` unless the user asks, and do not sweep brainstorm, research, or walkthrough folders into `companions:`.
+Follow Planning material in `workflow.md`. Reconcile the input, linked sources and companions, and relevant final material in **one pass**. Defer drafts and anything of uncertain status unless the user explicitly includes them.
 
 When adopting a `prd-epic` whose `Changes to the parent` is not `None`, update the parent container ticket in the same pass (or name syncing the parent as the immediate next step).
 
@@ -73,7 +73,7 @@ At real stakes (`internal`, `launch`, `regulated or contracted`), if open produc
 
 ## Contradiction arbiter
 
-A later memlog entry supersedes an earlier one. Whenever a new input, an `unadopted_runs` artifact, or a changed source conflicts with the memlog or another companion/source (for example, UX assuming anonymous access while PRD mandates verified accounts), surface both positions clearly to the user as fix (new memlog entry and re-derive, or update source) or ignore (`Decision:` line in Notes). Never pick a winner silently.
+A later memlog entry supersedes an earlier one. When an input conflicts with the memlog or another companion/source (for example, UX assuming anonymous access while PRD mandates verified accounts), surface both positions clearly to the user as fix (new memlog entry and re-derive, or update source) or ignore (`Decision:` line in Notes). Never pick a winner silently.
 
 ## Load-bearing
 
@@ -84,7 +84,7 @@ A claim is **load-bearing** if any consumer (downstream skill, implementing agen
 Load-bearing content needing more than one line (tables, diagrams, mockups, deep domain notes) stays in a backlinked companion; never pad the ticket with sub-bullets or copied prose.
 
 - **Spec-authored** companions sit beside the ticket, named for their content; SPEC may edit them on update.
-- **Adopted** files keep their names and are never edited or duplicated: upstream intent inputs SPEC derives from go in `sources:`, and downstream build or verification contracts (`prd-*`, `DESIGN.md`, `EXPERIENCE.md`, `arch-*`, `contract.yaml`, test docs) go in `companions:` (a PRD used for both sits in both).
+- Keep **adopted** documents in place and unedited. Classify each by its use. `sources:` lists what you derived the ticket from. `companions:` lists the original flows, rules and contracts builders or reviewers need. A document serving both roles goes in both lists, regardless of format or folder.
 
 ## Spec Law
 

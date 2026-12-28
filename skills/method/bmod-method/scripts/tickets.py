@@ -3,42 +3,17 @@
 # requires-python = ">=3.11"
 # dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
-"""tickets — read a ticket tree and answer what is next.
+"""Manage a BMad ticket tree. Use a command's --help for its inputs and output.
 
-The tree's layout, the plan file, who writes each `status`, and how it becomes a board `state` are in
-the repo's `tools/ticket-tree-rules.md`; the keys of an entry, an epic, and an initiative table, and the forms `after`
-takes, are in the skill's `assets/tickets-template.toml`. Each command's `--help` says what it reads
-and returns.
+Start with status, next, or trace on a program, initiative, epic, or backlog folder.
+For a single ticket, use find. With no folder, the active initiative comes from the
+project's merged BMad config. Use --project-root for a store outside the project.
 
-An initiative, program, or epic folder keeps its own file (`<type>-<slug>.md`) at the top and its
-breakdown in its `tickets/` folder: the `tickets.toml`, child container folders (`initiative-*` in a
-program, `epic-*` in an initiative), and the leaf files and plans. A backlog folder has no file of its
-own and holds its leaf files and plans directly. A tree with a `tickets.toml`, a container folder
-(`program-*`, `initiative-*`, `epic-*`), or a leaf file beside the container's own file is in the
-earlier layout and is refused; `bmad migrate` moves it. A program (`type: program`) or parent
-initiative (`[[initiative]]` in `tickets.toml`) holds child initiatives (`tickets/initiative-*`, or
-legacy sibling `../initiative-*` folders); `status` and `next` report them (with `status` rolling up
-counts and container metadata), and the other commands want one of the children.
+The ticket layout and state rules are in tools/ticket-tree-rules.md. The Method
+module's assets/tickets-template.toml shows how to write a breakdown and its dependencies.
 
-What this script decides itself: a leaf file joins its entry through the `id` in its frontmatter (`6`
-and `"6"` are one id); a plan joins through `ticket`, an entry id or a backlog file's stem, and is
-never a row. A leaf file's `after` and `hitl` replace the entry's, absent reading as empty; a
-difference is `drift` on the row. A prerequisite is met when it is done or in review, a dropped one
-still blocks, and an epic file's own `after` waits for that epic to be done. A plan whose `ticket`
-names nothing is skipped and one whose `status` is unknown blocks its ticket; both are listed under
-`problems`. A moved entry takes the destination's next id and goes last there; the folder it left keeps
-that id from coming back, and every `after` naming it is rewritten.
-
-The project root is `--project-root`, else the nearest folder holding `_bmad/` (walking up from the working
-directory or, in a linked git worktree, walking up from the main repository root via `commondir`);
-frontmatter is read through the vendored sibling `frontmatter.py` (falling back to `_bmad/scripts/frontmatter.py`
-of that project, or of the one holding a folder given); `output_folder` and `active_initiative` come from the merged BMad config. A relative
-`<dir>` that is not under the working directory is looked up under `{output_folder}`, then the
-active initiative and its `tickets/` folder, then the project root. A `tickets/` folder given as
-`<dir>` is read as the folder that holds it.
-
-Output is one JSON object on stdout. Exit 0 on success, 1 on a malformed tree, 2 when the store
-forbids the operation.
+Each command prints one JSON object. Exit 1 indicates invalid data or an operation
+that failed. Exit 2 indicates invalid arguments or an operation the store forbids.
 """
 
 import argparse
@@ -54,7 +29,10 @@ import time
 import tomllib
 import unicodedata
 from datetime import date
+from functools import cache
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
+from uuid import uuid4
 
 sys.dont_write_bytecode = True
 
@@ -82,11 +60,16 @@ EPIC_RE = re.compile(r"^epic-[^/]+$")
 BREAKDOWN = "tickets.toml"
 TICKETS = "tickets"
 TABLES = ("initiative", "epic", "entry")
+ENTRY_TEXT = ("title", "description", "verify", "risk", "unknown")
+ENTRY_LISTS = ("covers", "okrs", "invariants", "context", "references", "notes")
+ENTRY_FLAGS = ("hitl", "refine", "plan_checkpoint", "done_checkpoint")
+ENTRY_KEYS = ("type", "title", "description", "verify", "covers", "okrs", "invariants", "context", "after", "hitl",
+              "risk", "estimate", "unknown", "references", "notes", "refine", "plan_checkpoint", "done_checkpoint")  # fmt: skip
 PLAN_FIELDS = ("status", "assignee", "blocked_at", "blocked_reason")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.S)  # a template's example sits in one
 FENCE_OPEN_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
 FENCE_CLOSE_RE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})[ \t]*$")
-SPEC_SECTIONS = ("Requirements", "Capabilities", "Capabilities Matrix")
+SPEC_SECTIONS = ("requirements", "capabilities", "capabilities matrix")
 DECLARED_ID_RE = re.compile(
     r"^(?=[A-Z0-9.-]*[0-9])(?:[A-Z][A-Z0-9]{0,5}(?:-[A-Z0-9]+)+|R[0-9]+[A-Za-z]?|(?!E2E\b)E[0-9]+[A-Za-z]?)(?:\.[0-9]+)?(?![0-9A-Za-z_-]|\.[0-9A-Za-z])"
 )
@@ -99,10 +82,6 @@ OKR_RE = re.compile(r"\b(OKR-\d+)\b")
 PARKED_RE = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:\*\*[ \t]*)?(?:Parked|Dropped)(?:\*\*)?:[ \t]*(.+)$", re.M | re.I)
 TABLE_SEP_RE = re.compile(r"^\|[\s:\-|]+\|?$")
 UNKNOWN_RE = re.compile(r"^[ \t]*(?:[-*][ \t]+)?Unknown:[ \t]*(\S.*)$", re.M)
-OPEN_QUESTION_RE = re.compile(
-    r"^[ \t]*(?:[-*+][ \t]+)?(?:\*\*[ \t]*)?(?:Open[ \t]+question|Unknown)(?:[ \t]*\*\*)?:(?:[ \t]*\*\*)?[ \t]*(\S.*)$",
-    re.M | re.I,
-)
 
 
 class TicketError(Exception):
@@ -153,6 +132,10 @@ def body_of(text: str) -> str:
         return text
 
 
+def visible_body(text: str) -> str:
+    return COMMENT_RE.sub("", body_of(text))
+
+
 def _list(value, where: str) -> list:
     if value in (None, ""):
         return []
@@ -161,18 +144,12 @@ def _list(value, where: str) -> list:
     return value
 
 
-def _str_list(value, where: str, field: str) -> list[str]:
+def _str_list(value, where: str, field: str, default: list[str] | None = None) -> list[str]:
     if value in (None, ""):
-        return []
+        return default or []
     if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
         raise TicketError(f"{where}: {field} must be a list of strings")
     return value
-
-
-def _override_str_list(fm: dict, key: str, fallback: list[str], where: str) -> list[str]:
-    if key not in fm or fm[key] in (None, ""):
-        return fallback
-    return _str_list(fm[key], where, key)
 
 
 def _flag(value) -> bool:
@@ -248,7 +225,7 @@ def load_breakdown(folder: Path) -> dict:
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
             raise TicketError(f"{where}: write `[[{table}]]` tables, one per {table}")
         for r in rows:
-            for key in ("covers", "after", "references", "notes", "okrs", "invariants", "context"):
+            for key in (*ENTRY_LISTS, "after"):
                 if not isinstance(r.get(key, []), list):
                     raise TicketError(f"{where}: `{key}` must be a list")
             r["id"] = _id(r.get("id"))
@@ -290,7 +267,8 @@ def load_container(folder: Path) -> dict:
     if not path.is_file():
         raise TicketError(f"{folder.name}: no {path.name}")
     where = f"{folder.name}/{path.name}"
-    fm = parse_frontmatter(read_text(path), where)
+    text = read_text(path)
+    fm = parse_frontmatter(text, where)
     kind = fm.get("type")
     if kind not in CONTAINER_TYPES:
         raise TicketError(f"{where}: type {kind!r} is not one of {', '.join(CONTAINER_TYPES)}")
@@ -298,8 +276,10 @@ def load_container(folder: Path) -> dict:
     return {
         "slug": folder.name,
         "type": kind,
+        "document": (text, fm),
         "title": str(fm.get("title", "") or ""),
         "tracker_id": str(fm.get("tracker_id", "") or ""),
+        "assignee": str(fm.get("assignee", "") or ""),
         "status": status,
         "refined": str(fm.get("refined", "")).lower() != "false",
         "covers": _str_list(fm.get("covers"), where, "covers") if "covers" in fm else None,
@@ -310,51 +290,43 @@ def load_container(folder: Path) -> dict:
 
 def file_unknown(text: str) -> str:
     """The `Unknown:` lines of a leaf file's body, as `pull` writes an entry's `unknown` into Notes."""
-    body = COMMENT_RE.sub("", body_of(text))
+    body = visible_body(text)
     return "; ".join(m.group(1).strip() for m in UNKNOWN_RE.finditer(body))
 
 
-def load_folder(folder: Path, problems: list[str], reserved: dict[str, list] | None = None) -> list[dict]:
+def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: dict[str, list]) -> list[dict]:
     """One row per ticket in a folder, in build order: every breakdown entry, joined to its
     leaf file when one exists, then leaf files the breakdown does not list. Plans then set
     the status fields of the rows they join; the ids of plans that join nothing go in `reserved`
     under the folder's name, so `next_id` never gives one out again."""
     where, at = folder.name, shown(folder)
     rows = {}
-    for e in load_breakdown(folder).get("entry", []):
+    for e in breakdown.get("entry", []):
         n, kind = e["id"], e.get("type")
         if kind not in LEAF_TYPES:
             raise TicketError(f"{at}/{BREAKDOWN}: entry {n} type {kind!r} is not one of {', '.join(LEAF_TYPES)}")
         if n in rows:
             raise TicketError(f"{at}/{BREAKDOWN}: two entries with id {n}")
+        lists = {key: [str(v) for v in e.get(key, [])] for key in ENTRY_LISTS}
         rows[n] = {
+            **lists,
+            **{key: str(e.get(key, "")) for key in ENTRY_TEXT},
             "epic": where,
             "id": n,
             "file": None,
             "type": kind,
             "tracker_id": "",
-            "title": str(e.get("title", "")),
             "status": "",
             "tracker_status": "",
             "state": "planned",
             "assignee": "",
             "refined": False,
             "refine": kind == "bug" or _flag(e.get("refine", False)),
-            "description": str(e.get("description", "")),
-            "verify": str(e.get("verify", "")),
-            "unknown": str(e.get("unknown", "")),
-            "references": [str(v) for v in e.get("references", [])],
-            "notes": [str(v) for v in e.get("notes", [])],
-            "risk": str(e.get("risk", "")),
             "hitl": _flag(e.get("hitl", False)),
             "plan_checkpoint": _flag(e.get("plan_checkpoint", False)),
             "done_checkpoint": _flag(e.get("done_checkpoint", False)),
-            "covers": [str(c) for c in e.get("covers", [])],
-            "entry_covers": [str(c) for c in e.get("covers", [])],
+            "entry_covers": lists["covers"],
             "file_covers": None,
-            "okrs": [str(v) for v in e.get("okrs", [])],
-            "invariants": [str(v) for v in e.get("invariants", [])],
-            "context": [str(v) for v in e.get("context", [])],
             "estimate": e.get("estimate", ""),
             "blocked_at": "",
             "blocked_reason": "",
@@ -365,36 +337,24 @@ def load_folder(folder: Path, problems: list[str], reserved: dict[str, list] | N
     seen = {}
     for path in sorted(tickets_dir(folder).glob("*.md")):
         text = read_text(path)
-        fm = parse_frontmatter(text, f"{at}/{path.name}")
+        source = f"{at}/{path.name}"
+        fm = parse_frontmatter(text, source)
         if not fm and text.startswith("---") and NAME_RE.match(path.name):
-            raise TicketError(f"{at}/{path.name}: frontmatter does not close")
+            raise TicketError(f"{source}: frontmatter does not close")
         if fm.get("type") not in LEAF_TYPES:
             if "ticket" in fm:
-                plans.append((path.name, fm))
+                plans.append((path.name, text, fm))
             continue
-        status = _one_of(fm.get("status", ""), STATUSES, f"{at}/{path.name}", "status")
-        tracker_status = _one_of(fm.get("tracker_status", ""), STATES, f"{at}/{path.name}", "tracker_status")
+        status = _one_of(fm.get("status", ""), STATUSES, source, "status")
+        tracker_status = _one_of(fm.get("tracker_status", ""), STATES, source, "tracker_status")
         n = _id(fm.get("id"))
         if n is not None:
             if n in seen:
                 raise TicketError(f"{seen[n]} and {path.name} share the id {n}")
             seen[n] = path.name
-        row = rows.get(n) if n is not None else None
+        row = rows.get(n)
         if row is None:
-            row = {
-                "epic": where,
-                "id": n,
-                "raw_after": [],
-                "entry_after": None,
-                "covers": [],
-                "entry_covers": None,
-                "file_covers": None,
-                "okrs": [],
-                "invariants": [],
-                "context": [],
-                "title": "",
-            }
-            row["refine"] = True
+            row = {"epic": where, "id": n, "entry_covers": None, "entry_after": None, "refine": True}
             if n is None:
                 stray.append(row)
             else:
@@ -402,69 +362,91 @@ def load_folder(folder: Path, problems: list[str], reserved: dict[str, list] | N
         else:
             row["entry_after"] = row["raw_after"]
             row["entry_hitl"] = row["hitl"]
+        covers = [str(c) for c in fm["covers"]] if isinstance(fm.get("covers"), list) else None
         row.update(
-            {
-                "file": path.name,
-                "type": fm.get("type"),
-                "tracker_id": str(fm.get("tracker_id", "") or ""),
-                "title": str(fm.get("title", "") or row["title"]),
-                "status": status,
-                "tracker_status": tracker_status,
-                "state": tracker_status or STATE_OF[status],
-                "assignee": str(fm.get("assignee", "") or ""),
-                "refined": _flag(fm.get("refined", False)),
-                "refine": row["refine"] or fm.get("type") == "bug",
-                "hitl": _flag(fm.get("hitl", False)),
-                "file_covers": [str(c) for c in fm["covers"]] if isinstance(fm.get("covers"), list) else None,
-                "covers": [str(c) for c in fm["covers"]] if isinstance(fm.get("covers"), list) else row["covers"],
-                "okrs": _override_str_list(fm, "okrs", row.get("okrs", []), f"{at}/{path.name}"),
-                "invariants": _override_str_list(fm, "invariants", row.get("invariants", []), f"{at}/{path.name}"),
-                "context": _override_str_list(fm, "context", row.get("context", []), f"{at}/{path.name}"),
-                "estimate": fm.get("estimate", row.get("estimate", "")),
-                "risk": fm["risk"] if isinstance(fm.get("risk"), str) else row.get("risk", ""),
-                "blocked_at": fm.get("blocked_at", ""),
-                "blocked_reason": str(fm.get("blocked_reason", "") or ""),
-                "unknown": file_unknown(text),
-            }
+            file=path.name,
+            document=(text, fm),
+            type=fm["type"],
+            tracker_id=str(fm.get("tracker_id") or ""),
+            title=str(fm.get("title") or row.get("title", "")),
+            status=status,
+            tracker_status=tracker_status,
+            reviewed_build=fm.get("reviewed_build"),
+            assignee=str(fm.get("assignee") or ""),
+            refined=_flag(fm.get("refined")),
+            refine=row["refine"] or fm["type"] == "bug",
+            hitl=_flag(fm.get("hitl")),
+            file_covers=covers,
+            covers=covers if covers is not None else row.get("covers", []),
+            estimate=fm.get("estimate", row.get("estimate", "")),
+            risk=fm["risk"] if isinstance(fm.get("risk"), str) else row.get("risk", ""),
+            blocked_at=fm.get("blocked_at", ""),
+            blocked_reason=str(fm.get("blocked_reason") or ""),
+            unknown=file_unknown(text),
+            raw_after=_list(fm.get("after"), source),
         )
-        row["raw_after"] = _list(fm.get("after", []), f"{at}/{path.name}")
+        for key in ("okrs", "invariants", "context"):
+            row[key] = _str_list(fm.get(key), source, key, row.get(key))
     out = list(rows.values()) + [unlisted[n] for n in sorted(unlisted, key=lambda n: (isinstance(n, str), n))] + stray
-    orphans = join_plans(out, plans, at, problems)
-    if reserved is not None:
-        reserved[where] = orphans
+    reserved[where] = join_plans(out, plans, at, problems)
+    for row in out:
+        if row["file"] or row.get("plan"):
+            row["state"] = board_state(row)
     return out
 
 
-def join_plans(rows: list[dict], plans: list[tuple[str, dict]], where: str, problems: list[str]) -> list:
+def board_state(row: dict) -> str:
+    """Use the same readiness rules for a leaf and its joined result."""
+    local = STATE_OF[row["status"]]
+    if connection["store"] == "repo":
+        return local
+    tracker = row["tracker_status"]
+    if not tracker:
+        return "in-progress" if local in ("review", "done") else local
+    if tracker == "review" and row.get("plan"):
+        if row["status"] in ("draft", "ready-for-dev", "in-progress", "blocked", "in-review"):
+            return "in-progress"
+        if row.get("build_id") and row["build_id"] != row.get("reviewed_build"):
+            return "in-progress"
+    return tracker
+
+
+def join_plans(rows: list[dict], plans: list[tuple[str, str, dict]], where: str, problems: list[str]) -> list:
     """Set each plan's status fields on the one row its `ticket` names; a bad plan is a problem, not an error.
     Returns the ids of plans that name no row: a plan left behind when its entry was deleted still holds
     that id, and a new entry given it would read the old plan's status as its own."""
+    if not plans:
+        return []
+    by_id = {r["id"]: r for r in rows if r["id"] is not None}
+    by_stem = {r["file"][:-3]: r for r in rows if r["file"]}
     orphans = []
-    for name, fm in plans:
-        ticket = fm["ticket"]
-        row = None
-        if _id(ticket) is not None:
-            ticket = _id(ticket)
-            row = next((r for r in rows if r["id"] == ticket), None)
-        if row is None and isinstance(ticket, str) and ticket:
-            row = next((r for r in rows if r["file"] == f"{ticket}.md"), None)
+    for name, text, fm in plans:
+        number = _id(fm["ticket"])
+        ticket = number if number is not None else fm["ticket"]
+        row = by_id.get(number)
+        if row is None and isinstance(ticket, str):
+            row = by_stem.get(ticket)
         if row is None:
-            problems.append(f"{where}/{name}: ticket {ticket!r} names no entry or leaf file in {where}; skipped")
-            if _id(ticket) is not None:
-                orphans.append(ticket)
+            problems.append(
+                f"{where}/{name}: ticket {ticket!r} names no entry or leaf file in {where}; skipped. "
+                "Set ticket to the local entry ID or file stem."
+            )
+            if number is not None:
+                orphans.append(number)
             continue
         if "plan" in row:
             raise TicketError(f"{where}/{row['plan']} and {name} are both plans for ticket {ticket!r}")
         fields = {k: str(fm.get(k, "") or "") for k in PLAN_FIELDS}
-        if "assignee" not in fm:
-            # A tracker's assignee is mirrored into the leaf file; the builds' plans carry no assignee.
+        if "assignee" not in fm or (connection["store"] != "repo" and row["tracker_id"]):
             fields["assignee"] = row.get("assignee", "")
         try:
             _one_of(fields["status"], STATUSES, f"{where}/{name}", "status")
         except TicketError as e:
             problems.append(f"{e}; the ticket reads as blocked until the plan is fixed")
             fields.update(status="blocked", blocked_reason=f"{name} has an unknown status {fields['status']!r}")
-        row.update({"plan": name, "state": row["tracker_status"] or STATE_OF[fields["status"]], **fields})
+        row.update(plan=name, plan_document=(text, fm), **fields)
+        if row["status"] == "built":
+            row["build_id"] = fm.get("build_id")
     return orphans
 
 
@@ -501,42 +483,59 @@ def initiative_folders(parent: Path) -> list[Path]:
     return sorted(d for d in td.glob("initiative-*") if _child_container_target(d) is not None)
 
 
-def load_tree(folder: Path, *, validate_root: bool = False) -> dict:
-    """The folder asked about plus every epic its tickets can name."""
-    if validate_root and is_container(folder):
-        root = load_container(folder)
-    else:
-        rtype = _root_type(folder)
-        root = load_container(folder) if rtype == "program" else None
+def _safe_frontmatter(path: Path) -> dict:
+    try:
+        return parse_frontmatter(read_text(path), path.name)
+    except (OSError, UnicodeDecodeError, TicketError):
+        return {}
+
+
+def read_header(folder: Path, *, strict: bool = True) -> tuple[dict | None, dict]:
+    """Read a folder's own ticket and breakdown. Leaf commands tolerate older untyped initiatives."""
     breakdown = load_breakdown(folder)
-    if root and root["type"] == "program" and ("epic" in breakdown or "entry" in breakdown):
-        raise TicketError(f"{shown(folder)}/{BREAKDOWN}: a program holds initiatives, not epics or entries")
-    children = breakdown.get("initiative")
-    is_prog = bool(root and root["type"] == "program")
-    if is_prog or children is not None:
-        slugs = [c["slug"] for c in (children or [])]
+    root = None
+    if is_container(folder):
+        if strict or "initiative" in breakdown or folder.name.startswith("program-"):
+            root = load_container(folder)
+        elif _safe_frontmatter(folder / f"{folder.name}.md").get("type") == "program":
+            root = load_container(folder)
+    return root, breakdown
+
+
+def is_parent(folder: Path, root: dict | None, breakdown: dict) -> bool:
+    if root and root["type"] == "program":
+        if "epic" in breakdown or "entry" in breakdown:
+            raise TicketError(f"{shown(folder)}/{BREAKDOWN}: a program holds initiatives, not epics or entries")
+        return True
+    return "initiative" in breakdown
+
+
+def load_tree(folder: Path, *, header: tuple | None = None) -> dict:
+    """The folder asked about plus every epic its tickets can name."""
+    root, breakdown = header or read_header(folder, strict=False)
+    if is_parent(folder, root, breakdown):
+        slugs = [c["slug"] for c in breakdown.get("initiative", [])]
         slugs += [d.name for d in initiative_folders(folder) if d.name not in slugs]
-        if not is_prog:
-            raise TicketError(
-                f"{folder.name}: a parent initiative holds initiatives; name one of them: {', '.join(slugs)}"
-            )
-        if slugs:
-            raise TicketError(f"{folder.name}: a program holds initiatives; name one of them: {', '.join(slugs)}")
-        raise TicketError(f"{folder.name}: a program holds initiatives")
+        kind = "program" if root and root["type"] == "program" else "parent initiative"
+        hint = f"; name one of them: {', '.join(slugs)}" if slugs else ""
+        raise TicketError(f"{folder.name}: a {kind} holds initiatives{hint}")
     epics = epic_folders(folder)
-    holder = folder.parent.parent if folder.parent.name == TICKETS else None
+    scope, initiative = folder.name, None
     if epics or "epic" in breakdown:
-        scope, initiative, folders = None, folder, None
-    elif holder is not None and folder in epic_folders(holder):
-        scope, initiative, folders = folder.name, holder, epic_folders(holder)
-        epics = folders
-    else:
-        scope, initiative, folders = folder.name, None, [folder]
-    listed = load_breakdown(initiative).get("epic", []) if initiative else []
-    order = [e.get("slug") for e in listed]
-    epics.sort(key=lambda d: (order.index(d.name) if d.name in order else len(order), d.name))
-    if folders is None:
-        folders = [*epics, folder]
+        scope, initiative = None, folder
+    elif folder.parent.name == TICKETS:
+        holder = folder.parent.parent
+        siblings = epic_folders(holder)
+        if folder in siblings:
+            initiative, epics = holder, siblings
+    # A single epic can depend on a sibling. Resolve against the whole initiative but report only its scope.
+    listed = []
+    if initiative:
+        parent_breakdown = breakdown if initiative == folder else load_breakdown(initiative)
+        listed = parent_breakdown.get("epic", [])
+    order = {e["slug"]: i for i, e in enumerate(listed)}
+    epics.sort(key=lambda d: (order.get(d.name, len(order)), d.name))
+    folders = epics if folder in epics else [*epics, folder]
     epic_ids = {}
     for e in listed:
         if e["id"] in epic_ids.values():
@@ -544,9 +543,10 @@ def load_tree(folder: Path, *, validate_root: bool = False) -> dict:
         if e["slug"] in epic_ids:
             raise TicketError(f"{shown(initiative)}/{BREAKDOWN}: two epics with slug {e['slug']}")
         epic_ids[e["slug"]] = e["id"]
-    problems: list[str] = []
+    problems = {f.name: [] for f in folders}
     reserved: dict[str, list] = {}
-    tickets = [t for f in folders for t in load_folder(f, problems, reserved)]
+    breakdowns = {f.name: breakdown if f == folder else load_breakdown(f) for f in folders}
+    tickets = [t for f in folders for t in load_folder(f, breakdowns[f.name], problems[f.name], reserved)]
     for t in tickets:
         t["key"] = f"{t['epic']}/{t['id']}" if t["id"] is not None else f"{t['epic']}/{t['file']}"
     tree = {
@@ -555,13 +555,15 @@ def load_tree(folder: Path, *, validate_root: bool = False) -> dict:
         "initiative": initiative,
         "folders": {f.name: f for f in folders},
         "epic_ids": epic_ids,
-        "containers": {f.name: load_container(f) for f in epics},
+        "listed": listed,
+        "floors": {slug: data.get("next_id", 0) for slug, data in breakdowns.items()},
+        "containers": {f.name: root if f == folder and root else load_container(f) for f in epics},
         "tickets": tickets,
-        "problems": problems,
+        "problems": [p for group in problems.values() for p in group],
+        "folder_problems": problems,
         "reserved_ids": reserved,
     }
     _resolve(tree)
-    _check_cycles(tickets, tree["containers"])
     return tree
 
 
@@ -569,39 +571,33 @@ def _resolve(tree: dict) -> None:
     tickets, containers = tree["tickets"], tree["containers"]
     by_key = {t["key"]: t for t in tickets}
     slugs = {i: slug for slug, i in tree["epic_ids"].items()}
-    ids = {c["tracker_id"]: slug for slug, c in containers.items() if c["tracker_id"]}
-    ids.update({t["tracker_id"]: t["key"] for t in tickets if t["tracker_id"]})
-    owners: dict[str, list[str]] = {}
-    carriers = [(s, c["tracker_id"]) for s, c in containers.items()] + [(t["key"], t["tracker_id"]) for t in tickets]
-    for key, tid in carriers:
-        if tid:
-            owners.setdefault(tid.lower(), []).append(key)
-    for tid, keys in owners.items():
-        if len(keys) > 1:
-            raise TicketError(f"tracker_id {tid!r} is on more than one ticket: {', '.join(keys)}")
+    ids = {}
+    for key, row in (*containers.items(), *by_key.items()):
+        tid = row["tracker_id"].lower()
+        if not tid:
+            continue
+        if tid in ids:
+            raise TicketError(f"tracker_id {tid!r} is on more than one ticket: {ids[tid]}, {key}")
+        ids[tid] = key
+    tree["tracked"] = {tid: by_key[key] for tid, key in ids.items() if key in by_key}
 
-    def sibling(t, ref, where):
-        """A bare number is always a sibling's id and a quoted one never is; an id with a letter is one when a
-        sibling has it."""
-        mates = [o for o in tickets if o["epic"] == t["epic"]]
-        if isinstance(ref, int) and not isinstance(ref, bool):
-            hit = next((o for o in mates if o["id"] == ref), None)
-            if hit is None:
-                raise TicketError(f"{where}: after {ref!r} names no entry in {t['epic']}")
-            return hit["key"]
-        for o in mates:
-            if isinstance(o["id"], str) and o["id"] == ref:
-                return o["key"]
-        for o in mates:
-            if o["file"] and ref in (o["file"], o["file"][:-3]):
-                return o["key"]
-        return None
+    # Numeric sibling IDs stay integers. A quoted number is a tracker ID.
+    siblings = {}
+    for t in tickets:
+        if t["id"] is not None:
+            siblings[t["epic"], t["id"]] = t["key"]
+        if name := t["file"]:
+            siblings[t["epic"], name] = siblings[t["epic"], name[:-3]] = t["key"]
 
     def resolve(t, refs, where):
         keys = []
         for ref in refs:
             text = str(ref)
-            key = sibling(t, ref, where) if "id" in t else None
+            key = None
+            if "id" in t and type(ref) in (int, str):
+                key = siblings.get((t["epic"], ref))
+                if key is None and isinstance(ref, int):
+                    raise TicketError(f"{where}: after {ref!r} names no entry in {t['epic']}")
             m = CROSS_RE.match(text)
             slug = slugs.get(_id(m.group(1))) if m else None
             if key is None and slug:
@@ -618,7 +614,7 @@ def _resolve(tree: dict) -> None:
                     raise TicketError(f"{where}: after {ref!r} names no epic in this initiative")
                 key = text
             if key is None:
-                key = ids.get(text)
+                key = ids.get(text.lower())
             if key is None and m:
                 raise TicketError(f"{where}: after {ref!r} names no epic id in this initiative's {BREAKDOWN}")
             if key is None and NAME_RE.match(text if text.endswith(".md") else f"{text}.md"):
@@ -632,12 +628,19 @@ def _resolve(tree: dict) -> None:
                 keys.append(key)
         return keys
 
+    graph = {}
+    for slug, c in containers.items():
+        c["after"] = resolve({"epic": slug}, c.pop("raw_after"), f"{slug}.md")
+        graph[slug] = list(c["after"])
     at = {name: shown(f) for name, f in tree["folders"].items()}
     for t in tickets:
         where = f"{at[t['epic']]}/{t['file']}" if t["file"] else f"{at[t['epic']]}/{BREAKDOWN} entry {t['id']}"
         t["after"] = resolve(t, t.pop("raw_after"), where)
         planned = t.pop("entry_after")
-        t["gated_by"] = []
+        t["gated_by"] = containers.get(t["epic"], {}).get("after", [])
+        graph[t["key"]] = t["after"] + t["gated_by"]
+        if t["epic"] in containers:
+            graph[t["epic"]].append(t["key"])
         entry_hitl = t.pop("entry_hitl", None)
         t["drift"] = {}
         if planned is not None:
@@ -646,44 +649,18 @@ def _resolve(tree: dict) -> None:
                 t["drift"]["after"] = {"file": t["after"], "entry": entry_after}
             if entry_hitl != t["hitl"]:
                 t["drift"]["hitl"] = {"file": t["hitl"], "entry": entry_hitl}
-    for slug, c in containers.items():
-        gates = resolve({"epic": slug}, c.pop("raw_after"), f"{slug}.md")
-        c["after"] = gates
-        for t in tickets:
-            if t["epic"] == slug:
-                t["gated_by"] = gates
+    tree["order"] = dependency_order(graph)
 
 
-def _check_cycles(tickets: list[dict], containers: dict) -> None:
-    sys.setrecursionlimit(max(1000, 3 * len(tickets) + 100))
-    graph = {t["key"]: t["after"] + t["gated_by"] for t in tickets}
-    members = {}
-    for t in tickets:
-        members.setdefault(t["epic"], []).append(t["key"])
-    for slug, c in containers.items():
-        members.setdefault(slug, []).extend(c["after"])
-    state = {}
-
-    def visit(node, path):
-        if state.get(node) == "done":
-            return
-        if state.get(node) == "active":
-            raise TicketError("cycle through " + " -> ".join(path + [node]))
-        state[node] = "active"
-        for b in graph.get(node, members.get(node, [])):
-            visit(b, path + [node])
-        state[node] = "done"
-
-    for node in graph:
-        visit(node, [])
+def dependency_order(graph: dict) -> list[str]:
+    """Sort prerequisites first. Report a cycle in the same direction as the authored after links."""
+    try:
+        return list(TopologicalSorter(graph).static_order())
+    except CycleError as exc:
+        raise TicketError("cycle through " + " -> ".join(reversed(exc.args[1]))) from None
 
 
 # ---------------------------------------------------------------- views
-
-
-def done_keys(tree: dict) -> set:
-    done = {t["key"] for t in tree["tickets"] if t["state"] == "done"}
-    return done | {slug for slug, c in tree["containers"].items() if c["status"] == "done"}
 
 
 def in_scope(tree: dict) -> list[dict]:
@@ -691,16 +668,18 @@ def in_scope(tree: dict) -> list[dict]:
 
 
 def classify(tree: dict) -> dict:
-    done = done_keys(tree)
-    # A ticket in review meets an `after`; an epic gate still waits for the epic to be done.
-    met = done | {t["key"] for t in tree["tickets"] if t["state"] == "review"}
+    blocked = {t["key"] for t in tree["tickets"] if t["status"] == "blocked" or t["blocked_at"]}
+    # Epic gates require completion. Ticket dependencies also accept review.
+    done = {t["key"] for t in tree["tickets"] if t["state"] == "done"} - blocked
+    done.update(slug for slug, c in tree["containers"].items() if c["status"] == "done")
+    met = done | {t["key"] for t in tree["tickets"] if t["state"] == "review" and t["key"] not in blocked}
     groups = {"ready_to_refine": [], "ready_to_start": [], "in_progress": [], "blocked": []}
     for t in in_scope(tree):
         s = t["state"]
-        if s in ("done", "dropped"):
+        if s == "dropped" or t["key"] in done:
             continue
         unmet = [b for b in t["after"] if b not in met] + [b for b in t["gated_by"] if b not in done]
-        if t["status"] == "blocked" or t["blocked_at"]:
+        if t["key"] in blocked:
             t["waiting_on"] = unmet
             groups["blocked"].append(t)
         elif s in ("in-progress", "review"):
@@ -719,27 +698,22 @@ def classify(tree: dict) -> dict:
 
 def longest_remaining_chain(tree: dict) -> list[str]:
     remaining = {t["key"]: t for t in tree["tickets"] if t["state"] not in ("done", "dropped")}
-    memo = {}
+    depth, previous = {}, {}
+    for key in tree["order"]:
+        if key not in remaining:
+            continue
+        t = remaining[key]
+        candidates = (k for k in t["after"] + t["gated_by"] if k in depth)
+        previous[key] = max(candidates, key=depth.get, default=None)
+        depth[key] = depth.get(previous[key], 0) + 1
 
-    def chain(k):
-        if k in memo:
-            return memo[k]
-        best = []
-        for b in remaining[k]["after"] + remaining[k]["gated_by"]:
-            if b in remaining:
-                c = chain(b)
-                if len(c) > len(best):
-                    best = c
-        memo[k] = best + [k]
-        return memo[k]
-
-    longest = []
-    for t in in_scope(tree):
-        if t["key"] in remaining:
-            c = chain(t["key"])
-            if len(c) > len(longest):
-                longest = c
-    return [ref(k, None, tree) for k in longest]
+    ends = (t["key"] for t in in_scope(tree) if t["key"] in remaining)
+    end = max(ends, key=depth.get, default=None)
+    chain = []
+    while end is not None:
+        chain.append(ref(end, None, tree))
+        end = previous[end]
+    return chain[::-1]
 
 
 def ref(key: str, epic: str | None, tree: dict) -> str | int:
@@ -760,7 +734,7 @@ def declared_after(tree: dict) -> dict:
     """Each epic the initiative's `tickets.toml` lists, in build order, with its `after` as `[{epic, needs}]`."""
     if not tree["initiative"]:
         return {}
-    listed = load_breakdown(tree["initiative"]).get("epic", [])
+    listed = tree["listed"]
     slugs = [e["slug"] for e in listed]
     by_id = {i: slug for slug, i in tree["epic_ids"].items()}
     out = {}
@@ -792,12 +766,12 @@ def unpinned_after(tree: dict, declared: dict) -> list[dict]:
 def cross_epic_after(tree: dict, declared: dict) -> dict:
     """`undeclared_after`: an entry's `after` into an epic its epic does not declare. `order_conflict`: an epic
     that waits, declared or through its tickets, on an epic later in the initiative's build order."""
-    order = list(declared)
+    order = {slug: i for i, slug in enumerate(declared)}
     undeclared, conflicts = [], []
 
     def conflict(epic, needed):
         pair = {"epic": epic, "after": needed}
-        if order.index(needed) > order.index(epic) and pair not in conflicts and tree["scope"] in (None, epic):
+        if order[needed] > order[epic] and pair not in conflicts and tree["scope"] in (None, epic):
             conflicts.append(pair)
 
     for slug, edges in declared.items():
@@ -878,463 +852,80 @@ def public(t: dict, tree: dict, blocks: dict | None = None) -> dict:
 # ---------------------------------------------------------------- store
 
 
-def is_path(value: str) -> bool:
-    """Whether an argument names an existing file or folder; a note or reason too long for a path does not."""
-    try:
-        return Path(value).exists()
-    except (OSError, ValueError):
-        return False
+def core_scripts() -> Path:
+    """Use the core shipped alongside this script, independent of the tickets being read."""
+    base = Path(__file__).resolve().parents[2]
+    if base.name == "_bmad":  # _bmad/method/scripts/
+        return base / "scripts"
+    if base.name == "method" and base.parent.name == "skills":  # source checkout
+        base = base.parent / "core-tools"
+    return base / "bmad" / "scripts"  # adjacent skill installs
 
 
-def load_shared(args) -> None:
-    """Load the frontmatter module: prefer the vendored sibling beside this script, else the project's
-    `_bmad/scripts/frontmatter.py` (after verifying a project root exists)."""
-    global frontmatter
-    include_workspace = not getattr(args, "no_workspace", False)
-    if args.project_root:
-        root = Path(args.project_root).resolve()
-    else:
-        given = [Path(v).resolve() for v in vars(args).values() if isinstance(v, str) and is_path(v)]
-        root = next(
-            filter(None, (find_project_root(p, include_workspace=include_workspace) for p in [*given, Path.cwd()])),
-            None,
-        )
-    if root is None:
-        raise TicketError("no project root found: no _bmad/ at or above the working directory; pass --project-root")
-    sibling = Path(__file__).with_name("frontmatter.py")
-    if sibling.is_file():
-        path = sibling
-    else:
-        roots = find_bmad_roots(root, include_workspace=include_workspace) or (root,)
-        path = next(
-            (
-                r / "_bmad" / "scripts" / "frontmatter.py"
-                for r in reversed(roots)
-                if (r / "_bmad" / "scripts" / "frontmatter.py").is_file()
-            ),
-            None,
-        )
-    if path is None:
-        raise TicketError(
-            f"{root / '_bmad' / 'scripts' / 'frontmatter.py'} is missing. Run bmad setup for this project."
-        )
-    spec = importlib.util.spec_from_file_location("bmad_frontmatter", path)
-    frontmatter = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(frontmatter)
+def load_helper(path: Path):
+    if not path.is_file():
+        raise TicketError(f"{path} is missing. Run bmad setup for this project.")
+    spec = importlib.util.spec_from_file_location(f"bmad_{path.stem}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def _safe_exists(path: Path) -> bool:
-    try:
-        return path.exists()
-    except OSError:
-        return False
-
-
-def _safe_is_dir(path: Path) -> bool:
-    try:
-        return path.is_dir()
-    except OSError:
-        return False
-
-
-def _safe_is_file(path: Path) -> bool:
-    try:
-        return path.is_file()
-    except OSError:
-        return False
-
-
-def _safe_is_symlink(path: Path) -> bool:
-    try:
-        return path.is_symlink()
-    except OSError:
-        return False
-
-
-def _safe_resolve(path: Path) -> Path | None:
-    try:
-        return path.resolve()
-    except OSError:
-        return None
-
-
-def _first_nonempty_line(path: Path) -> str | None:
-    try:
-        text = path.read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeError):
-        return None
-    return next((line.strip() for line in text.splitlines() if line.strip()), "")
-
-
-def _find_worktree_roots(start: Path) -> tuple[Path, Path] | None:
-    current = _safe_resolve(start)
-    if current is None:
-        return None
-    if _safe_is_file(current):
-        current = current.parent
-    for candidate in (current, *current.parents):
-        git_entry = candidate / ".git"
-        if _safe_is_dir(git_entry):
-            return None
-        if not _safe_is_file(git_entry):
-            continue
-        first_line = _first_nonempty_line(git_entry)
-        if not first_line or not first_line.startswith("gitdir:"):
-            continue
-        raw_gitdir = first_line[len("gitdir:") :].strip()
-        if not raw_gitdir:
-            continue
-        gitdir_candidate = Path(raw_gitdir)
-        if not gitdir_candidate.is_absolute():
-            gitdir_candidate = candidate / gitdir_candidate
-        gitdir = _safe_resolve(gitdir_candidate)
-        if gitdir is None:
-            continue
-        commondir_file = gitdir / "commondir"
-        if not _safe_is_file(commondir_file):
-            continue
-        raw_common = _first_nonempty_line(commondir_file)
-        if not raw_common:
-            continue
-        common_candidate = Path(raw_common)
-        if not common_candidate.is_absolute():
-            common_candidate = gitdir / common_candidate
-        common = _safe_resolve(common_candidate)
-        if common is None or not _safe_is_dir(common):
-            continue
-        return candidate, common.parent
-    return None
-
-
-def _find_worktree_main_root(start: Path) -> Path | None:
-    roots = _find_worktree_roots(start)
-    return roots[1] if roots is not None else None
-
-
-def _extract_project_relative(raw: str) -> str | None:
-    cleaned = raw.strip()
-    if not cleaned or "\n" in cleaned or "\r" in cleaned or "\x00" in cleaned or cleaned.startswith("~"):
-        return None
-    if cleaned.startswith("{project-root}"):
-        rest = cleaned[len("{project-root}") :]
-        if not rest:
-            return None
-        if rest[0] == "/" or (os.sep != "/" and rest[0] == os.sep):
-            rel = rest[1:]
-            if not rel or "{project-root}" in rel or Path(rel).is_absolute():
-                return None
-            return rel
-        return None
-    if "{project-root}" in cleaned or Path(cleaned).is_absolute():
-        return None
-    return cleaned
-
-
-def _resolve_worktree_path_fallback(raw: str, project_root: Path) -> Path | None:
-    rel = _extract_project_relative(raw)
-    if not rel:
-        return None
-    resolved_root = _safe_resolve(project_root)
-    if resolved_root is None:
-        return None
-    try:
-        primary = Path(os.path.realpath(resolved_root / rel))
-    except OSError:
-        primary = Path(os.path.normpath(str(resolved_root / rel)))
-    if primary.is_relative_to(resolved_root) or _safe_exists(primary):
-        return None
-    roots = _find_worktree_roots(resolved_root)
-    if roots is None:
-        return None
-    worktree_root, main_root = roots
-    try:
-        rel_sub = resolved_root.relative_to(worktree_root)
-    except ValueError:
-        return None
-    counterpart = main_root / rel_sub if rel_sub.parts else main_root
-    if counterpart == resolved_root:
-        return None
-    fallback = Path(os.path.normpath(str(counterpart / rel)))
-    return fallback if _safe_exists(fallback) else None
-
-
-def _logical_git_config_lines(text: str) -> list[str]:
-    """Join backslash-continued git-config lines while keeping `#`/`;` comments unjoined."""
-    logical: list[str] = []
-    pending: list[str] = []
-    in_quotes = False
-    for raw_line in text.splitlines():
-        line = raw_line[:-1] if raw_line.endswith("\r") else raw_line
-        in_comment = False
-        escaped_eol = False
-        i = 0
-        n = len(line)
-        while i < n:
-            ch = line[i]
-            if in_quotes:
-                if ch == "\\":
-                    if i + 1 < n:
-                        i += 2
-                        continue
-                    escaped_eol = True
-                    break
-                if ch == '"':
-                    in_quotes = False
-                i += 1
-                continue
-            if ch in ("#", ";"):
-                in_comment = True
-                break
-            if ch == '"':
-                in_quotes = True
-                i += 1
-                continue
-            if ch == "\\":
-                if i + 1 < n:
-                    i += 2
-                    continue
-                escaped_eol = True
-                break
-            i += 1
-        if escaped_eol and not in_comment:
-            pending.append(line[:-1])
-            continue
-        pending.append(line)
-        logical.append("".join(pending))
-        pending.clear()
-        in_quotes = False
-    if pending:
-        logical.append("".join(pending))
-    return logical
-
-
-def _strip_git_config_inline_comment_and_unquote(raw: str) -> str:
-    """Decode a git-config value, preserving quoted spaces and escapes in/outside quotes."""
-    out: list[str] = []
-    escapes = {"n": "\n", "t": "\t", "b": "\b"}
-    in_quotes = False
-    seen_content = False
-    last_significant = 0
-    i = 0
-    n = len(raw)
-    while i < n:
-        ch = raw[i]
-        if in_quotes:
-            if ch == "\\" and i + 1 < n:
-                nxt = raw[i + 1]
-                out.append(escapes.get(nxt, nxt))
-                i += 2
-            elif ch == '"':
-                in_quotes = False
-                i += 1
-            else:
-                out.append(ch)
-                i += 1
-            seen_content = True
-            last_significant = len(out)
-            continue
-        if ch in ("#", ";"):
-            break
-        if ch == '"':
-            in_quotes = True
-            seen_content = True
-            i += 1
-            continue
-        if ch == "\\" and i + 1 < n:
-            nxt = raw[i + 1]
-            out.append(escapes.get(nxt, nxt))
-            seen_content = True
-            last_significant = len(out)
-            i += 2
-            continue
-        if ch in (" ", "\t"):
-            if seen_content:
-                out.append(ch)
-            i += 1
-            continue
-        out.append(ch)
-        seen_content = True
-        last_significant = len(out)
-        i += 1
-    return "".join(out[:last_significant])
-
-
-def _read_raw_git_config_bmad_workspace(config_path: Path, section: str = "bmad", key: str = "workspace") -> str | None:
-    if not _safe_is_file(config_path):
-        return None
-    try:
-        text = config_path.read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeError):
-        return None
-    in_bmad = False
-    found: str | None = None
-    for raw_line in _logical_git_config_lines(text):
-        stripped = raw_line.strip()
-        if not stripped or stripped[0] in ("#", ";"):
-            continue
-        if stripped.startswith("["):
-            end = stripped.find("]")
-            if end == -1:
-                in_bmad = False
-                continue
-            in_bmad = stripped[1:end].strip().lower() == section
-            remainder = stripped[end + 1 :].strip()
-            if not remainder or remainder[0] in ("#", ";"):
-                continue
-            stripped = remainder
-        if not in_bmad:
-            continue
-        if "=" in stripped:
-            key_part, val_part = stripped.split("=", 1)
-            if key_part.strip().lower() != key:
-                continue
-            found = _strip_git_config_inline_comment_and_unquote(val_part)
-            continue
-        bare_key = stripped.split("#", 1)[0].split(";", 1)[0].strip().lower()
-        if bare_key == key:
-            found = ""
-    return found
-
-
-def _find_git_common_dir(start: Path) -> tuple[Path, Path] | None:
-    current = _safe_resolve(start)
-    if current is None:
-        return None
-    if _safe_is_file(current):
-        current = current.parent
-    for candidate in (current, *current.parents):
-        git_entry = candidate / ".git"
-        if _safe_is_dir(git_entry):
-            resolved_git = _safe_resolve(git_entry)
-            return (candidate, resolved_git) if resolved_git is not None else None
-        if not _safe_is_file(git_entry):
-            continue
-        first_line = _first_nonempty_line(git_entry)
-        if not first_line or not first_line.startswith("gitdir:"):
-            continue
-        raw_gitdir = first_line[len("gitdir:") :].strip()
-        if not raw_gitdir:
-            continue
-        gitdir_candidate = Path(raw_gitdir)
-        if not gitdir_candidate.is_absolute():
-            gitdir_candidate = candidate / gitdir_candidate
-        gitdir = _safe_resolve(gitdir_candidate)
-        if gitdir is None:
-            continue
-        commondir_file = gitdir / "commondir"
-        if _safe_is_file(commondir_file):
-            raw_common = _first_nonempty_line(commondir_file)
-            if not raw_common:
-                continue
-            common_candidate = Path(raw_common)
-            if not common_candidate.is_absolute():
-                common_candidate = gitdir / common_candidate
-            common = _safe_resolve(common_candidate)
-            if common is not None and _safe_is_dir(common):
-                return candidate, common
-            continue
-        if _read_raw_git_config_bmad_workspace(gitdir / "config") is not None:
-            return candidate, gitdir
-    return None
-
-
-def _find_linked_workspace_root(start: Path) -> Path | None:
-    git_info = _find_git_common_dir(start)
-    if git_info is None:
-        return None
-    _repo_root, common_git_dir = git_info
-    raw = _read_raw_git_config_bmad_workspace(common_git_dir / "config")
-    if not raw or "\x00" in raw or "\n" in raw or "\r" in raw:
-        return None
-    candidate = Path(raw)
-    if not candidate.is_absolute():
-        candidate = common_git_dir.parent / candidate
-    resolved = _safe_resolve(candidate)
-    if resolved is None or not _safe_is_dir(resolved):
-        return None
-    if resolved.name == "_bmad":
-        ws_root = resolved.parent
-        bmad_dir = resolved
-    else:
-        ws_root = resolved
-        bmad_dir = ws_root / "_bmad"
-    if not _safe_is_dir(bmad_dir):
-        return None
-    return _safe_resolve(ws_root) or ws_root
-
-
-def _find_git_repo_root(start: Path) -> Path | None:
-    current = _safe_resolve(start)
-    if current is None:
-        return None
-    if _safe_is_file(current):
-        current = current.parent
-    for candidate in (current, *current.parents):
-        git_entry = candidate / ".git"
-        if _safe_exists(git_entry) or _safe_is_symlink(git_entry):
-            return candidate
-    return None
+@cache
+def core_config():
+    return load_helper(core_scripts() / "config_utils.py")
 
 
 def find_project_root(start: Path, *, include_workspace: bool = True) -> Path | None:
-    current = _safe_resolve(start)
-    if current is None:
-        return None
-    if _safe_is_file(current):
-        current = current.parent
-    roots = _find_worktree_roots(current)
-    stop_at = (roots[0] if roots is not None else _find_git_repo_root(current)) if not include_workspace else None
-    for p in (current, *current.parents):
-        if _safe_is_dir(p / "_bmad"):
-            return p
-        if stop_at is not None and p == stop_at:
-            break
-    if roots is not None:
-        wt_root, main_root = roots
-        try:
-            rel_sub = current.relative_to(wt_root)
-        except ValueError:
-            rel_sub = Path()
-        search_start = (main_root / rel_sub) if rel_sub.parts else main_root
-        for p in (search_start, *search_start.parents):
-            if _safe_is_dir(p / "_bmad"):
-                return p
-            if not include_workspace and p == main_root:
-                break
-    return _find_linked_workspace_root(current) if include_workspace else None
+    return core_config().find_project_root(start, include_workspace=include_workspace)
 
 
-def _holds_checkout(main_root: Path) -> bool:
-    """True when `main_root` is a repository's own working tree, not the folder holding a bare repository."""
-    git_dir = main_root / ".git"
-    bare = _read_raw_git_config_bmad_workspace(git_dir / "config", "core", "bare")
-    return _safe_is_dir(git_dir) and (bare is None or bare.lower() not in ("", "true", "yes", "on", "1"))
+def find_bmad_roots(start: Path, *, include_workspace: bool = True) -> tuple[Path, ...]:
+    return core_config().find_bmad_roots(start, include_workspace=include_workspace)
 
 
-def _worktree_counterpart_root(resolved_root: Path) -> Path | None:
-    roots = _find_worktree_roots(resolved_root)
-    if roots is None:
-        return None
-    worktree_root, main_root = roots
-    try:
-        rel_sub = resolved_root.relative_to(worktree_root)
-    except ValueError:
-        return None
-    counterpart = main_root / rel_sub if rel_sub.parts else main_root
-    return None if counterpart == resolved_root else counterpart
+def resolve_source(args) -> Path:
+    """Resolve the ticket path before choosing the project that governs it."""
+    given = args.src if args.func == cmd_move else args.dir
+    args.body_path = None
+    if args.func == cmd_body:
+        # A concurrent move must not switch a reference to a file after locking.
+        path = Path(args.ref)
+        if path.suffix == ".md" and path.is_file() and (given is None or len(path.parts) > 1):
+            args.body_path = path.resolve()
+
+    explicit = args.project_root
+    workspace = not getattr(args, "no_workspace", False)
+    root = Path(explicit).resolve() if explicit else find_project_root(Path.cwd(), include_workspace=workspace)
+    if not root and (args.body_path or given):
+        root = find_project_root(args.body_path or Path(given), include_workspace=workspace)
+    if not root:
+        raise TicketError("no project root found: no _bmad/ at or above the working directory; pass --project-root")
+    args.project_root = root
+    source = args.body_path or locate_dir(args, given)
+    if (args.body_path or given) and not explicit:
+        target = find_project_root(source, include_workspace=workspace)
+        if target and target != root:
+            shared = target in root.parents and source.is_relative_to(
+                tickets_root(root, include_workspace=workspace).resolve()
+            )
+            if not shared:
+                args.project_root = target
+    return source
 
 
-def _load_optional_toml(path: Path) -> dict:
-    if not _safe_is_file(path):
-        return {}
-    try:
-        parsed = tomllib.loads(path.read_text(encoding="utf-8-sig"))
-        return parsed if isinstance(parsed, dict) else {}
-    except (OSError, UnicodeError, tomllib.TOMLDecodeError):
-        return {}
+def load_shared(args) -> set[Path]:
+    """Use the same project for path resolution and the tracker connection."""
+    global frontmatter, connection
+    stores = command_stores(args)
+    sibling = Path(__file__).with_name("frontmatter.py")
+    frontmatter = load_helper(sibling if sibling.is_file() else core_scripts() / "frontmatter.py")
+    connection = store_config(args.project_root, include_workspace=not args.no_workspace)
+    return stores
 
 
 def _merge_dicts(base: dict, over: dict) -> dict:
+    """Tracker overrides replace lists, while central configuration appends them."""
     out = dict(base)
     for key, value in over.items():
         if isinstance(value, dict) and isinstance(out.get(key), dict):
@@ -1344,107 +935,55 @@ def _merge_dicts(base: dict, over: dict) -> dict:
     return out
 
 
-def _is_standalone(project_root: Path) -> bool:
-    bmad_dir = project_root / "_bmad"
-    local_user = bmad_dir / "custom" / "config.user.toml"
-    if _safe_exists(local_user) or _safe_is_symlink(local_user):
-        user_data = _load_optional_toml(local_user)
-    else:
-        counterpart = _worktree_counterpart_root(project_root)
-        user_data = _load_optional_toml(counterpart / "_bmad" / "custom" / "config.user.toml") if counterpart else {}
-    merged = _merge_dicts(
-        _load_optional_toml(bmad_dir / "config.toml"), _load_optional_toml(bmad_dir / "custom" / "config.toml")
-    )
-    merged = _merge_dicts(merged, user_data)
-    core = merged.get("core")
-    return isinstance(core, dict) and core.get("standalone") is True
+STORE_STARTERS = Path(__file__).with_name("stores")
+connection = {"store": "repo"}  # One connection per invocation, including sibling epics and the backlog.
 
 
-def find_bmad_roots(start: Path, *, include_workspace: bool = True) -> tuple[Path, ...]:
-    inner = find_project_root(start, include_workspace=include_workspace)
-    if inner is None:
-        return ()
-    if not include_workspace:
-        return (inner,)
-    outer: Path | None = None
-    linked = _find_linked_workspace_root(inner) or _find_linked_workspace_root(start)
-    if linked is not None and linked != inner:
-        outer = linked
-    if outer is None:
-        roots = _find_worktree_roots(inner)
-        nested = roots is not None and _holds_checkout(roots[1]) and roots[0].is_relative_to(roots[1])
-        for parent in inner.parents:
-            # A worktree nested in its main checkout: that checkout is the same repository, not a workspace around it.
-            if nested and parent.is_relative_to(roots[1]) and not parent.is_relative_to(roots[0]):
-                continue
-            if _safe_is_dir(parent / "_bmad"):
-                outer = parent
-                break
-    if outer is None:
-        counterpart = _worktree_counterpart_root(inner)
-        if counterpart is not None:
-            for parent in counterpart.parents:
-                if _safe_is_dir(parent / "_bmad"):
-                    outer = parent
-                    break
-    if outer is None or outer == inner or _is_standalone(inner):
-        return (inner,)
-    return (outer, inner)
+def store_layer(path: Path) -> dict:
+    data = core_config().load_toml(path)
+    if not isinstance(data.get("tickets", {}), dict):
+        raise TicketError(f"{path.name}: expected a [tickets] table")
+    if not isinstance(data.get("tickets", {}).get("status", {}), dict):
+        raise TicketError(f"{path.name}: expected a [tickets.status] table")
+    return data
 
 
-def project_root_for(args, start: Path) -> Path | None:
-    include_workspace = not getattr(args, "no_workspace", False)
-    return (
-        Path(args.project_root).resolve()
-        if args.project_root
-        else find_project_root(start, include_workspace=include_workspace)
-    )
+def store_override(root: Path) -> dict:
+    team_config = core_config().project_team_config_path(root)
+    return store_layer(team_config.with_name("ticketing-store-config.toml"))
 
 
-def store_config(project_root: Path | None, *, include_workspace: bool = True) -> dict:
-    """The merged `[tickets]` table across workspace and repo store configs, empty when there is none."""
-    if not project_root:
-        return {}
+def store_settings(project_root: Path, starters: Path = STORE_STARTERS, *, include_workspace: bool = True) -> dict:
+    """Resolve starter, workspace and project in one place for both CLIs."""
     roots = find_bmad_roots(project_root, include_workspace=include_workspace) or (project_root,)
     merged: dict = {}
     for root in roots:
-        cfg = root / "_bmad" / "custom" / "ticketing-store-config.toml"
-        if not cfg.is_file():
-            continue
-        tickets = tomllib.loads(read_text(cfg)).get("tickets", {})
-        if isinstance(tickets, dict):
-            merged = _merge_dicts(merged, tickets)
+        layer = store_override(root)
+        inherited = merged.get("tickets", {}).get("store") or "repo"
+        if layer.get("tickets", {}).get("store", inherited) != inherited:
+            merged = {}  # A different connection has its own destination, mappings and verbs.
+        merged = _merge_dicts(merged, layer)
+    tickets = merged.setdefault("tickets", {})
+    store = tickets.get("store")
+    if not isinstance(store, str) or not store:
+        tickets["store"] = store = "repo"
+    starter = starters / f"{store}-ticketing.toml"
+    if re.fullmatch(r"[a-z0-9][a-z0-9-]*", store):
+        return _merge_dicts(store_layer(starter), merged)
     return merged
 
 
-def store_name(project_root: Path | None, *, include_workspace: bool = True) -> str:
-    store = store_config(project_root, include_workspace=include_workspace).get("store", "repo")
-    return store if isinstance(store, str) and store else "repo"
+def store_config(project_root: Path | None, *, include_workspace: bool = True) -> dict:
+    return store_settings(project_root, include_workspace=include_workspace)["tickets"] if project_root else {}
 
 
 def central_config(project_root: Path, *, include_workspace: bool = True) -> dict:
     """The BMad config with its stacked workspace/repo layers merged by `config_utils.py`."""
+    config = core_config()
     roots = find_bmad_roots(project_root, include_workspace=include_workspace) or (project_root,)
-    path = next(
-        (
-            r / "_bmad" / "scripts" / "config_utils.py"
-            for r in reversed(roots)
-            if (r / "_bmad" / "scripts" / "config_utils.py").is_file()
-        ),
-        None,
-    )
-    if path is None:
-        raise TicketError(
-            f"cannot read the BMad config: {project_root / '_bmad' / 'scripts' / 'config_utils.py'} is missing"
-        )
-    spec = importlib.util.spec_from_file_location("bmad_config_utils", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
     try:
-        if hasattr(module, "central_config_layers_for_roots"):
-            return module.merge_layers(module.central_config_layers_for_roots(roots, require_project=True))
-        return module.load_central_config(project_root)
-    except module.ConfigError as e:
+        return config.merge_layers(config.central_config_layers_for_roots(roots))
+    except config.ConfigError as e:
         raise TicketError(str(e)) from e
 
 
@@ -1453,7 +992,7 @@ def tickets_root(project_root: Path, config: dict | None = None, *, include_work
     config = central_config(project_root, include_workspace=include_workspace) if config is None else config
     core = config.get("core", {})
     output = str(core.get("output_folder", "") if isinstance(core, dict) else "")
-    fallback = _resolve_worktree_path_fallback(output, project_root)
+    fallback = core_config().resolve_worktree_path_fallback(output, project_root)
     if fallback is not None:
         return fallback
     if output and Path(output).is_absolute():
@@ -1473,12 +1012,10 @@ def top_level_containers(store_root: Path) -> list[Path]:
     ]
 
 
-def resolve_active_initiative(project_root: Path, *, include_workspace: bool = True) -> tuple[Path, str | None]:
+def resolve_active_initiative(store_root: Path, config: dict) -> tuple[Path, str | None]:
     """`{output_folder}/{active_initiative}` for the project, or the sole top-level container when unset."""
-    config = central_config(project_root, include_workspace=include_workspace)
     core = config.get("core", {})
     name = core.get("active_initiative") if isinstance(core, dict) else None
-    store_root = tickets_root(project_root, config, include_workspace=include_workspace)
     source = None
     if isinstance(name, str) and name.strip():
         selected = (store_root / name.strip()).resolve()
@@ -1498,58 +1035,43 @@ def resolve_active_initiative(project_root: Path, *, include_workspace: bool = T
     return folder, source
 
 
-def active_initiative(project_root: Path, *, include_workspace: bool = True) -> Path:
-    """`{output_folder}/{active_initiative}` for the project."""
-    return resolve_active_initiative(project_root, include_workspace=include_workspace)[0]
+def locate_dir(args, name: str | None, *, destination: bool = False) -> Path:
+    """Resolve once before locking. Explicit paths work without the active initiative."""
+    if name is None:
+        config = central_config(args.project_root, include_workspace=not args.no_workspace)
+        store = tickets_root(args.project_root, config)
+        folder, args.active_initiative_source = resolve_active_initiative(store, config)
+        backlog = (store / "backlog").resolve()
+        args.backlog = backlog if backlog.is_dir() and backlog != folder else None
+        return folder
+
+    # A short move destination belongs to the selected project, even from another checkout.
+    start = args.project_root if destination and name == Path(name).name else Path.cwd()
+    folder = (start / name).resolve()
+    if folder.is_dir():
+        return container_of(folder)
+    if Path(name).is_absolute():
+        raise TicketError(f"not a folder: {name}")
+    # A short name can still resolve under the project or store if there is no active initiative.
+    root = Path(args.project_root)
+    bases = []
+    with contextlib.suppress(TicketError):
+        config = central_config(root, include_workspace=not args.no_workspace)
+        store = tickets_root(root, config)
+        bases.append(store)
+        active, _ = resolve_active_initiative(store, config)
+        bases.append(active)
+        if (active / TICKETS).is_dir():
+            bases.append(active / TICKETS)
+    if root != start:
+        bases.append(root)
+    for base in bases:
+        if (base / name).is_dir():
+            return container_of((base / name).resolve())
+    raise TicketError(f"not a folder: {name} (looked under {', '.join(map(str, [start, *bases]))})")
 
 
 # ---------------------------------------------------------------- commands
-
-
-def _folder(args) -> Path:
-    include_workspace = not getattr(args, "no_workspace", False)
-    if args.dir is None:
-        root = project_root_for(args, Path.cwd())
-        if root is None:
-            raise TicketError("no project root found: no _bmad/ at or above the working directory; pass --project-root")
-        # The store is then read from this project even when output_folder lies outside it.
-        args.project_root = str(root)
-        folder, source = resolve_active_initiative(root, include_workspace=include_workspace)
-        if source is not None:
-            args.active_initiative_source = source
-        backlog = (tickets_root(root, include_workspace=include_workspace) / "backlog").resolve()
-        args.backlog = backlog if backlog.is_dir() and backlog != folder else None
-        return folder
-    return locate_dir(args, args.dir)
-
-
-def locate_dir(args, name: str) -> Path:
-    """A `<dir>` argument as a folder: as given, else under the store, the active initiative and its `tickets/`
-    folder, or the project root."""
-    include_workspace = not getattr(args, "no_workspace", False)
-    folder = Path(name).resolve()
-    root = None if folder.is_dir() or Path(name).is_absolute() else project_root_for(args, Path.cwd())
-    bases = []
-    if root is not None:
-        try:
-            bases = [tickets_root(root, include_workspace=include_workspace), root]
-        except TicketError:  # no BMad config to name the store: the project root alone
-            bases = [root]
-        else:
-            try:
-                active = active_initiative(root, include_workspace=include_workspace)
-            except TicketError:  # none set: the store and the project root
-                pass
-            else:
-                bases[1:1] = [active, *([active / TICKETS] if (active / TICKETS).is_dir() else [])]
-        for base in bases:
-            if (base / name).is_dir():
-                return container_of((base / name).resolve())
-    if not folder.is_dir():
-        looked = [] if Path(name).is_absolute() else [Path.cwd(), *bases]
-        where = f" (looked under {', '.join(str(p) for p in looked)})" if looked else ""
-        raise TicketError(f"not a folder: {name}{where}")
-    return container_of(folder)
 
 
 def with_backlog(args, out: dict, view) -> dict:
@@ -1607,7 +1129,15 @@ def locate(args, folder: Path, text: str) -> tuple[dict, dict]:
 
 
 def next_view(folder: Path) -> dict:
-    tree = load_tree(folder)
+    header = read_header(folder, strict=False)
+    if is_parent(folder, *header):
+        out = status_view(folder, header=header, details=False)
+        del out["counts"]
+        out["ready"] = [
+            r["slug"] for r in out["initiatives"] if not r["waiting_on"] and r.get("status") not in ("done", "dropped")
+        ]
+        return out
+    tree = load_tree(folder, header=header)
     declared = declared_after(tree)
     return {
         "folder": folder.name,
@@ -1618,277 +1148,35 @@ def next_view(folder: Path) -> dict:
     }
 
 
-def _root_type(folder: Path) -> str | None:
-    if not is_container(folder):
-        return None
-    if folder.name.startswith("program-"):
-        return load_container(folder)["type"]
-    fm = _safe_frontmatter(folder / f"{folder.name}.md")
-    rtype = fm.get("type") if fm else None
-    if rtype == "program":
-        return load_container(folder)["type"]
-    return rtype
+def container_metadata(root: dict | None, tree: dict | None = None) -> dict:
+    closed = ("done", "dropped")
+    meta = {"container_type": root["type"] if root else None, "unrefined_epics": [], "ready_entries": []}
+    if root:
+        where = f"{root['slug']}/{root['slug']}.md"
+        _, fm = root["document"]
+        for field in ("sources", "companions"):
+            _str_list(fm.get(field), where, field)
+        if root["status"] in closed:
+            return meta
+    if tree is None:
+        return meta
 
-
-def is_parent(folder: Path) -> bool:
-    rtype = _root_type(folder)
-    breakdown = load_breakdown(folder)
-    if rtype == "program":
-        load_container(folder)
-        if "epic" in breakdown or "entry" in breakdown:
-            raise TicketError(f"{shown(folder)}/{BREAKDOWN}: a program holds initiatives, not epics or entries")
-        return True
-    return "initiative" in breakdown
-
-
-def _safe_frontmatter(path: Path) -> dict | None:
-    try:
-        text = read_text(path)
-        frontmatter.split(text)
-    except (OSError, UnicodeDecodeError, ValueError):
-        return None
-    try:
-        return parse_frontmatter(text, path.name)
-    except TicketError:
-        return None
-
-
-def _primary_doc(run_dir: Path) -> tuple[Path, dict] | None:
-    docs: list[tuple[Path, dict]] = []
-    try:
-        entries = sorted(run_dir.iterdir(), key=lambda p: p.name)
-    except OSError:
-        return None
-    for p in entries:
-        if p.is_file() and p.suffix == ".md":
-            fm = _safe_frontmatter(p)
-            if fm is not None and fm.get("type") not in CONTAINER_TYPES:
-                docs.append((p, fm))
-    if not docs:
-        return None
-    preferred = run_dir / f"{run_dir.name}.md"
-    for p, fm in docs:
-        if p == preferred:
-            return p, fm
-    for p, fm in docs:
-        if str(fm.get("template", "") or "").strip():
-            return p, fm
-    return docs[0]
-
-
-def _is_container_dir(d: Path) -> bool:
-    if CONTAINER_DIR_RE.match(d.name):
-        return True
-    own = d / f"{d.name}.md"
-    if own.is_file():
-        fm = _safe_frontmatter(own)
-        if fm is not None and fm.get("type") in CONTAINER_TYPES:
-            return True
-    return False
-
-
-def _prefix_template(name: str) -> str:
-    if "{" in name or "}" in name:
-        return ""
-    prefix, sep, _ = name.partition("-")
-    if not sep or not prefix or prefix in CONTAINER_TYPES or not re.match(r"^[A-Za-z0-9_]+$", prefix):
-        return ""
-    return prefix
-
-
-def _expand_ref_candidates(raw: str, folder: Path, project_root: Path | None) -> list[Path]:
-    clean = raw.split("#", 1)[0].strip()
-    if not clean or "://" in clean:
-        return []
-    if "{project-root}" in clean:
-        if project_root is None:
-            return []
-        clean = clean.replace("{project-root}", str(project_root))
-    out: list[Path] = []
-    for base in (folder, *([project_root] if project_root is not None else [])):
-        try:
-            resolved = (base / clean).resolve()
-        except OSError:
-            continue
-        if resolved not in out:
-            out.append(resolved)
-    return out
-
-
-def _unadopted_runs(folder: Path, project_root: Path | None, adopted_refs: list[str]) -> list[dict]:
-    adopted_cands = [cand for raw in adopted_refs for cand in _expand_ref_candidates(raw, folder, project_root)]
-    runs = []
-    for d in sorted(folder.iterdir(), key=lambda p: p.name):
-        if not d.is_dir() or d.name in (TICKETS, "backlog") or d.name.startswith((".", "_")) or _is_container_dir(d):
-            continue
-        primary = _primary_doc(d)
-        if primary is None:
-            continue
-        d_res = d.resolve()
-        if any(cand == d_res or cand.is_relative_to(d_res) for cand in adopted_cands):
-            continue
-        doc_path, doc_fm = primary
-        template = str(doc_fm.get("template", "") or "").strip() or _prefix_template(d.name)
-        status = str(doc_fm.get("status", "") or "").strip()
-        if not status:
-            design = d / "DESIGN.md"
-            if design.is_file() and design != doc_path:
-                design_fm = _safe_frontmatter(design)
-                if design_fm is not None:
-                    status = str(design_fm.get("status", "") or "").strip()
-        runs.append({"path": doc_path.relative_to(folder).as_posix(), "template": template, "status": status})
-    return runs
-
-
-def _companion_template(raw: str, folder: Path, project_root: Path | None) -> str:
-    clean = raw.split("#", 1)[0].strip()
-    if not clean or "://" in clean:
-        return ""
-    cands = _expand_ref_candidates(raw, folder, project_root)
-    resolved = next((c for c in cands if c.exists()), None)
-    if resolved is None:
-        return ""
-    folder_res = folder.resolve()
-    root_res = project_root.resolve() if project_root is not None else None
-    if resolved.is_dir():
-        primary = _primary_doc(resolved)
-        if primary is not None:
-            t = str(primary[1].get("template", "") or "").strip()
-            if t:
-                return t
-        return _prefix_template(resolved.name)
-    if resolved.is_file() and resolved.suffix == ".md":
-        fm = _safe_frontmatter(resolved)
-        if fm is not None:
-            t = str(fm.get("template", "") or "").strip()
-            if t:
-                return t
-    parent = resolved.parent
-    is_run_parent = (
-        parent != folder_res
-        and (root_res is None or parent != root_res)
-        and parent.name not in (TICKETS, "backlog")
-        and not parent.name.startswith((".", "_"))
-        and not _is_container_dir(parent)
-    )
-    if is_run_parent:
-        primary = _primary_doc(parent)
-        if primary is not None:
-            t = str(primary[1].get("template", "") or "").strip()
-            if t:
-                return t
-        return _prefix_template(parent.name)
-    return ""
-
-
-def file_open_questions(path: Path) -> int:
-    if not path.is_file():
-        return 0
-    text = read_text(path).replace("\r\n", "\n")
-    body = COMMENT_RE.sub("", body_of(text))
-    return sum(1 for _ in OPEN_QUESTION_RE.finditer(body))
-
-
-def container_metadata(
-    folder: Path,
-    project_root: Path | None = None,
-    *,
-    root: dict | None = None,
-    tree: dict | None = None,
-    epics_out: list[dict] | None = None,
-) -> dict:
-    ctype = root["type"] if root else None
-    closed = bool(root and root["status"] in ("done", "dropped"))
-    if ctype is None:
-        has_spec = False
-        unadopted_runs: list[dict] = []
-        companions: list[dict] = []
-        container_oq = 0
-    else:
-        own = folder / f"{folder.name}.md"
-        where = f"{folder.name}/{own.name}"
-        raw_text = read_text(own).replace("\r\n", "\n")
-        fm = parse_frontmatter(raw_text, where)
-        body = COMMENT_RE.sub("", body_of(raw_text))
-        has_spec = bool(
-            root["refined"] and any(line.strip() for sec in SPEC_SECTIONS for line in section_lines(body, sec))
-        )
-        sources = _str_list(fm.get("sources"), where, "sources")
-        raw_companions = _str_list(fm.get("companions"), where, "companions")
-        unadopted_runs = _unadopted_runs(folder, project_root, [*sources, *raw_companions])
-        companions = [
-            {"path": raw, "template": _companion_template(raw, folder, project_root)} for raw in raw_companions
+    if root and tree["scope"] is None:
+        meta["unrefined_epics"] = [
+            slug for slug, child in tree["containers"].items() if child["status"] not in closed and not child["refined"]
         ]
-        container_oq = sum(1 for _ in OPEN_QUESTION_RE.finditer(body))
-
-    if tree is None or closed:
-        return {
-            "container_type": ctype,
-            "has_spec": has_spec,
-            "unadopted_runs": unadopted_runs,
-            "companions": companions,
-            "unrefined_epics": [],
-            "ready_entries": [],
-            "open_questions_count": 0 if closed else container_oq,
-        }
-
-    ready_entries = [
+    elif root and root["type"] == "epic" and not root["refined"]:
+        meta["unrefined_epics"].append(root["slug"])
+    meta["ready_entries"] = [
         row_ref(t, tree) or t["key"]
         for t in classify(tree)["ready_to_start"]
-        if tree["containers"].get(t["epic"], {}).get("status") not in ("done", "dropped")
+        if tree["containers"].get(t["epic"], {}).get("status") not in closed
     ]
-    if ctype == "epic":
-        unrefined_epics = [folder.name] if not root["refined"] and root["status"] not in ("done", "dropped") else []
-    elif ctype == "initiative" and tree["scope"] is None:
-        unrefined_epics = [
-            e["slug"]
-            for e in (epics_out or [])
-            if e.get("folder") is not None and not e["refined"] and e.get("status") not in ("done", "dropped")
-        ]
-    else:
-        unrefined_epics = []
-
-    if tree["scope"] is None:
-        child_epic_oq = sum(
-            file_open_questions(tree["folders"][slug] / f"{slug}.md")
-            for slug, c in tree["containers"].items()
-            if c["status"] not in ("done", "dropped")
-        )
-        open_tickets = [
-            t
-            for t in in_scope(tree)
-            if t["state"] not in ("done", "dropped")
-            and tree["containers"].get(t["epic"], {}).get("status") not in ("done", "dropped")
-        ]
-    else:
-        child_epic_oq = 0
-        open_tickets = [t for t in in_scope(tree) if t["state"] not in ("done", "dropped")]
-
-    return {
-        "container_type": ctype,
-        "has_spec": has_spec,
-        "unadopted_runs": unadopted_runs,
-        "companions": companions,
-        "unrefined_epics": unrefined_epics,
-        "ready_entries": ready_entries,
-        "open_questions_count": container_oq + child_epic_oq + sum(1 for t in open_tickets if t.get("unknown")),
-    }
+    return meta
 
 
-def _parent_data(
-    folder: Path, seen: set[Path] | None = None, *, skip_dropped_children: bool = False
-) -> tuple[dict, dict, dict[str, Path], dict | None]:
-    seen = set() if seen is None else seen
-    resolved = folder.resolve()
-    if resolved in seen:
-        raise TicketError(f"{folder.name}: cycle in nested initiatives")
-    seen = seen | {resolved}
-
-    root = load_container(folder) if is_container(folder) else None
-    breakdown = load_breakdown(folder)
-    if root and root["type"] == "program" and ("epic" in breakdown or "entry" in breakdown):
-        raise TicketError(f"{shown(folder)}/{BREAKDOWN}: a program holds initiatives, not epics or entries")
-
+def _parent_data(folder: Path, seen: set[Path], root: dict | None, breakdown: dict) -> tuple[dict, dict]:
+    """Read immediate children and edges. Each view visits the descendants once for its own rollup."""
     listed = breakdown.get("initiative", [])
     where = f"{shown(folder)}/{BREAKDOWN}"
     ids = {}
@@ -1901,139 +1189,88 @@ def _parent_data(
     by_id = {i: slug for slug, i in ids.items()}
     td = tickets_dir(folder)
     rows = []
-    child_paths: dict[str, Path] = {}
-
-    def load_child_row(row: dict, child: Path, child_c: dict | None = None, folder_name: str | None = None) -> None:
-        if child.resolve() in seen:
-            raise TicketError(f"{folder.name}: cycle in nested initiatives")
-        child_c = load_container(child) if child_c is None else child_c
-        if skip_dropped_children and child_c["status"] == "dropped":
-            child_counts = {"total": 0}
-        elif is_parent(child):
-            _, child_counts, _, _ = _parent_data(child, seen, skip_dropped_children=skip_dropped_children)
-        else:
-            child_counts = counts(load_tree(child)["tickets"])
-        row.update(folder=folder_name or child.name, status=child_c["status"], counts=child_counts)
-        child_paths[row["slug"]] = child
-
+    children = {}
     allow_sibling = not (root and root["type"] == "program") and folder.parent.name != TICKETS
-    for c in listed:
+    entries = {c["slug"]: c for c in listed}
+    for d in initiative_folders(folder):
+        entries.setdefault(d.name, {})
+
+    for slug, entry in entries.items():
         after = []
-        for a in c.get("after", []):
+        for a in entry.get("after", []):
             needed = by_id.get(_id(a.get("initiative")), a.get("initiative"))
             if needed not in ids:
-                raise TicketError(
-                    f"{where}: {c['slug']} is after {a.get('initiative')!r}, which is no initiative listed"
-                )
+                raise TicketError(f"{where}: {slug} is after {a.get('initiative')!r}, which is no initiative listed")
             after.append({"initiative": needed, "needs": str(a.get("needs", ""))})
-        row = {"id": c["id"], "slug": c["slug"], "title": str(c.get("title", "")), "after": after, "folder": None}
-        nested = td / c["slug"]
-        child = nested if nested.is_dir() or not allow_sibling else folder.parent / c["slug"]
-        target = _child_container_target(child)
-        if target is not None:
-            load_child_row(row, target, folder_name=child.name)
-        rows.append(row)
-
-    for d in initiative_folders(folder):
-        if d.name in ids:
-            continue
-        target = _child_container_target(d)
-        if target is None:
-            continue
-        if target.resolve() in seen:
-            raise TicketError(f"{folder.name}: cycle in nested initiatives")
-        child_c = load_container(target)
-        row = {
-            "id": None,
-            "slug": d.name,
-            "title": child_c["title"],
-            "after": [],
-            "folder": None,
-        }
-        load_child_row(row, target, child_c, folder_name=d.name)
+        row = {"id": ids.get(slug), "slug": slug, "title": str(entry.get("title", "")), "after": after, "folder": None}
+        path = td / slug
+        if allow_sibling and not path.is_dir():
+            path = folder.parent / slug
+        child = _child_container_target(path)
+        container = None
+        if child is not None:
+            if child.resolve() in seen:
+                raise TicketError(f"{folder.name}: cycle in nested initiatives")
+            container = load_container(child)
+            row.update(folder=path.name, status=container["status"])
+            if not entry:
+                row["title"] = container["title"]
+        children[slug] = (entry, child, container)
         rows.append(row)
 
     graph = {r["slug"]: [a["initiative"] for a in r["after"]] for r in rows}
-    state = {}
-
-    def visit(node, path):
-        if state.get(node) == "active":
-            raise TicketError("cycle through " + " -> ".join(path + [node]))
-        if state.get(node) is None:
-            state[node] = "active"
-            for b in graph[node]:
-                visit(b, path + [node])
-            state[node] = "done"
-
-    for node in graph:
-        visit(node, [])
-    order = list(graph)
+    dependency_order(graph)
+    order = {slug: i for i, slug in enumerate(graph)}
     done = {r["slug"] for r in rows if r.get("status") == "done"}
     conflicts = []
     for r in rows:
         r["waiting_on"] = [b for b in graph[r["slug"]] if b not in done]
-        conflicts += [
-            {"initiative": r["slug"], "after": b} for b in graph[r["slug"]] if order.index(b) > order.index(r["slug"])
-        ]
+        conflicts += [{"initiative": r["slug"], "after": b} for b in graph[r["slug"]] if order[b] > order[r["slug"]]]
 
-    agg_counts = {"total": 0}
-    for r in rows:
-        for k, v in r.get("counts", {}).items():
-            agg_counts[k] = agg_counts.get(k, 0) + v
-
-    return {"folder": folder.name, "initiatives": rows, "order_conflict": conflicts}, agg_counts, child_paths, root
+    return {"folder": folder.name, "initiatives": rows, "order_conflict": conflicts}, children
 
 
-def parent_view(folder: Path) -> dict:
-    """A program or parent initiative's children in build order: each with its declared `after` and, once its
-    folder exists, its file's status and its ticket counts; `waiting_on` names the prerequisites not yet done."""
-    return _parent_data(folder)[0]
+def status_view(
+    folder: Path,
+    *,
+    header: tuple | None = None,
+    seen: set[Path] | None = None,
+    details: bool = True,
+) -> dict:
+    root, breakdown = header or read_header(folder)
+    if not is_parent(folder, root, breakdown):
+        tree = load_tree(folder, header=(root, breakdown))
+        if not details:
+            return {"counts": counts(tree["tickets"])}
+        return _ticket_status(folder, tree)
 
-
-def parent_status_view(folder: Path, project_root: Path | None = None, seen: set[Path] | None = None) -> dict:
-    seen = set() if seen is None else seen
-    view, agg_counts, child_paths, root = _parent_data(folder, seen)
-    branch_seen = seen | {folder.resolve()}
-    meta = container_metadata(folder, project_root, root=root)
-    closed = bool(root and root["status"] in ("done", "dropped"))
-    unrefined_epics: list[str] = []
-    ready_entries: list[str] = []
-    open_questions_count = meta["open_questions_count"]
-
-    if not closed:
-        for r in view["initiatives"]:
-            child = child_paths.get(r["slug"])
-            if child is None or r.get("status") in ("done", "dropped"):
-                continue
-            child_status = (
-                parent_status_view(child, project_root, branch_seen)
-                if is_parent(child)
-                else status_view(child, project_root)
-            )
-            unrefined_epics.extend(f"{r['slug']}/{e}" for e in child_status["unrefined_epics"])
-            open_questions_count += child_status["open_questions_count"]
-            if not r["waiting_on"]:
-                ready_entries.extend(f"{r['slug']}/{entry}" for entry in child_status["ready_entries"])
-
-    meta.update(
-        unrefined_epics=unrefined_epics,
-        ready_entries=ready_entries,
-        open_questions_count=open_questions_count,
-    )
-    return {**view, "counts": agg_counts, **meta}
+    seen = (seen or set()) | {folder.resolve()}
+    view, children = _parent_data(folder, seen, root, breakdown)
+    meta = container_metadata(root) if details else {}
+    active = details and not (root and root["status"] in ("done", "dropped"))
+    total = {"total": 0}
+    for row in view["initiatives"]:
+        slug = row["slug"]
+        _, child, container = children[slug]
+        if child is None:
+            continue
+        include = active and row["status"] not in ("done", "dropped")
+        result = status_view(child, header=(container, load_breakdown(child)), seen=seen, details=include)
+        row["counts"] = result["counts"]
+        for key, value in row["counts"].items():
+            total[key] = total.get(key, 0) + value
+        if include:
+            meta["unrefined_epics"].extend(f"{slug}/{e}" for e in result["unrefined_epics"])
+            if not row["waiting_on"]:
+                meta["ready_entries"].extend(f"{slug}/{entry}" for entry in result["ready_entries"])
+    return {**view, "counts": total, **meta}
 
 
 def cmd_next(args) -> dict:
-    folder = _folder(args)
-    store = store_name(project_root_for(args, folder), include_workspace=not getattr(args, "no_workspace", False))
+    folder = Path(args.dir)
+    store = connection["store"]
     if store != "repo" and not args.synced:
         raise StoreRefusal(f"store is {store}: sync ticket status from the tracker first, then rerun with --synced")
-    if is_parent(folder):
-        out = parent_view(folder)
-        out["ready"] = [
-            r["slug"] for r in out["initiatives"] if not r["waiting_on"] and r.get("status") not in ("done", "dropped")
-        ]
-        return with_backlog(args, {"store": store, **out}, next_view)
     return with_backlog(args, {"store": store, **next_view(folder)}, next_view)
 
 
@@ -2044,7 +1281,7 @@ def next_id(tree: dict, folder: str) -> int:
     ids = [t["id"] for t in tree["tickets"] if t["epic"] == folder] + tree.get("reserved_ids", {}).get(folder, [])
     used = [re.match(r"\d+", str(i)) for i in ids]
     # An entry moved to another folder took its id along; the counter it left keeps that id from coming back.
-    floor = load_breakdown(tree["folders"][folder]).get("next_id", 0)
+    floor = tree["floors"][folder]
     return max(max((int(m.group()) for m in used if m), default=0) + 1, floor)
 
 
@@ -2055,8 +1292,7 @@ def counts(tickets: list[dict]) -> dict:
     return out
 
 
-def status_view(folder: Path, project_root: Path | None = None) -> dict:
-    tree = load_tree(folder, validate_root=True)
+def _ticket_status(folder: Path, tree: dict) -> dict:
     declared = declared_after(tree)
     tickets = in_scope(tree)
     blocks = {}
@@ -2092,7 +1328,7 @@ def status_view(folder: Path, project_root: Path | None = None) -> dict:
             out["epics"].append(row)
     else:
         out["next_id"] = next_id(tree, tree["scope"])
-    out.update(container_metadata(folder, project_root, root=tree["root"], tree=tree, epics_out=out.get("epics")))
+    out.update(container_metadata(tree["root"], tree))
     return out
 
 
@@ -2100,80 +1336,67 @@ def _dedup(items: list[str]) -> list[str]:
     return list(dict.fromkeys(items))
 
 
-def _strip_fenced_lines(lines: list[str]) -> list[str]:
-    """Return lines outside fenced code blocks."""
-    out: list[str] = []
-    fence_char: str | None = None
-    fence_len = 0
-    for line in lines:
-        if fence_char is not None:
-            cm = FENCE_CLOSE_RE.match(line)
-            if cm and cm.group(1)[0] == fence_char and len(cm.group(1)) >= fence_len:
-                fence_char = None
-                fence_len = 0
+def markdown_sections(body: str) -> dict[str, list[str]]:
+    """Index the first level-two heading of each name, skipping fenced examples."""
+    sections = {}
+    current = None
+    fence = ""
+    for line in body.splitlines():
+        if fence:
+            end = FENCE_CLOSE_RE.match(line)
+            if end and end[1].startswith(fence):
+                fence = ""
             continue
-        om = FENCE_OPEN_RE.match(line)
-        if om:
-            tok = om.group(1)
-            if tok[0] != "`" or "`" not in om.group(2):
-                fence_char = tok[0]
-                fence_len = len(tok)
+        start = FENCE_OPEN_RE.match(line)
+        if start and (start[1][0] != "`" or "`" not in start[2]):
+            fence = start[1]
+            continue
+        heading = re.match(r"^(#{1,2})[ \t]+(.*)", line)
+        if heading:
+            key = heading[2].strip().lower()
+            current = [] if heading[1] == "##" and key not in sections else None
+            if current is not None:
+                sections[key] = current
+        elif current is not None:
+            current.append(line)
+    return sections
+
+
+def _section_declared_items(lines: list[str], *, allow_constraint: bool = False):
+    """Yield (ID, declaration) pairs from table rows and top-level prose or list items."""
+    for i, raw in enumerate(lines):
+        line = raw.strip()
+        if not line or line.startswith("#") or TABLE_SEP_RE.match(line):
+            continue
+        table = line.startswith("|")
+        if table:
+            if i + 1 < len(lines) and TABLE_SEP_RE.match(lines[i + 1].strip()):
                 continue
-        out.append(line)
-    return out
-
-
-def _match_declared_id(token: str, *, allow_constraint: bool = False) -> str | None:
-    m = DECLARED_ID_RE.match(token)
-    if m:
-        return m.group(0)
-    if allow_constraint:
-        cm = LEGACY_CONSTRAINT_RE.match(token)
-        if cm:
-            return cm.group(0)
-    return None
-
-
-def _section_declared_items(lines: list[str], *, allow_constraint: bool = False) -> list[tuple[str, str]]:
-    out: list[tuple[str, str]] = []
-    clean_lines = _strip_fenced_lines(lines)
-    for i, raw_line in enumerate(clean_lines):
-        s = raw_line.strip()
-        if not s or s.startswith("#") or TABLE_SEP_RE.match(s):
-            continue
-        if s.startswith("|"):
-            if i + 1 < len(clean_lines) and TABLE_SEP_RE.match(clean_lines[i + 1].strip()):
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            token = re.sub(r"[`*]", "", cells[0]).strip()
+            line = " | ".join(cells)
+        else:
+            if raw.startswith(("\t", "  ")):  # wrapped continuation or sub-bullet
                 continue
-            cells = [c.strip() for c in s.strip("|").split("|")]
-            first_clean = re.sub(r"[`*]", "", cells[0]).strip() if cells else ""
-            first_tok = first_clean.split()[0] if first_clean else ""
-            item_id = _match_declared_id(first_tok, allow_constraint=allow_constraint)
-            if item_id:
-                out.append((item_id, " | ".join(cells)))
-            continue
-        # Skip indented wrapped continuations and sub-bullets so tokens like SHA-256 are never declared.
-        if raw_line.startswith("\t") or (len(raw_line) - len(raw_line.lstrip(" "))) >= 2:
-            continue
-        cleaned = re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", s)
-        no_wrap = re.sub(r"^[`*]+", "", cleaned)
-        item_id = _match_declared_id(no_wrap, allow_constraint=allow_constraint)
-        if item_id and (DECL_SEP_RE.match(no_wrap[len(item_id) :]) or REQ_TEXT_RE.match(no_wrap)):
-            out.append((item_id, cleaned))
-    return out
+            line = re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", line)
+            token = line.lstrip("`*")
+        match = DECLARED_ID_RE.match(token)
+        if not match and allow_constraint:
+            match = LEGACY_CONSTRAINT_RE.match(token)
+        if match and (table or DECL_SEP_RE.match(token[match.end() :]) or REQ_TEXT_RE.match(token)):
+            yield match[0], line
 
 
-def declared_spec_items(text: str) -> list[tuple[str, str]]:
-    """Extract (id, clean_line) items from Requirements, Capabilities, or Capabilities Matrix sections."""
-    body = COMMENT_RE.sub("", body_of(text.replace("\r\n", "\n")))
-    out: list[tuple[str, str]] = []
-    for sec in SPEC_SECTIONS:
-        out.extend(_section_declared_items(section_lines(body, sec)))
-    return out
+def declared_spec_items(sections: dict) -> dict[str, str]:
+    """The same declarations supply coverage and the lines we can quote to a tracker."""
+    items = {}
+    for section in SPEC_SECTIONS:
+        for key, line in _section_declared_items(sections.get(section, [])):
+            items.setdefault(key, line)
+    return items
 
 
-def _parked_ids(text: str) -> set[str]:
-    body = COMMENT_RE.sub("", body_of(text.replace("\r\n", "\n")))
-    notes = "\n".join(section_lines(body, "Notes"))
+def _parked_ids(notes: str) -> set[str]:
     parked: set[str] = set()
     for m in PARKED_RE.finditer(notes):
         for tok in re.split(r"[\s,;()—–:]+", m.group(1)):
@@ -2189,44 +1412,12 @@ def _parked_ids(text: str) -> set[str]:
     return parked
 
 
-def _container_okrs(text: str, fm: dict | None = None) -> list[str]:
-    body = COMMENT_RE.sub("", body_of(text.replace("\r\n", "\n")))
-    okrs_lines = "\n".join(section_lines(body, "OKRs"))
-    source = okrs_lines if okrs_lines.strip() else "\n".join(section_lines(body, "Done when"))
-    found = OKR_RE.findall(source)
-    fm_okrs = (
-        [str(x) for x in fm["okrs"] if OKR_RE.fullmatch(str(x))] if fm and isinstance(fm.get("okrs"), list) else []
-    )
-    return _dedup([*found, *fm_okrs])
+def _container_invariants(sections: dict) -> list[str]:
+    lines = [*sections.get("invariants", []), *sections.get("constraints", [])]
+    return _dedup([item for item, _ in _section_declared_items(lines, allow_constraint=True)])
 
 
-def _container_invariants(text: str) -> list[str]:
-    body = COMMENT_RE.sub("", body_of(text.replace("\r\n", "\n")))
-    sec_lines = [*section_lines(body, "Invariants"), *section_lines(body, "Constraints")]
-    return _dedup([item_id for item_id, _ in _section_declared_items(sec_lines, allow_constraint=True)])
-
-
-def _container_spec_meta(
-    text: str, fm: dict | None = None
-) -> tuple[list[tuple[str, str]], list[str], set[str], set[str], list[str], list[str]]:
-    if not text:
-        fm_okrs = (
-            [str(x) for x in fm["okrs"] if OKR_RE.fullmatch(str(x))] if fm and isinstance(fm.get("okrs"), list) else []
-        )
-        return [], [], set(), set(), _dedup(fm_okrs), []
-    declared_items = declared_spec_items(text)
-    declared_ids = _dedup([item_id for item_id, _ in declared_items])
-    return (
-        declared_items,
-        declared_ids,
-        set(declared_ids),
-        _parked_ids(text),
-        _container_okrs(text, fm),
-        _container_invariants(text),
-    )
-
-
-def _resolve_declared_id(cover_id: str, declared: set[str]) -> str | None:
+def _resolve_declared_id(cover_id: str, declared: set | dict) -> str | None:
     if cover_id in declared:
         return cover_id
     m = SUB_ID_RE.match(cover_id)
@@ -2235,518 +1426,273 @@ def _resolve_declared_id(cover_id: str, declared: set[str]) -> str | None:
     return None
 
 
-def _resolved_covered_ids(child_covers: list[str], declared: set[str]) -> set[str]:
-    return {res for c in child_covers if (res := _resolve_declared_id(c, declared)) is not None}
-
-
-def _id_resolves(cover_id: str, declared: set[str]) -> bool:
-    return _resolve_declared_id(cover_id, declared) is not None
-
-
-def _governing_invariants(
-    folder: Path, declared_invariants: list[str], inherited_invariants: set[str] | None = None
-) -> set[str]:
-    invs = set(declared_invariants) | (inherited_invariants or set())
-    cur = folder / f"{folder.name}.md"
-    seen: set[Path] = set()
-    while cur.is_file():
-        rcur = cur.resolve()
-        if rcur in seen:
+def _ancestor_invariants(folder: Path) -> set[str]:
+    """Only needed when trace starts below the top of a tree."""
+    ids = set()
+    path = folder / f"{folder.name}.md"
+    seen = set()
+    while path.is_file() and path.resolve() not in seen:
+        seen.add(path.resolve())
+        path = parent_file(path)
+        if path is None:
             break
-        seen.add(rcur)
-        pf = parent_file(cur)
-        if pf is None:
-            break
-        invs.update(_container_invariants(read_text(pf).replace("\r\n", "\n")))
-        cur = pf
-    return invs
+        sections = markdown_sections(visible_body(read_text(path)))
+        ids.update(_container_invariants(sections))
+    return ids
 
 
-def _check_child_covers(
-    ref: str,
-    drift_file: str,
-    entry_covers: list[str] | None,
-    file_covers: list[str] | None,
-    declared_set: set[str],
-    covers_drift: list[dict],
-    dangling_covers: list[dict],
-) -> list[str]:
-    eff_covers = file_covers if file_covers is not None else (entry_covers or [])
-    if entry_covers is not None and file_covers is not None and sorted(entry_covers) != sorted(file_covers):
-        covers_drift.append({"ref": ref, "file": drift_file, "entry": entry_covers, "leaf": file_covers})
-    if declared_set and eff_covers:
-        missing = [x for x in eff_covers if not _id_resolves(x, declared_set)]
+class Coverage:
+    """A container's declarations and the coverage credited to its immediate children."""
+
+    def __init__(self, folder: Path, root: dict | None, inherited: set[str] | None = None):
+        self.folder = folder
+        self.root = root
+        sections = markdown_sections(visible_body(root["document"][0])) if root else {}
+        self.declared = declared_spec_items(sections)
+        self.parked = _parked_ids("\n".join(sections.get("notes", [])))
+        self.invariants = _container_invariants(sections)
+        if root and inherited is None:
+            inherited = _ancestor_invariants(folder)
+        self.governing = set(self.invariants) | (inherited or set())
+
+        okrs = "\n".join(sections.get("okrs", [])).strip()
+        done_when = "\n".join(sections.get("done when", []))
+        listed = [okr for okr in root["okrs"] if OKR_RE.fullmatch(okr)] if root else []
+        self.okrs = _dedup([*OKR_RE.findall(okrs or done_when), *listed])
+        self.requirements: dict[str, list[str]] = {}
+        for item, line in self.declared.items():
+            for okr in set(OKR_RE.findall(line)):
+                self.requirements.setdefault(okr, []).append(item)
+        # An epic can also claim an initiative's OKR in a requirement or its completion criteria.
+        self.epic_claims = set(self.requirements) | set(OKR_RE.findall(done_when))
+
+        self.covered: set[str] = set()
+        self.dangling: list[dict] = []
+        self.drift: list[dict] = []
+
+    def record(self, ref: str, file: str, entry: list[str] | None, leaf: list[str] | None) -> set[str]:
+        if entry is not None and leaf is not None and sorted(entry) != sorted(leaf):
+            self.drift.append({"ref": ref, "file": file, "entry": entry, "leaf": leaf})
+        credited, missing = set(), []
+        for claim in leaf if leaf is not None else (entry or []):
+            resolved = _resolve_declared_id(claim, self.declared)
+            if resolved:
+                credited.add(resolved)
+            elif self.declared:
+                missing.append(claim)
         if missing:
-            dangling_covers.append({"ref": ref, "missing": missing})
-    return eff_covers
+            self.dangling.append({"ref": ref, "missing": missing})
+        self.covered.update(credited)
+        return credited
+
+    def report(self, okr_coverage: dict, mapped: set[str], clean: bool, *, stub: bool = False, **details) -> dict:
+        unchecked = self.root is not None and not self.declared and not stub
+        uncovered = [i for i in self.declared if i not in self.covered and i not in self.parked] if not stub else []
+        unmapped = [o for o in self.okrs if o not in mapped and o not in self.parked] if not stub else []
+        return {
+            "folder": self.folder.name,
+            "container_type": self.root["type"] if self.root else None,
+            "declared_ids": list(self.declared),
+            "unchecked_spec": unchecked,
+            "parked_ids": sorted(self.parked),
+            "uncovered_ids": uncovered,
+            "dangling_covers": self.dangling,
+            "covers_drift": self.drift,
+            "declared_okrs": self.okrs,
+            "unmapped_okrs": unmapped,
+            "okr_coverage": okr_coverage,
+            "declared_invariants": self.invariants,
+            **details,
+            "clean": clean and not (unchecked or uncovered or unmapped or self.dangling or self.drift),
+        }
 
 
 def _norm_ctx_path(raw: str) -> str:
-    cleaned = raw.strip().replace("\\", "/")
-    if cleaned.startswith("{project-root}/"):
-        cleaned = cleaned[len("{project-root}/") :]
+    cleaned = raw.strip().replace("\\", "/").removeprefix("{project-root}/")
     while cleaned.startswith("./"):
         cleaned = cleaned[2:]
-    return cleaned.lstrip("/")
+    return cleaned
 
 
 def _context_exists(raw_path: str, folder: Path, project_root: Path | None) -> bool:
-    if raw_path.startswith(("http://", "https://")):
-        return True
-    clean = raw_path.split("#", 1)[0].strip()
-    if not clean:
-        return False
-    if clean.startswith("{project-root}"):
-        clean = clean.removeprefix("{project-root}").lstrip("/")
-        return bool(clean and project_root is not None and (project_root / clean).is_file())
-    clean = clean.lstrip("/")
-    if not clean:
-        return False
-    candidates = [folder / clean, tickets_dir(folder) / clean]
-    if project_root is not None:
-        candidates.insert(0, project_root / clean)
-    return any(cand.is_file() for cand in candidates)
+    path = raw_path.partition("#")[0].strip()
+    if path.startswith("{project-root}/"):
+        return project_root is not None and (project_root / path.removeprefix("{project-root}/").lstrip("/")).is_file()
+    if Path(path).is_absolute():
+        return Path(path).is_file()
+    return any(base and (base / path).is_file() for base in (project_root, folder, tickets_dir(folder)))
 
 
-def _trace_scope_entries(
-    folder: Path,
-    own_text: str,
-    own_fm: dict,
-    root: dict | None,
-    tree: dict,
-    project_root: Path | None,
-    *,
-    inherited_invariants: set[str] | None = None,
-) -> dict:
-    declared_items, declared_ids, declared_set, parked, declared_okrs, declared_invariants = _container_spec_meta(
-        own_text, own_fm
-    )
-    governing_invariants = (
-        _governing_invariants(folder, declared_invariants, inherited_invariants) if root is not None else set()
-    )
+def _plan_coverage(ticket: dict, ref: str) -> tuple[dict | None, list[str]]:
+    name = ticket["plan"]
+    text, fm = ticket["plan_document"]
+    invariants = _str_list(fm.get("invariants"), name, "invariants")
+    body = visible_body(text).strip()
+    receipt = name.endswith("-result.md")
+    if not body and ticket["status"] not in ("built", "done"):
+        return None, invariants  # mark created a status stub
 
+    headings = {} if receipt else markdown_sections(body)
+    frozen = "frozen contract" in headings
+    receipt = receipt or ("verification & ac proof" in headings and not frozen)
+    # A result must cite the IDs in its evidence. Legacy plans can carry them in the frozen metadata.
+    evidence = body if receipt or not body else COMMENT_RE.sub("", text)
+    expected = _dedup([*ticket["covers"], *ticket["invariants"], *ticket["okrs"]])
+    missing = [
+        item
+        for item in expected
+        if not re.search(rf"(?<![0-9A-Za-z_.-]){re.escape(item)}(?![0-9A-Za-z_-]|\.[0-9A-Za-z])", evidence)
+    ]
+    result = {"ref": ref, "plan": name, "missing_ids": missing, "missing_context": []}
+    if not body:
+        result["empty_result"] = True
+    # A new plan can already occupy the eventual result path.
+    if not receipt or ticket["status"] in ("draft", "ready-for-dev"):
+        paths = {_norm_ctx_path(p) for p in _str_list(fm.get("context"), name, "context")}
+        result["missing_context"] = [p for p in ticket["context"] if _norm_ctx_path(p) not in paths]
+        if body and ticket["status"] == "done" and not frozen and "context" not in fm:
+            result["legacy_done"] = True
+    return result, invariants
+
+
+def _trace_stories(coverage: Coverage, tree: dict, project_root: Path | None) -> tuple[dict, bool, set[str]]:
     active = [t for t in in_scope(tree) if t["state"] != "dropped"]
-    is_unrefined_stub = bool(root and not root["refined"] and not active)
-
-    if is_unrefined_stub:
-        uncovered_ids: list[str] = []
-    else:
-        all_child_covers = [c for t in active for c in t["covers"]]
-        covered_set = _resolved_covered_ids(all_child_covers, declared_set)
-        uncovered_ids = [d for d in declared_ids if d not in parked and d not in covered_set]
-
-    dangling_covers: list[dict] = []
-    dangling_invariants: list[dict] = []
-    covers_drift: list[dict] = []
-    missing_context: list[dict] = []
-    plan_coverage: list[dict] = []
-
+    dangling_invariants, missing_context, unchecked_context, plan_coverage = [], [], [], []
+    stories = []
     for t in active:
-        tref = row_ref(t, tree) or t["key"]
-        if declared_set:
-            missing = [c for c in t["covers"] if not _id_resolves(c, declared_set)]
-            if missing:
-                dangling_covers.append({"ref": tref, "missing": missing})
-        if t.get("entry_covers") is not None and t.get("file_covers") is not None:
-            if sorted(t["entry_covers"]) != sorted(t["file_covers"]):
-                covers_drift.append(
-                    {"ref": tref, "file": t["file"], "entry": t["entry_covers"], "leaf": t["file_covers"]}
-                )
-        ctx_list = t.get("context", [])
-        if ctx_list:
-            miss_ctx = [p for p in ctx_list if not _context_exists(p, folder, project_root)]
-            if miss_ctx:
-                missing_context.append({"ref": tref, "missing": miss_ctx})
-        plan_invs: list[str] = []
+        ref = row_ref(t, tree) or t["key"]
+        credited = coverage.record(ref, t["file"], t["entry_covers"], t["file_covers"])
+        stories.append((ref, credited, t["okrs"]))
+        links, missing = [], []
+        for path in t["context"]:
+            if "://" in path:
+                links.append(path)
+            elif not _context_exists(path, coverage.folder, project_root):
+                missing.append(path)
+        if links:
+            unchecked_context.append({"ref": ref, "paths": links})
+        if missing:
+            missing_context.append({"ref": ref, "missing": missing})
+        plan_invs = []
         if t.get("plan"):
-            plan_file = tickets_dir(tree["folders"][t["epic"]]) / t["plan"]
-            ptext = read_text(plan_file).replace("\r\n", "\n")
-            pvisible = COMMENT_RE.sub("", ptext)
-            pfm = parse_frontmatter(ptext, plan_file.name)
-            plan_invs = _str_list(pfm.get("invariants"), plan_file.name, "invariants")
-            pbody_visible = COMMENT_RE.sub("", body_of(ptext))
-            # Skip frontmatter-only plans (such as those created by `tickets.py mark`) until a plan body is written.
-            if pbody_visible.strip():
-                expected_ids = _dedup([*t.get("covers", []), *t.get("invariants", []), *t.get("okrs", [])])
-                missing_ids = [
-                    item
-                    for item in expected_ids
-                    if not re.search(rf"(?<![0-9A-Za-z_.-]){re.escape(item)}(?![0-9A-Za-z_-]|\.[0-9A-Za-z])", pvisible)
-                ]
-                pbody_unfenced = "\n".join(_strip_fenced_lines(pbody_visible.splitlines()))
-                is_compact_receipt = plan_file.name.endswith("-result.md") or (
-                    bool(re.search(r"^[ \t]*##[ \t]+Verification & AC Proof\b", pbody_unfenced, re.M))
-                    and not re.search(r"^[ \t]*##[ \t]+Frozen Contract\b", pbody_unfenced, re.M)
-                )
-                if is_compact_receipt:
-                    missing_plan_ctx = []
-                else:
-                    plan_ctx = _str_list(pfm.get("context"), plan_file.name, "context")
-                    plan_ctx_norm = {_norm_ctx_path(p) for p in plan_ctx}
-                    missing_plan_ctx = [p for p in ctx_list if _norm_ctx_path(p) not in plan_ctx_norm]
-                is_legacy_done = (
-                    not is_compact_receipt
-                    and t["state"] == "done"
-                    and "context" not in pfm
-                    and not re.search(r"^[ \t]*##[ \t]+Frozen Contract\b", pbody_unfenced, re.M)
-                )
-                entry_rec = {
-                    "ref": tref,
-                    "plan": plan_file.name,
-                    "missing_ids": missing_ids,
-                    "missing_context": missing_plan_ctx,
-                }
-                if is_legacy_done:
-                    entry_rec["legacy_done"] = True
-                plan_coverage.append(entry_rec)
-        if root is not None:
-            claimed_invs = _dedup([*(t.get("invariants") or []), *plan_invs])
-            missing_invs = [inv for inv in claimed_invs if inv not in governing_invariants]
-            if missing_invs:
-                dangling_invariants.append({"ref": tref, "missing": missing_invs})
+            proof, plan_invs = _plan_coverage(t, ref)
+            if proof:
+                plan_coverage.append(proof)
+        if coverage.root:
+            claimed = _dedup([*t["invariants"], *plan_invs])
+            missing = [inv for inv in claimed if inv not in coverage.governing]
+            if missing:
+                dangling_invariants.append({"ref": ref, "missing": missing})
 
-    okr_coverage: dict[str, dict] = {}
-    unmapped_okrs: list[str] = []
-    for okr in declared_okrs:
-        req_ids = [req_id for req_id, line in declared_items if re.search(rf"\b{re.escape(okr)}\b", line)]
-        covering_stories = [
-            row_ref(t, tree) or t["key"]
-            for t in active
-            if req_ids and any(r in _resolved_covered_ids(t["covers"], declared_set) for r in req_ids)
-        ]
-        claimed_by_stories = [row_ref(t, tree) or t["key"] for t in active if okr in t.get("okrs", [])]
+    # An explicit OKR claim is useful to report. Only a covered requirement closes the loop.
+    mapped = {okr for okr, reqs in coverage.requirements.items() if coverage.covered.intersection(reqs)}
+    okr_coverage = {}
+    for okr in coverage.okrs:
+        reqs = coverage.requirements.get(okr, [])
         okr_coverage[okr] = {
-            "requirements": req_ids,
-            "stories": covering_stories,
-            "claimed_by_stories": claimed_by_stories,
+            "requirements": reqs,
+            "stories": [ref for ref, ids, _ in stories if ids.intersection(reqs)],
+            "claimed_by_stories": [ref for ref, _, claims in stories if okr in claims],
         }
-        if not is_unrefined_stub and okr not in parked and not covering_stories:
-            unmapped_okrs.append(okr)
-
+    problems = tree["folder_problems"][coverage.folder.name]
     clean = (
-        not uncovered_ids
-        and not dangling_covers
+        not problems
         and not dangling_invariants
-        and not covers_drift
-        and not unmapped_okrs
         and not missing_context
+        and not unchecked_context
         and all(
-            item.get("legacy_done") or (not item["missing_ids"] and not item["missing_context"])
-            for item in plan_coverage
+            p.get("legacy_done") or not (p.get("empty_result") or p["missing_ids"] or p["missing_context"])
+            for p in plan_coverage
         )
     )
-    out = {
-        "folder": folder.name,
-        "container_type": root["type"] if root else None,
-        "declared_ids": declared_ids,
-        "parked_ids": sorted(parked),
-        "uncovered_ids": uncovered_ids,
-        "dangling_covers": dangling_covers,
-        "dangling_invariants": dangling_invariants,
-        "covers_drift": covers_drift,
-        "declared_okrs": declared_okrs,
-        "unmapped_okrs": unmapped_okrs,
-        "okr_coverage": okr_coverage,
-        "declared_invariants": declared_invariants,
-        "missing_context": missing_context,
-        "plan_coverage": plan_coverage,
-        "clean": clean,
-    }
-    if root is not None:
-        out["refined"] = root["refined"]
-    return out
-
-
-def _container_has_okr_story_coverage(container_folder: Path, okr: str, active_tickets: list[dict]) -> bool:
-    own = container_folder / f"{container_folder.name}.md"
-    if not own.is_file():
-        return False
-    text = read_text(own).replace("\r\n", "\n")
-    items = declared_spec_items(text)
-    declared = {item_id for item_id, _ in items}
-    req_ids = [req_id for req_id, line in items if re.search(rf"\b{re.escape(okr)}\b", line)]
-    if not req_ids:
-        return False
-    return any(r in _resolved_covered_ids(t["covers"], declared) for t in active_tickets for r in req_ids)
-
-
-def trace_view(folder: Path, project_root: Path | None = None, *, inherited_invariants: set[str] | None = None) -> dict:
-    tree = load_tree(folder, validate_root=True)
-    root = tree["root"]
-    own = folder / f"{folder.name}.md"
-    own_text = read_text(own).replace("\r\n", "\n") if own.is_file() else ""
-    own_fm = parse_frontmatter(own_text, f"{folder.name}/{own.name}") if own_text else {}
-
-    if tree["scope"] is not None:
-        return _trace_scope_entries(
-            folder, own_text, own_fm, root, tree, project_root, inherited_invariants=inherited_invariants
-        )
-
-    # Initiative holding [[epic]]s.
-    _, declared_ids, declared_set, parked, declared_okrs, declared_invariants = _container_spec_meta(own_text, own_fm)
-    governing_invariants = (
-        _governing_invariants(folder, declared_invariants, inherited_invariants)
-        if root is not None
-        else set(inherited_invariants or set())
+    result = coverage.report(
+        okr_coverage,
+        mapped,
+        clean,
+        stub=bool(coverage.root and not coverage.root["refined"] and not active),
+        dangling_invariants=dangling_invariants,
+        missing_context=missing_context,
+        unchecked_context=unchecked_context,
+        plan_coverage=plan_coverage,
+        **({"problems": problems} if problems else {}),
     )
+    if coverage.root:
+        result["refined"] = coverage.root["refined"]
+    return result, bool(active), mapped
 
-    listed = load_breakdown(folder).get("epic", [])
-    listed_by_slug = {e["slug"]: e for e in listed}
-    ordered_slugs = [e["slug"] for e in listed] + [s for s in sorted(tree["containers"]) if s not in listed_by_slug]
 
-    active_child_covers: list[str] = []
-    dangling_covers: list[dict] = []
-    covers_drift: list[dict] = []
-    epics_out: list[dict] = []
-    epic_claims: dict[str, list[dict]] = {okr: [] for okr in declared_okrs}
+def _trace_branch(coverage: Coverage, project_root: Path | None, seen: set[Path]) -> tuple[dict, bool, set[str]]:
+    """Return the public report, whether work has been broken down, and the OKRs it supports."""
+    folder, root = coverage.folder, coverage.root
+    breakdown = load_breakdown(folder)
+    seen = seen | {folder.resolve()}
+    if is_parent(folder, root, breakdown):
+        kind = "initiatives"
+        _, children = _parent_data(folder, seen, root, breakdown)
+    else:
+        tree = load_tree(folder, header=(root, breakdown))
+        if tree["scope"] is not None:
+            return _trace_stories(coverage, tree, project_root)
+        kind = "epics"
+        entries = {e["slug"]: e for e in tree["listed"]}
+        for slug in tree["containers"]:
+            entries.setdefault(slug, {})
+        children = {
+            slug: (entry, tree["folders"].get(slug), tree["containers"].get(slug)) for slug, entry in entries.items()
+        }
 
-    for slug in ordered_slugs:
-        entry = listed_by_slug.get(slug)
-        c = tree["containers"].get(slug)
-        if c is not None and c["status"] == "dropped":
+    results = []
+    claims = {okr: [] for okr in coverage.okrs}
+    supported = {okr: [] for okr in coverage.okrs}
+    pending = set()
+    for slug, (entry, child, container) in children.items():
+        if container and container["status"] == "dropped":
             continue
         entry_covers = [str(x) for x in entry.get("covers", [])] if entry else None
-        file_covers = c["covers"] if c is not None else None
-        active_child_covers.extend(
-            _check_child_covers(
-                slug, f"{slug}/{slug}.md", entry_covers, file_covers, declared_set, covers_drift, dangling_covers
-            )
-        )
-
-        epic_dir = tree["folders"].get(slug)
-        epic_okrs_claimed = set(str(x) for x in entry.get("okrs", [])) if entry else set()
-        if epic_dir is not None and c is not None:
-            epic_okrs_claimed.update(c.get("okrs", []))
-            epic_raw = read_text(epic_dir / f"{slug}.md").replace("\r\n", "\n")
-            epic_body = COMMENT_RE.sub("", body_of(epic_raw))
-            epic_okrs_claimed.update(
-                OKR_RE.findall(
-                    "\n".join(
-                        [
-                            *section_lines(epic_body, "OKRs"),
-                            *section_lines(epic_body, "Done when"),
-                            *(line for _, line in declared_spec_items(epic_raw)),
-                        ]
-                    )
-                )
-            )
-            epic_fm = parse_frontmatter(epic_raw, f"{slug}/{slug}.md")
-            epic_tree = {**tree, "root": c, "scope": slug}
-            epics_out.append(
-                _trace_scope_entries(
-                    epic_dir,
-                    epic_raw,
-                    epic_fm,
-                    c,
-                    epic_tree,
-                    project_root,
-                    inherited_invariants=governing_invariants,
-                )
-            )
-
-        epic_tickets = [t for t in tree["tickets"] if t["epic"] == slug and t["state"] != "dropped"]
-        has_stories = bool(epic_tickets)
-        for okr in declared_okrs:
-            if okr in epic_okrs_claimed:
-                epic_claims[okr].append(
-                    {
-                        "slug": slug,
-                        "refined": bool(c["refined"]) if c is not None else False,
-                        "has_stories": has_stories,
-                        "story_covered": (
-                            _container_has_okr_story_coverage(epic_dir, okr, epic_tickets)
-                            if epic_dir is not None and c is not None
-                            else False
-                        ),
-                    }
-                )
-
-    covered_set = _resolved_covered_ids(active_child_covers, declared_set)
-    uncovered_ids = [d for d in declared_ids if d not in parked and d not in covered_set]
-    unmapped_okrs: list[str] = []
-    okr_coverage: dict[str, dict] = {}
-    for okr in declared_okrs:
-        claims = epic_claims[okr]
-        claiming_slugs = [item["slug"] for item in claims]
-        story_covered_epics = [item["slug"] for item in claims if item["story_covered"]]
-        okr_coverage[okr] = {"epics": claiming_slugs, "story_covered_epics": story_covered_epics}
-        if okr not in parked:
-            if not claims:
-                unmapped_okrs.append(okr)
+        coverage.record(slug, f"{slug}/{slug}.md", entry_covers, container["covers"] if container else None)
+        claimed = set(map(str, entry.get("okrs", [])))
+        ready, mapped = False, set()
+        if container:
+            child_coverage = Coverage(child, container, coverage.governing)
+            claimed.update(child_coverage.okrs)
+            if kind == "epics":
+                claimed.update(child_coverage.epic_claims)
+                report, ready, mapped = _trace_stories(child_coverage, {**tree, "scope": slug}, project_root)
+                ready = ready and container["refined"]
             else:
-                all_ready_to_check = all(item["refined"] and item["has_stories"] for item in claims)
-                if all_ready_to_check and not story_covered_epics:
-                    unmapped_okrs.append(okr)
+                report, ready, mapped = _trace_branch(child_coverage, project_root, seen)
+            results.append(report)
+        for okr in claimed.intersection(claims):
+            claims[okr].append(slug)
+            if not ready:
+                pending.add(okr)
+            if okr in mapped:
+                supported[okr].append(slug)
 
-    clean = (
-        not uncovered_ids
-        and not dangling_covers
-        and not covers_drift
-        and not unmapped_okrs
-        and all(e["clean"] for e in epics_out)
-    )
-    return {
-        "folder": folder.name,
-        "container_type": root["type"] if root else None,
-        "declared_ids": declared_ids,
-        "parked_ids": sorted(parked),
-        "uncovered_ids": uncovered_ids,
-        "dangling_covers": dangling_covers,
-        "covers_drift": covers_drift,
-        "declared_okrs": declared_okrs,
-        "unmapped_okrs": unmapped_okrs,
-        "okr_coverage": okr_coverage,
-        "declared_invariants": declared_invariants,
-        "epics": epics_out,
-        "clean": clean,
-    }
+    # Check downstream coverage once every claimant has been broken down.
+    mapped = pending | {okr for okr in coverage.okrs if supported[okr]}
+    okr_coverage = claims
+    if kind == "epics":
+        okr_coverage = {okr: {"epics": claims[okr], "story_covered_epics": supported[okr]} for okr in coverage.okrs}
+    result = coverage.report(okr_coverage, mapped, all(r["clean"] for r in results), **{kind: results})
+    if kind == "epics" and (problems := tree["folder_problems"][folder.name]):
+        result.update(problems=problems, clean=False)
+    return result, bool(results), mapped
 
 
-def parent_trace_view(
-    folder: Path,
-    project_root: Path | None = None,
-    seen: set[Path] | None = None,
-    *,
-    inherited_invariants: set[str] | None = None,
-) -> dict:
-    seen = set() if seen is None else seen
-    view, _, child_paths, root = _parent_data(folder, seen, skip_dropped_children=True)
-    branch_seen = seen | {folder.resolve()}
-    own = folder / f"{folder.name}.md"
-    own_text = read_text(own).replace("\r\n", "\n") if own.is_file() else ""
-    own_fm = parse_frontmatter(own_text, f"{folder.name}/{own.name}") if own_text else {}
-
-    _, declared_ids, declared_set, parked, declared_okrs, declared_invariants = _container_spec_meta(own_text, own_fm)
-    governing_invariants = (
-        _governing_invariants(folder, declared_invariants, inherited_invariants)
-        if root is not None
-        else set(inherited_invariants or set())
-    )
-
-    listed = load_breakdown(folder).get("initiative", [])
-    listed_by_slug = {e["slug"]: e for e in listed}
-
-    active_child_covers: list[str] = []
-    dangling_covers: list[dict] = []
-    covers_drift: list[dict] = []
-    initiatives_out: list[dict] = []
-    okr_claims: dict[str, list[str]] = {okr: [] for okr in declared_okrs}
-    okr_claim_details: dict[str, list[tuple[bool, bool]]] = {okr: [] for okr in declared_okrs}
-
-    for r in view["initiatives"]:
-        if r.get("status") == "dropped":
-            continue
-        slug = r["slug"]
-        entry = listed_by_slug.get(slug)
-        child = child_paths.get(slug)
-        entry_covers = [str(x) for x in entry.get("covers", [])] if entry else None
-        child_fm = None
-        if child is not None and (child / f"{child.name}.md").is_file():
-            child_raw = read_text(child / f"{child.name}.md").replace("\r\n", "\n")
-            child_fm = parse_frontmatter(child_raw, f"{child.name}/{child.name}.md")
-        file_covers = (
-            _str_list(child_fm.get("covers"), f"{slug}.md", "covers")
-            if child_fm is not None and "covers" in child_fm
-            else None
-        )
-        active_child_covers.extend(
-            _check_child_covers(
-                slug, f"{slug}/{slug}.md", entry_covers, file_covers, declared_set, covers_drift, dangling_covers
-            )
-        )
-        child_okrs = set(str(x) for x in entry.get("okrs", [])) if entry else set()
-        if child_fm is not None:
-            child_okrs.update(_str_list(child_fm.get("okrs"), f"{slug}.md", "okrs"))
-        child_trace = None
-        if child is not None:
-            child_trace = (
-                parent_trace_view(child, project_root, branch_seen, inherited_invariants=governing_invariants)
-                if is_parent(child)
-                else trace_view(child, project_root, inherited_invariants=governing_invariants)
-            )
-            initiatives_out.append(child_trace)
-            child_okrs.update(child_trace.get("declared_okrs", []))
-        if child_trace is None:
-            has_children = False
-        elif "initiatives" in child_trace:
-            has_children = bool(child_trace["initiatives"])
-        elif "epics" in child_trace:
-            has_children = bool(child_trace["epics"])
-        else:
-            active_stories = r.get("counts", {}).get("total", 0) - r.get("counts", {}).get("dropped", 0)
-            has_children = active_stories > 0
-        child_active_tickets: list[dict] | None = None
-        for okr in declared_okrs:
-            if okr in child_okrs:
-                okr_claims[okr].append(slug)
-                downstream_ok = False
-                if has_children and child_trace is not None:
-                    cov_entry = child_trace.get("okr_coverage", {}).get(okr)
-                    if "initiatives" in child_trace:
-                        downstream_ok = okr not in child_trace.get("unmapped_okrs", []) and bool(cov_entry)
-                    elif "epics" in child_trace:
-                        downstream_ok = okr not in child_trace.get("unmapped_okrs", []) and bool(
-                            cov_entry and cov_entry.get("epics")
-                        )
-                    else:
-                        if cov_entry is not None:
-                            downstream_ok = bool(cov_entry.get("stories"))
-                        elif child is not None:
-                            if child_active_tickets is None:
-                                child_active_tickets = [
-                                    t for t in in_scope(load_tree(child)) if t["state"] != "dropped"
-                                ]
-                            downstream_ok = _container_has_okr_story_coverage(child, okr, child_active_tickets)
-                okr_claim_details[okr].append((has_children, downstream_ok))
-
-    covered_set = _resolved_covered_ids(active_child_covers, declared_set)
-    uncovered_ids = [d for d in declared_ids if d not in parked and d not in covered_set]
-    unmapped_okrs: list[str] = []
-    for okr in declared_okrs:
-        if okr in parked:
-            continue
-        details = okr_claim_details[okr]
-        if not details:
-            unmapped_okrs.append(okr)
-        elif all(has_ch for has_ch, _ in details) and not any(ds for _, ds in details):
-            unmapped_okrs.append(okr)
-    clean = (
-        not uncovered_ids
-        and not dangling_covers
-        and not covers_drift
-        and not unmapped_okrs
-        and all(c["clean"] for c in initiatives_out)
-    )
-    return {
-        "folder": folder.name,
-        "container_type": root["type"] if root else None,
-        "declared_ids": declared_ids,
-        "parked_ids": sorted(parked),
-        "uncovered_ids": uncovered_ids,
-        "dangling_covers": dangling_covers,
-        "covers_drift": covers_drift,
-        "declared_okrs": declared_okrs,
-        "unmapped_okrs": unmapped_okrs,
-        "okr_coverage": okr_claims,
-        "declared_invariants": declared_invariants,
-        "initiatives": initiatives_out,
-        "clean": clean,
-    }
+def trace_view(folder: Path, project_root: Path | None = None) -> dict:
+    root = load_container(folder) if is_container(folder) else None
+    result, _, _ = _trace_branch(Coverage(folder, root), project_root, set())
+    return result
 
 
 def cmd_trace(args) -> dict:
-    folder = _folder(args)
-    root = project_root_for(args, folder)
-    view = parent_trace_view if is_parent(folder) else trace_view
-    return with_backlog(args, view(folder, root), lambda b: trace_view(b, root))
+    return with_backlog(args, trace_view(Path(args.dir), args.project_root), lambda b: trace_view(b, args.project_root))
 
 
 def cmd_status(args) -> dict:
-    folder = _folder(args)
-    root = project_root_for(args, folder)
-    store = store_name(root, include_workspace=not getattr(args, "no_workspace", False))
-    view = parent_status_view if is_parent(folder) else status_view
-    return with_backlog(args, {"store": store, **view(folder, root)}, lambda b: status_view(b, root))
+    folder = Path(args.dir)
+    return with_backlog(args, {"store": connection["store"], **status_view(folder)}, status_view)
 
 
 PULLED = """{frontmatter}
@@ -2791,20 +1737,22 @@ def resolve_ticket(tree: dict, text: str) -> dict:
         raise TicketError("the ticket reference is empty")
     low = ref.lower()
     hits = []
+    local = _id(ref)
     m = CROSS_RE.match(ref)
     if m:
         slug = {i: s for s, i in tree["epic_ids"].items()}.get(_id(m.group(1)))
-        hits = [t for t in tickets if slug and t["epic"] == slug and t["id"] == _id(m.group(2))]
-    elif _id(ref) is not None and tree["scope"]:
-        hits = [t for t in tickets if t["epic"] == tree["scope"] and t["id"] == _id(ref)]
-    if not hits and isinstance(_id(ref), str):
+        entry = _id(m.group(2))
+        hits = [t for t in tickets if slug and t["epic"] == slug and t["id"] == entry]
+    elif local is not None and tree["scope"]:
+        hits = [t for t in tickets if t["epic"] == tree["scope"] and t["id"] == local]
+    if not hits and isinstance(local, str):
         # An id with a letter names its ticket in any epic before the words of a title can match it.
-        hits = [t for t in tickets if t["id"] == _id(ref)]
+        hits = [t for t in tickets if t["id"] == local]
     for pool in (in_scope(tree), tickets):
         if not hits:
             hits = [t for t in pool if t["file"] and low in (t["file"].lower(), t["file"][:-3].lower())]
-    if not hits:
-        hits = [t for t in tickets if t["tracker_id"] and low == t["tracker_id"].lower()]
+    if not hits and low in tree["tracked"]:
+        return tree["tracked"][low]
     if not hits and not ref.isdigit():
         hits = [t for t in in_scope(tree) if low in t["title"].lower()]
     if not hits:
@@ -2872,7 +1820,7 @@ def plan_path(t: dict, tree: dict) -> Path:
 
 
 def cmd_find(args) -> dict:
-    folder = _folder(args)
+    folder = Path(args.dir)
     t, tree = locate(args, folder, args.ref)
     home = tree["folders"][t["epic"]]
     row = public(t, tree)
@@ -2884,6 +1832,8 @@ def cmd_find(args) -> dict:
     container = home / f"{home.name}.md"  # an epic's file, or the initiative's for a leaf directly under one
     return {
         **row,
+        "store": connection["store"],
+        **({"problems": tree["problems"]} if tree["problems"] else {}),
         "folder": home.name,
         "description": entry.get("description", ""),
         "verify": entry.get("verify", ""),
@@ -2909,92 +1859,48 @@ def parent_file(path: Path) -> Path | None:
     return own if own.is_file() and own != path else None
 
 
-def section_lines(text: str, name: str) -> list[str]:
-    """The lines under a `## <name>` heading, up to the next heading (case-insensitive heading match)."""
-    out, inside = [], False
-    target = name.strip().lower()
-    fence_char: str | None = None
-    fence_len = 0
-    for line in text.split("\n"):
-        if fence_char is not None:
-            cm = FENCE_CLOSE_RE.match(line)
-            if cm and cm.group(1)[0] == fence_char and len(cm.group(1)) >= fence_len:
-                fence_char = None
-                fence_len = 0
-            continue
-        om = FENCE_OPEN_RE.match(line)
-        if om:
-            tok = om.group(1)
-            if tok[0] != "`" or "`" not in om.group(2):
-                fence_char = tok[0]
-                fence_len = len(tok)
-                continue
-        if line.startswith("#"):
-            if inside and re.match(r"^#{1,2}[ \t]+", line.strip()):
-                break
-            hm = re.match(r"^##[ \t]+(.+?)[ \t]*$", line.strip())
-            if hm and hm.group(1).strip().lower() == target:
-                inside = True
-                continue
-        if inside:
-            out.append(line)
-    return out
+def tracker_spec(text: str) -> dict[str, str]:
+    sections = markdown_sections(visible_body(text))
+    return declared_spec_items(sections)
 
 
-def tracker_body(path: Path) -> dict:
-    """The title and body Publish sends for a ticket file; see the `body` command's help."""
-    text = read_text(path).replace("\r\n", "\n")
-    fm = parse_frontmatter(text, path.name)
-    lines = body_of(text).split("\n")
+def tracker_text(text: str, fm: dict) -> tuple[str, list[str]]:
+    lines = body_of(text).rstrip("\n").split("\n")
     heading = next((i for i, line in enumerate(lines) if line.startswith("# ")), None)
     title = str(fm.get("title") or "") or (lines[heading][2:].strip() if heading is not None else "")
     description = next((i for i, line in enumerate(lines) if line.strip() == "## Description"), None)
     for i in sorted({heading, description} - {None}, reverse=True):
         del lines[i : i + (2 if i + 1 < len(lines) and not lines[i + 1].strip() else 1)]
-    covers = fm.get("covers", "")
-    if covers == "":
-        covers = []
-    if not isinstance(covers, list):
-        raise TicketError(f"{path.name}: covers must be a list")
-    added = []
+    return title, lines
+
+
+def tracker_body(path: Path, document: tuple[str, dict] | None = None, parent_spec: dict | None = None) -> dict:
+    """The title and body Publish sends for a ticket file; see the `body` command's help."""
+    if document is None:
+        text = read_text(path)
+        fm = parse_frontmatter(text, path.name)
+    else:
+        text, fm = document
+    title, lines = tracker_text(text, fm)
+    result = {"file": str(path), "title": title}
+    covers = _str_list(fm.get("covers"), path.name, "covers")
     if covers:
         parent = parent_file(path)
         if parent is None:
-            raise TicketError(f"{path.name}: covers {', '.join(map(str, covers))} but no parent file holds them")
-        parent_text = read_text(parent).replace("\r\n", "\n")
-        spec_by_id: dict[str, str] = {}
-        for item_id, line in declared_spec_items(parent_text):
-            spec_by_id.setdefault(item_id, line)
-        spec_ids = set(spec_by_id)
-        parent_body = COMMENT_RE.sub("", body_of(parent_text))
-        legacy_items: list[str] = []
-        for raw_line in _strip_fenced_lines(section_lines(parent_body, "Requirements")):
-            cleaned = re.sub(r"^(?:[-*+]|\d+[.)])[ \t]+", "", raw_line.strip())
-            if not cleaned:
-                continue
-            no_wrap = re.sub(r"^[`*]+", "", cleaned)
-            if DECLARED_ID_RE.match(no_wrap):
-                continue
-            legacy_items.append(cleaned)
-        missing = []
-        for c in map(str, covers):
-            resolved_id = _resolve_declared_id(c, spec_ids)
-            hit = spec_by_id[resolved_id] if resolved_id is not None else None
-            if hit is None:
-                hit = next(
-                    (x for x in legacy_items if re.match(rf"{re.escape(c)}(?![0-9A-Za-z_-]|\.[0-9A-Za-z])", x)),
-                    None,
-                )
-            if hit is None:
-                missing.append(c)
-            else:
-                added.append(f"- covers — {hit}")
-        if missing:
+            raise TicketError(f"{path.name}: covers {', '.join(covers)} but no parent file holds them")
+        if parent_spec is None:
+            parent_spec = tracker_spec(read_text(parent))
+        # Never quote arbitrary text from an unrecognized template. Keep its IDs for the owner to verify.
+        if not parent_spec:
+            result["unchecked_covers"] = covers
+        resolved = {c: _resolve_declared_id(c, parent_spec) for c in covers}
+        missing = [c for c in covers if not resolved[c]]
+        if parent_spec and missing:
             raise TicketError(
                 f"{path.name}: covers {', '.join(missing)}, which {parent.name}'s Requirements or Capabilities does not hold",
                 missing=missing,
             )
-    if added:
+        added = [f"- covers — {parent_spec.get(resolved[c], c)}" for c in covers]
         refs = next((i for i, line in enumerate(lines) if line.strip() == "## References"), None)
         if refs is None:
             lines += ["", "## References", "", *added]
@@ -3005,16 +1911,18 @@ def tracker_body(path: Path) -> dict:
                 lines[refs + 1 : refs + 1] = ["", *added]
             else:
                 lines[last + 1 : last + 1] = added
-    return {"file": str(path), "title": title, "body": "\n".join(lines).strip("\n") + "\n"}
+    return {**result, "body": "\n".join(lines).strip("\n") + "\n"}
 
 
 def cmd_body(args) -> dict:
     if args.body_path is not None:
         return tracker_body(args.body_path)
-    t, tree = locate(args, _folder(args), args.ref)
+    t, tree = locate(args, Path(args.dir), args.ref)
     if not t["file"]:
         raise TicketError(f"{ref_name(t, tree)} has no leaf file yet; `tickets.py pull` writes it")
-    return tracker_body(tickets_dir(tree["folders"][t["epic"]]) / t["file"])
+    parent = tree["containers"].get(t["epic"], tree["root"])
+    spec = tracker_spec(parent["document"][0]) if parent and t["file_covers"] else None
+    return tracker_body(tickets_dir(tree["folders"][t["epic"]]) / t["file"], t["document"], spec)
 
 
 def ref_name(t: dict, tree: dict) -> str:
@@ -3022,7 +1930,7 @@ def ref_name(t: dict, tree: dict) -> str:
 
 
 def cmd_pull(args) -> dict:
-    folder = _folder(args)
+    folder = Path(args.dir)
     tree = load_tree(folder)
     n = _id(args.id)
     t = next((t for t in in_scope(tree) if t["epic"] == folder.name and t["id"] == n), None)
@@ -3030,17 +1938,14 @@ def cmd_pull(args) -> dict:
         raise TicketError(f"{shown(folder)}/{BREAKDOWN} has no entry {args.id}")
     if t["file"]:
         raise TicketError(f"entry {args.id} is already pulled: {t['file']}")
-    path = write_leaf(t, tree, project_root_for(args, folder))
+    path = write_leaf(t, tree, args.project_root)
     return {"file": path.name, "refine": t["refine"]}
 
 
 def parent_reference(folder: Path, root: Path | None) -> str:
     """The epic file as a leaf's `- parent —` reference names it."""
     epic_file = folder / f"{folder.name}.md"
-    try:
-        return Path(os.path.relpath(epic_file, root)).as_posix() if root else epic_file.as_posix()
-    except ValueError:  # another drive on Windows
-        return epic_file.as_posix()
+    return (epic_file.relative_to(root) if root and epic_file.is_relative_to(root) else epic_file).as_posix()
 
 
 def write_leaf(t: dict, tree: dict, root: Path | None) -> Path:
@@ -3089,31 +1994,38 @@ def quoted(value: str) -> str:
     return frontmatter.Quoted(value)
 
 
-def edit_frontmatter(path: Path, values: dict) -> str:
+def edit_frontmatter(path: Path, values: dict, *, undo: dict | None = None) -> str:
     """Set frontmatter values in a file, keeping its other lines, its line endings and byte-order mark; an empty
     value removes the field. Returns the new text."""
     raw = path.read_bytes()
     text = raw.decode("utf-8-sig").replace("\r\n", "\n")
     before = parse_frontmatter(text, path.name)
+    changed = {k: v for k, v in values.items() if v != "" and before.get(k) != v}
+    removed = tuple(k for k, v in values.items() if v == "" and k in before)
+    if not changed and not removed:
+        return text
     try:
         block, body = frontmatter.split(text)
     except ValueError:
         raise TicketError("ticket has no frontmatter") from None
     head = text[: text.index("\n") + 1]
     closing = text[len(head) + len(block) : len(text) - len(body)]
-    changed = {k: v for k, v in values.items() if v != ""}
     # An edit the other fields do not survive, such as removing an anchor another field names, is refused.
     try:
-        block = frontmatter.set_fields(block, {}, tuple(k for k in values if k not in changed))
-        for key, value in changed.items():  # one at a time, so a new field goes last
-            block = frontmatter.set_fields(block, {key: value})
+        # set_fields inserts new fields after a preceding edit. Append them after all existing fields.
+        block = frontmatter.set_fields(block, {k: v for k, v in changed.items() if k in before}, removed)
+        added = {k: v for k, v in changed.items() if k not in before}
+        if added:
+            block = frontmatter.set_fields(block, added)
         text = head + block + closing + body
-        ok = parse_frontmatter(text, path.name) == {k: v for k, v in before.items() if k not in values} | changed
+        ok = parse_frontmatter(text, path.name) == {k: v for k, v in before.items() if k not in removed} | changed
     except (ValueError, TicketError):
         ok = False
     if not ok:
         raise TicketError(f"{path.name}: {', '.join(values)} cannot be edited in place; edit the frontmatter by hand")
     write_atomic(path, encode_like(text, raw))
+    if undo is not None:
+        undo.setdefault(path, raw)
     return text
 
 
@@ -3179,24 +2091,19 @@ def store_locks(stores, timeout: float = 30):
 
 
 def command_stores(args) -> set[Path]:
-    """Freeze path arguments before locking; command reads still happen under the lock."""
+    """Freeze all paths before locking, including a move's destination in the selected project."""
+    source = resolve_source(args)
+    if args.body_path:
+        return {physical_store(source.parent)}
     if args.func == cmd_move:
-        args.src, args.to = str(locate_dir(args, args.src)), str(locate_dir(args, args.to))
-        folders = [Path(args.src), Path(args.to)]
-    else:
-        if args.func == cmd_body:
-            # Freeze the path vs. reference decision even if a concurrent move changes file existence.
-            path = Path(args.ref)
-            if path.suffix == ".md" and path.is_file() and (args.dir is None or len(path.parts) > 1):
-                args.body_path = path.resolve()
-                return {physical_store(args.body_path.parent)}
-            args.body_path = None
-        folder = _folder(args)
-        args.dir = str(folder)
-        folders = [folder]
-        if getattr(args, "backlog", None):
-            folders.append(args.backlog)
-    return {physical_store(p) for p in folders}
+        dest = locate_dir(args, args.to, destination=True)
+        args.src, args.to = str(source), str(dest)
+        return {physical_store(source), physical_store(dest)}
+    args.dir = str(source)
+    stores = {physical_store(source)}
+    if getattr(args, "backlog", None):
+        stores.add(physical_store(args.backlog))
+    return stores
 
 
 def writable_metadata(path: Path) -> os.stat_result:
@@ -3266,26 +2173,32 @@ def encode_like(text: str, old: bytes | None) -> bytes:
 
 def cmd_mark(args) -> dict:
     """Write status, assignee, baseline_revision, and blocked fields to the ticket's result/plan; never to its leaf file."""
-    folder = _folder(args)
-    store = store_name(project_root_for(args, folder), include_workspace=not getattr(args, "no_workspace", False))
-    if store != "repo":
-        raise StoreRefusal(f"store is {store}: change status through the store's write verb, not this script")
+    folder = Path(args.dir)
+    store = connection["store"]
+    if store != "repo" and (not args.receipt_only or args.assignee is not None or args.status in ("done", "dropped")):
+        raise StoreRefusal(
+            f"store is {store}: use the store's write verb for board changes, --receipt-only for build progress"
+        )
     t, tree = locate(args, folder, args.ref)
     path = plan_path(t, tree)
-    blocked = {"blocked_at": "", "blocked_reason": ""}
+    extra = {"blocked_at": "", "blocked_reason": ""}
     if args.blocked is not None:
-        blocked = {"blocked_at": quoted(date.today().isoformat()), "blocked_reason": quoted(args.blocked)}
+        extra.update(blocked_at=quoted(date.today().isoformat()), blocked_reason=quoted(args.blocked))
+    if store != "repo":
+        extra["build_id"] = quoted(t.get("build_id") or uuid4().hex) if args.status == "built" else ""
     baseline = getattr(args, "baseline", None)
     created = not t.get("plan")
     if created:
-        assignee = args.assignee if args.assignee is not None else t["assignee"]
+        assignee = args.assignee
+        if assignee is None and store == "repo":
+            assignee = t["assignee"]
         fields = {
             "title": quoted(t["title"]),
             "ticket": t["id"] if t["id"] is not None else quoted(t["file"][:-3]),
             "status": args.status,
             "baseline_revision": quoted(baseline) if baseline else "",
             "assignee": quoted(assignee) if assignee else "",
-            **blocked,
+            **extra,
         }
         text = frontmatter.dump({k: v for k, v in fields.items() if v != ""})
         data = text.encode("utf-8")  # before the file is opened, so a failure leaves no empty plan
@@ -3294,11 +2207,11 @@ def cmd_mark(args) -> dict:
         except FileExistsError:
             raise TicketError(f"{path.name} exists already and is not the plan for {ref_name(t, tree)}") from None
     else:
-        values = {"status": args.status, **blocked}
+        values = {"status": args.status, **extra}
         if args.assignee is not None:
             values["assignee"] = quoted(args.assignee)
         if baseline:
-            existing_fm = parse_frontmatter(read_text(path), path.name)
+            _, existing_fm = t["plan_document"]
             if not str(existing_fm.get("baseline_revision", "") or "").strip():
                 values["baseline_revision"] = quoted(baseline)
         text = edit_frontmatter(path, values)
@@ -3316,7 +2229,7 @@ def cmd_mark(args) -> dict:
 MIRROR_KEYS = ("ref", "tracker_id", "remote", "tracker_status", "assignee", "after")
 
 
-def _mirror_values(item: dict, where: str) -> dict[str, str]:
+def _mirror_values(item: dict, where: str) -> dict:
     """The frontmatter lines one mirrored ticket sets, each validated."""
     values = {}
     for key in ("tracker_id", "remote", "assignee"):
@@ -3344,22 +2257,26 @@ def _mirror_values(item: dict, where: str) -> dict[str, str]:
 
 def by_tracker_id(tree: dict, tracker_id: str) -> dict:
     """The one ticket that already carries a tracker id; nothing else about it is matched."""
-    hits = [t for t in tree["tickets"] if t["tracker_id"] and t["tracker_id"].lower() == tracker_id.lower()]
-    if not hits:
+    hit = tree["tracked"].get(tracker_id.lower())
+    if not hit:
         raise NoMatch(f"no ticket carries tracker_id {tracker_id!r}")
-    if len(hits) > 1:
-        raise TicketError(f"tracker_id {tracker_id!r} is on more than one ticket")
-    return hits[0]
+    return hit
 
 
 def container_named(tree: dict, name: str, by_ref: bool) -> dict | None:
     """The container whose tracker id, or with a `ref` whose folder, is `name`: its folder and its file's status."""
     low = name.lower()
-    for folder in [*tree["folders"].values(), *([tree["initiative"]] if tree["initiative"] else [])]:
-        path = folder / f"{folder.name}.md"
-        if not path.is_file():
-            continue
-        fm = parse_frontmatter(read_text(path), f"{folder.name}/{path.name}")
+    folders = tree["folders"].copy()
+    if initiative := tree["initiative"]:
+        folders[initiative.name] = initiative
+    for folder in folders.values():
+        if folder.name in tree["containers"]:
+            _, fm = tree["containers"][folder.name]["document"]
+        else:
+            path = folder / f"{folder.name}.md"
+            if not path.is_file():
+                continue
+            fm = parse_frontmatter(read_text(path), f"{folder.name}/{path.name}")
         tracker_id = str(fm.get("tracker_id", "") or "")
         if fm.get("type") in CONTAINER_TYPES and (
             (tracker_id and tracker_id.lower() == low) or (by_ref and folder.name.lower() == low)
@@ -3368,18 +2285,123 @@ def container_named(tree: dict, name: str, by_ref: bool) -> dict | None:
     return None
 
 
-def mirror_store(args, folder: Path) -> tuple[Path | None, str]:
-    root = project_root_for(args, folder)
-    store = store_name(root, include_workspace=not getattr(args, "no_workspace", False))
-    if store == "repo":
-        raise StoreRefusal("store is repo: there is no tracker to mirror")
-    return root, store
+def published_tickets(tree: dict):
+    """In-scope published files, with prerequisites resolved across the whole initiative."""
+    containers = tree["containers"].copy()
+    if root := tree["root"]:
+        containers.setdefault(root["slug"], root)
+    ids = {slug: c["tracker_id"] for slug, c in containers.items()}
+    ids.update({t["key"]: t["tracker_id"] for t in tree["tickets"]})
+    files = [
+        (c, tree["folders"][slug] / f"{slug}.md")
+        for slug, c in containers.items()
+        if c["tracker_id"] and tree["scope"] in (None, slug)
+    ]
+    files.extend((t, tickets_dir(tree["folders"][t["epic"]]) / t["file"]) for t in in_scope(tree) if t["tracker_id"])
+    parents = {tree["folders"][slug]: c for slug, c in containers.items()}
+
+    @cache
+    def parent_info(path):
+        if path is None:
+            return "", None
+        if container := parents.get(path.parent):
+            text, fm = container["document"]
+        else:
+            text = read_text(path)
+            fm = parse_frontmatter(text, path.name)
+        tracker_id = str(fm.get("tracker_id") or "") or parent_info(parent_file(path))[0]
+        return tracker_id, tracker_spec(text)
+
+    for row, path in files:
+        parent_id, spec = parent_info(parent_file(path))
+        after = [ids[k] for k in row.get("after", [])]
+        if blockers := row.get("raw_after"):  # The initiative's siblings are outside the loaded epic graph.
+            siblings = {
+                d.name: str(_safe_frontmatter(d / f"{d.name}.md").get("tracker_id") or "")
+                for d in path.parent.parent.glob("initiative-*")
+                if d.name in blockers
+            }
+            after = [siblings.get(str(slug), "") for slug in blockers]
+        try:
+            fields = tracker_body(path, row["document"], spec)
+            del fields["file"]
+        except TicketError as error:
+            tree["problems"].append(str(error))
+            fields = {"title": tracker_text(*row["document"])[0], "body": None}
+        fields.update(
+            parent=parent_id,
+            after=after,
+            tracker_status=row.get("tracker_status") or row.get("state") or row["status"] or "backlog",
+            assignee=row["assignee"],
+        )
+        yield row, fields
+
+
+def cmd_reconcile(args) -> dict:
+    """Compare a scoped listing without contacting the tracker or changing the tree."""
+    folder = Path(args.dir)
+    tree = load_tree(folder, header=read_header(folder))
+    listing = args.input_data
+    if not isinstance(listing, dict) or not isinstance(listing.get("items"), list):
+        raise TicketError("reconcile expects a JSON object with an items array")
+    complete = listing.get("complete", False)
+    if not isinstance(complete, bool):
+        raise TicketError("complete must be true or false")
+    remote, duplicates = {}, set()
+    for n, item in enumerate(listing["items"], 1):
+        tid = item.get("tracker_id") if isinstance(item, dict) else None
+        if isinstance(tid, bool) or not isinstance(tid, (str, int)) or not str(tid).strip():
+            raise TicketError(f"item {n}: expected a tracker_id")
+        key = str(tid).lower()
+        if key in remote:
+            duplicates.add(key)
+        remote[key] = item
+
+    missing, changed, unknown, unchecked, seen = [], {}, {}, {}, set()
+    for row, expected in published_tickets(tree):
+        tid = row["tracker_id"]
+        key = tid.lower()
+        if key in seen:
+            raise TicketError(f"tracker_id {tid!r} is on more than one ticket")
+        seen.add(key)
+        if key in duplicates:
+            continue
+        if key not in remote and complete:
+            missing.append(tid)
+            continue
+        item = remote.get(key, {})
+        if claims := expected.pop("unchecked_covers", None):
+            unchecked[tid] = claims
+        for field, want in expected.items():
+            got = item.get(field)
+            if want is None or got is None or (field == "after" and "" in want):
+                unknown.setdefault(tid, []).append(field)
+                continue
+            if field == "after":
+                if not isinstance(got, list):
+                    raise TicketError(f"{tid}: after must be a list of tracker IDs")
+                got, want = {str(i).lower() for i in got}, {i.lower() for i in want}
+            elif field == "parent":
+                got, want = str(got).lower(), want.lower()
+            elif field == "body" and isinstance(got, str):
+                got, want = got.replace("\r\n", "\n").rstrip("\n"), want.rstrip("\n")
+            if got != want:
+                changed.setdefault(tid, []).append(field)
+    report = {
+        "missing": missing,
+        "extra": [remote[k]["tracker_id"] for k in sorted(remote.keys() - seen - duplicates)],
+        "duplicates": [remote[k]["tracker_id"] for k in sorted(duplicates)],
+        "changed": changed,
+        "unknown": unknown,
+        "unchecked_covers": unchecked,
+        "problems": tree["problems"],
+    }
+    return {"folder": folder.name, "complete": complete, "clean": complete and not any(report.values()), **report}
 
 
 def cmd_mirror(args) -> dict:
     """Write tracker fields to leaf files, never the build's status."""
-    folder = _folder(args)
-    root, store = mirror_store(args, folder)
+    folder = Path(args.dir)
     items = args.input_data
     if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
         raise TicketError("mirror reads a JSON array of objects on stdin")
@@ -3401,7 +2423,7 @@ def cmd_mirror(args) -> dict:
         if isinstance(name, bool) or not isinstance(name, (int, str)) or name == "":
             raise TicketError(f"item {n}: give a ref, or the tracker_id of a ticket that already carries it")
         values = _mirror_values(item, where)
-        hit = miss = container = None
+        miss = container = None
         for tree in trees:
             try:
                 if "ref" in item and tree is not trees[0] and str(name).strip().isdigit():
@@ -3412,43 +2434,45 @@ def cmd_mirror(args) -> dict:
                 miss = miss or e
                 container = container or container_named(tree, str(name), "ref" in item)
                 continue
-            hit = (t, tree)
             break
-        if hit is None:
+        else:
             if container:
                 # A container's file is Sofia's to edit; the row shows what the tracker says against it.
                 containers.append({"ref": name, **container, "tracker_status": item.get("tracker_status", "")})
             else:
                 unmatched.append({"ref": name, "error": str(miss)})
             continue
-        if id(hit[0]) in seen:
-            raise TicketError(f"{where}: {ref_name(*hit)} is named twice")
-        seen.add(id(hit[0]))
-        work.append((*hit, values))
+        if id(t) in seen:
+            raise TicketError(f"{where}: {ref_name(t, tree)} is named twice")
+        seen.add(id(t))
+        if "ref" not in item:
+            values.pop("tracker_id")  # This is the lookup key, not a new binding.
+        # The caller confirms review. Bind it to the local build without changing the receipt.
+        if values.get("tracker_status") == "review" and t.get("build_id"):
+            values["reviewed_build"] = quoted(t["build_id"])
+        work.append((t, tree, values))
     undo, mirrored = {}, []
     try:
         for t, tree, values in work:
             pulled = not t["file"]
             if pulled:
-                path = write_leaf(t, tree, root)
+                path = write_leaf(t, tree, args.project_root)
                 undo[path] = None
             else:
                 path = tickets_dir(tree["folders"][t["epic"]]) / t["file"]
-                original = path.read_bytes()
-            edit_frontmatter(path, values)
-            if not pulled:
-                undo[path] = original
+            edit_frontmatter(path, values, undo=undo)
             ref_out = row_ref(t, tree) if tree is trees[0] else path.name
             mirrored.append({"ref": ref_out, "file": path.name, "pulled": pulled, "set": sorted(values)})
-        for f in folders:
-            load_tree(f)
+        if undo:
+            for f in folders:
+                load_tree(f)
     except (TicketError, OSError, ValueError) as e:
         rollback(undo, e)
         # The discovery procedure needs `unmatched` even when a known ticket's `after` named one of them.
         raise TicketError(f"nothing was mirrored: {e}", **({"unmatched": unmatched} if unmatched else {})) from e
     return {
         "folder": folder.name,
-        "store": store,
+        "store": connection["store"],
         "mirrored": mirrored,
         "containers": containers,
         "unmatched": unmatched,
@@ -3477,9 +2501,9 @@ def parse_table(block: str) -> tuple[str, dict]:
     return kind, row
 
 
-def list_text(values: list) -> str:
-    """A list as `tickets.toml` reads it back: numbers bare, strings quoted."""
-    return "[" + ", ".join(str(v) if isinstance(v, int) else json.dumps(v, ensure_ascii=False) for v in values) + "]"
+def toml_value(value) -> str:
+    """JSON literals for the strings, numbers, booleans and arrays allowed in an entry."""
+    return json.dumps(value, ensure_ascii=False)
 
 
 def fm_list(values: list) -> list:
@@ -3494,7 +2518,7 @@ def set_after_line(block: str, current: list, new: list, where: str) -> str:
             raise ValueError
     except ValueError:
         raise TicketError(f"{where}: `after` must sit on one line to be rewritten") from None
-    return block[: m.start()] + m.group(1) + list_text(new) + m.group(3) + block[m.end() :]
+    return block[: m.start()] + m.group(1) + toml_value(new) + m.group(3) + block[m.end() :]
 
 
 NOTES_LINE_RE = re.compile(r"^[ \t]*notes[ \t]*=.*$", re.M)
@@ -3504,8 +2528,8 @@ HEADING_RE = re.compile(r"^#{1,2} ", re.M)
 
 def cmd_note(args) -> dict:
     """Append a note to a ticket no build has started: its entry's `notes`, or its leaf file's `## Notes`."""
-    folder = _folder(args)
-    store = store_name(project_root_for(args, folder), include_workspace=not getattr(args, "no_workspace", False))
+    folder = Path(args.dir)
+    store = connection["store"]
     if store != "repo":
         raise StoreRefusal(f"store is {store}: add the note through the store, not this script")
     note = args.text.strip()
@@ -3545,10 +2569,10 @@ def cmd_note(args) -> dict:
             whole = False
         if not whole:
             raise TicketError(f"{where}: entry {t['id']}'s `notes` must sit on one line to be added to")
-        new = block[: m.start()] + f"notes = {list_text(notes)}" + block[m.end() :]
+        new = block[: m.start()] + f"notes = {toml_value(notes)}" + block[m.end() :]
     else:
         body = block.rstrip("\n")
-        new = f"{body}\nnotes = {list_text(notes)}\n{block[len(body) + 1 :]}"
+        new = f"{body}\nnotes = {toml_value(notes)}\n{block[len(body) + 1 :]}"
     try:
         ok = parse_table(new)[1] == {**row, "notes": notes}
     except tomllib.TOMLDecodeError:
@@ -3558,13 +2582,6 @@ def cmd_note(args) -> dict:
     tables[i] = new
     write_atomic(path, encode_like(head + "".join(tables), path.read_bytes()))
     return {"ticket": ref_name(t, tree), "file": str(path), "note": note}
-
-
-ENTRY_TEXT = ("title", "description", "verify", "unknown")
-ENTRY_LISTS = ("covers", "okrs", "invariants", "context", "references", "notes")
-ENTRY_FLAGS = ("hitl", "refine", "plan_checkpoint", "done_checkpoint")
-ENTRY_KEYS = ("type", "title", "description", "verify", "covers", "okrs", "invariants", "context", "after", "hitl",
-              "risk", "estimate", "unknown", "references", "notes", "refine", "plan_checkpoint", "done_checkpoint")  # fmt: skip
 
 
 def entry_block(n: int, item, where: str) -> str:
@@ -3583,7 +2600,7 @@ def entry_block(n: int, item, where: str) -> str:
         if key not in item:
             continue
         v = item[key]
-        if key in ENTRY_TEXT or key in ("type", "risk"):
+        if key in ENTRY_TEXT or key == "type":
             ok = isinstance(v, str)
         elif key in ENTRY_LISTS:
             ok = isinstance(v, list) and all(isinstance(x, str) for x in v)
@@ -3597,13 +2614,7 @@ def entry_block(n: int, item, where: str) -> str:
             ok = isinstance(v, (int, float, str)) and not isinstance(v, bool)
         if not ok:
             raise TicketError(f"{where}: `{key}` has the wrong type")
-        if isinstance(v, list):
-            text = list_text(v)
-        elif isinstance(v, bool):
-            text = "true" if v else "false"
-        else:
-            text = json.dumps(v, ensure_ascii=False)
-        lines.append(f"{key} = {text}")
+        lines.append(f"{key} = {toml_value(v)}")
     block = "\n".join(lines) + "\n"
     try:
         same = tomllib.loads(block)["entry"][0] == {"id": n, **item}
@@ -3616,7 +2627,7 @@ def entry_block(n: int, item, where: str) -> str:
 
 def cmd_add(args) -> dict:
     """Append an entry to a folder's `tickets.toml` from a JSON object on stdin."""
-    folder = locate_dir(args, args.dir)
+    folder = Path(args.dir)
     tree = load_tree(folder)
     if tree["scope"] is None:
         raise TicketError(f"{folder.name} holds epics, not entries")
@@ -3650,8 +2661,8 @@ def cmd_add(args) -> dict:
 
 def cmd_move(args) -> dict:
     """Move an entry, with its leaf file and plan, to another folder, rewriting ids and every `after` that names it."""
-    src, dest = locate_dir(args, args.src), locate_dir(args, args.to)
-    root = project_root_for(args, src)
+    src, dest = Path(args.src), Path(args.to)
+    root = args.project_root
     tree = load_tree(src)
     t = resolve_ticket(tree, args.ref)
     old = tree["folders"][t["epic"]]
@@ -3801,9 +2812,7 @@ def cmd_move(args) -> dict:
             write_atomic(path, encode_like(text, original), create=original is None)
             undo[path] = original
         for path, values in fm_writes:
-            original = path.read_bytes()
-            edit_frontmatter(path, values)
-            undo[path] = original
+            edit_frontmatter(path, values, undo=undo)
         for source, target, values in moves:
             raw = source.read_bytes()
             original = raw
@@ -3853,8 +2862,8 @@ BACKLOG_HELP = (
     "except by a bare number, which is ambiguous there unless it is the ticket's tracker id."
 )
 
-PARENT_HELP = """A program (`type: program`) or parent initiative (`[[initiative]]` in `tickets.toml`) works
-only with status and next; the other commands want one of its child initiatives."""
+PARENT_HELP = """For a program or parent initiative, use status, next, or trace.
+For this command, name one of its child initiatives."""
 
 HELP = {
     "next": f"""Tickets grouped by what can happen next, in build order.
@@ -3887,21 +2896,23 @@ it does not list, each with its declared `after`, and `refined`, false only when
 `gated_by`, `blocks`, or `next_id`.
 
 Metadata on every `status` response: `container_type` (`"program"`, `"initiative"`, `"epic"`, or null on
-`backlog/`), `has_spec`, `unadopted_runs` (`[{{path, template, status}}]`), `companions`
-(`[{{path, template}}]`), `unrefined_epics`, `ready_entries`, and `open_questions_count`. `template` comes
-from frontmatter `template:` (checking a companion's sibling primary doc before prefix fallback).
+`backlog/`), `unrefined_epics` and `ready_entries`. A ticket's `unknown` blocks pickup until resolved.
 
 On a program or parent initiative: `initiatives`, one row per listed child initiative in build order then
 any unlisted `tickets/initiative-*` folder, each with `id`, `slug`, `title`, `after` (as `[{{initiative,
 needs}}]`), `folder` (null until found in `tickets/` or beside a legacy parent), and `waiting_on`, the
 initiatives it is after whose file is not `status: done`; a row with a folder also has that file's `status`
 and `counts`, its tickets by state. `order_conflict` lists an initiative after one later in build order.
-`counts` aggregates all existing children, `has_spec`/`unadopted_runs`/`companions` stay container-local,
-and `unrefined_epics` (`<child>/<epic>`), `ready_entries` (`<child>/<ref>`), and `open_questions_count`
-roll up across open children (`waiting_on`-blocked children excluded from `ready_entries`).""",
-    "trace": f"""Trace requirement coverage, covers drift, OKRs, context files, and plan alignment.
+`counts` includes all existing children. `unrefined_epics` (`<child>/<epic>`) and `ready_entries`
+(`<child>/<ref>`) roll up open children. Children with `waiting_on` contribute no ready entries.""",
+    "trace": f"""Trace requirements, covers drift, OKRs, context files, and result or plan coverage.
 
 {DIR_HELP} With no <dir>, `backlog` holds the same trace view of the backlog folder.
+A completed result without a body is flagged as `empty_result` in `plan_coverage`.
+Unlinked results and invalid plan statuses appear in `problems` and prevent a clean trace.
+A clean trace checks ID references. Inspect the result for test outcomes.
+`unchecked_spec` means no declarations were recognized. Verify the actual contract and
+`unchecked_context` links separately. Either makes the trace incomplete (`clean: false`).
 
 Output: `declared_ids`, `parked_ids`, `uncovered_ids`, `dangling_covers`, `covers_drift`,
 `declared_okrs`, `unmapped_okrs`, `okr_coverage`, `declared_invariants`, `missing_context`,
@@ -3913,7 +2924,8 @@ Output: `declared_ids`, `parked_ids`, `uncovered_ids`, `dangling_covers`, `cover
 {BACKLOG_HELP}
 {REF_HELP}
 
-Output: the ticket's row; its entry's `description`, `verify`, `references`, and `notes`, all empty once
+Output: the ticket's row, `store`, any `problems` including unlinked results; its entry's
+`description`, `verify`, `references`, and `notes`, all empty once
 the entry is pulled, when `story_file` holds them; `okrs`, `invariants`, and `context` (from the entry,
 overridden by the story file when pulled); `unknown`; its `folder`; and the absolute paths
 `epic_file` (the file of the container it is under, null in a backlog folder), `story_file` (null until
@@ -3927,18 +2939,19 @@ the entry is pulled), and `plan` (where its plan is or goes; it may not exist ye
 A path to a ticket file, a container's own file included, is read as it is; with <dir>, a bare file name
 names a ticket in it.
 
-The body is the file without its frontmatter, its first `# ` line, or its `## Description` heading. Each
-`covers` id adds `- covers — <the line>` to the end of References, the line being the one in the parent's
-Requirements that starts with that id, its list marker dropped. A covered id the parent's Requirements
-lacks is an error naming it under `missing`. The file is not changed.
+The preview removes frontmatter, the title and the Description heading. References quote each
+covered declaration from Requirements or Capabilities. An absent ID there is an error (`missing`).
+With no recognized declarations, References cite IDs alone. Verify `unchecked_covers` against
+the original source before publishing. The file is unchanged.
 
-Output: `file` (absolute path), `title` (the frontmatter's, else the `# ` line's), and `body`.""",
+Output: `file` (absolute path), `title`, `body` and, when needed, `unchecked_covers`.""",
     "pull": f"""Write an entry's leaf file from its entry.
 
 <dir> is the epic folder and <id> the entry's id. The file is `<type>-<slug of the title>.md` in the
 epic's `tickets/` folder: `after` and `hitl` always, other fields only when the entry sets them, no status.
 {PARENT_HELP}""",
-    "mark": f"""Set a ticket's status in its plan; never in its leaf file. Repo store only.
+    "mark": f"""Record progress in the local result or legacy plan. Tracker stores require --receipt-only
+and keep assignment, done and dropped on the tracker. This command never updates a tracker.
 
 {DIR_HELP}
 {PARENT_HELP}
@@ -3946,22 +2959,39 @@ epic's `tickets/` folder: `after` and `hitl` always, other fields only when the 
 {REF_HELP}
 
 A ticket with no plan gets one holding only frontmatter. `--blocked` sets `blocked_at` (today) and
-`blocked_reason`; without it both are cleared.""",
+`blocked_reason`; without it both are cleared. On a tracker store, a new build waits for a verified review via `mirror`.""",
+    "reconcile": f"""Compare published tickets and containers with a scoped tracker listing. Read only.
+
+{DIR_HELP}
+{PARENT_HELP}
+
+--tracker FILE (default: stdin) takes a JSON object with `complete` (true only after all pages and
+missing IDs were checked) and `items`. Each item has a `tracker_id`, full `title` and `body`, `parent`
+(tracker ID), `after` (blocking tracker IDs), `assignee` and `tracker_status` ({", ".join(STATES)}).
+Use "" or [] for known empty values. Omit unreadable fields. Include just the ID for an inaccessible
+ticket. Use the same scope as the folder, including closed items. Check backlog separately.
+
+`changed` and `unknown` list fields by ID. Verify `unchecked_covers` against their original sources.
+`missing`, `extra` and `duplicates` list IDs. Exit 0 means the
+comparison ran. Only `clean: true` means the complete listing matched without problems.""",
     "mirror": f"""Write what a tracker returned into leaf files. Tracker stores only.
 
 {DIR_HELP}
 {PARENT_HELP}
 {BACKLOG_HELP}
 
-Stdin is a JSON array, one object per ticket: `ref` (or `tracker_id` alone, which matches only a ticket
-that already carries that id) and any of `tracker_id`, `remote`, `tracker_status` ({", ".join(STATES)}),
-`assignee`, and `after` (a list: a number is a sibling's id, a string any other prerequisite form, a
-tracker id included). Only the keys given are written, an empty string removes the line, and `status` is
-never written. An entry with no leaf file is pulled first. A published container, named by its folder or
-its tracker id, is listed under `containers` with its file's `status` and the `tracker_status` given, and
-nothing is written to it. A ticket the tree does not hold is listed under `unmatched` and the rest are
-written; values that would leave the tree unreadable write nothing, and the error then still lists
-`unmatched`.""",
+Send a JSON array on stdin. Identify each ticket by `ref` or its existing `tracker_id`. Supply only
+changed fields: `tracker_id`, `remote`, `tracker_status` ({", ".join(STATES)}), `assignee`, or `after`.
+An empty string removes a field. The build's `status` stays local.
+Send `review` only for a verified review of the current work. Use `in-progress` when work resumes.
+If two states share a column, use the team's evidence to distinguish them.
+
+`after` replaces the full list. Use numbers for sibling IDs and strings for tracker IDs or other
+references. Omit it if the same tickets are prerequisites.
+
+A bare entry is pulled first. Published containers are reported in `containers` with their local and
+tracker statuses. Unknown tickets appear in `unmatched`. Neither is edited. If a change makes the
+tree unreadable, the batch rolls back and the error still lists `unmatched`.""",
     "note": f"""Add a one-line note to a ticket no build has started. Repo store only.
 
 {DIR_HELP}
@@ -3979,8 +3009,8 @@ Output: `ticket`, `file` (the file written), and `note`.""",
 <dir> is an epic folder, a backlog folder, or an initiative folder with no epics: a path, or a folder's
 name as for the other commands. Stdin is one JSON object with the entry's keys, as the skill's
 `assets/tickets-template.toml` describes them: `type` ({", ".join(LEAF_TYPES)}) and `title` are required;
-`description`, `verify`, `unknown`, and `risk` (low, medium, high) are strings; `covers`, `references`,
-and `notes` lists of strings; `after` a list whose numbers are sibling ids and whose strings are any
+`description`, `verify`, `unknown`, and `risk` (low, medium, high) are strings.
+{", ".join(ENTRY_LISTS)} take lists of strings. `after` a list whose numbers are sibling ids and whose strings are any
 other prerequisite form; `hitl`, `refine`, `plan_checkpoint`, and `done_checkpoint` booleans; `estimate`
 a number or a string. Any other key, `id` included, is refused.
 
@@ -3990,7 +3020,8 @@ template's order. An `after` naming nothing, or one that makes a cycle, writes n
 Output: `folder`, `id`, `ref` (as find on the initiative resolves it), and `entry`, the table written.""",
     "move": f"""Move an entry to another folder, with its leaf file and plan.
 
-<from> and <to> are folders as <dir> is for the other commands; <ref> names an entry in <from>.
+<ref> names an entry in <from>. A short <to> folder name uses the source project or --project-root.
+Use an explicit path to move to a different project.
 {PARENT_HELP}
 {REF_HELP}
 
@@ -4010,7 +3041,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=raw)
     parser.add_argument(
         "--project-root",
-        help="project holding _bmad/; default: walk up from the ticket folder, or the working directory with no folder",
+        help="project holding _bmad/; defaults to the invoking project for its output folder, else the ticket's project",
     )
     parser.add_argument(
         "--no-workspace",
@@ -4018,95 +3049,55 @@ def main() -> int:
         help="resolve only the current repository's own _bmad/ without inheriting an outer workspace root",
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    p = sub.add_parser(
-        "next",
-        help="tickets whose prerequisites are done or in review, by state",
-        description=HELP["next"],
-        formatter_class=raw,
-    )
-    p.add_argument("dir", nargs="?", help="default: the active initiative")
+
+    def command(name, handler, summary):
+        p = sub.add_parser(name, help=summary, description=HELP[name], formatter_class=raw)
+        p.set_defaults(func=handler)
+        if name in ("pull", "add"):
+            p.add_argument("dir")
+        elif name != "move":
+            p.add_argument("dir", nargs="?", help="default: the active initiative")
+        return p
+
+    p = command("next", cmd_next, "tickets whose prerequisites are done or in review, by state")
     p.add_argument("--synced", action="store_true", help="tracker status was mirrored just now")
-    p.set_defaults(func=cmd_next)
-    p = sub.add_parser("status", help="every ticket resolved", description=HELP["status"], formatter_class=raw)
-    p.add_argument("dir", nargs="?", help="default: the active initiative")
-    p.set_defaults(func=cmd_status)
-    p = sub.add_parser(
-        "trace",
-        help="requirement, OKR, context, and plan traceability report",
-        description=HELP["trace"],
-        formatter_class=raw,
-    )
-    p.add_argument("dir", nargs="?", help="default: the active initiative")
-    p.set_defaults(func=cmd_trace)
-    p = sub.add_parser("find", help="the one ticket a reference names", description=HELP["find"], formatter_class=raw)
-    p.add_argument("dir", nargs="?", help="default: the active initiative")
-    p.add_argument("ref")
-    p.set_defaults(func=cmd_find)
-    p = sub.add_parser(
-        "body", help="the title and body published to a tracker", description=HELP["body"], formatter_class=raw
-    )
-    p.add_argument("dir", nargs="?", help="default: the active initiative")
+    command("status", cmd_status, "every ticket resolved")
+    command("trace", cmd_trace, "requirement, OKR, context, and result coverage")
+    command("find", cmd_find, "the one ticket a reference names").add_argument("ref")
+    p = command("body", cmd_body, "the title and body published to a tracker")
     p.add_argument("ref", help="a ticket reference, or a path to a ticket file")
-    p.set_defaults(func=cmd_body)
-    p = sub.add_parser("pull", help="write an entry's leaf file", description=HELP["pull"], formatter_class=raw)
-    p.add_argument("dir")
-    p.add_argument("id")
-    p.set_defaults(func=cmd_pull)
-    p = sub.add_parser(
-        "mark",
-        help="set a ticket's status in its plan (repo store only)",
-        description=HELP["mark"],
-        formatter_class=raw,
-    )
-    p.add_argument("dir", nargs="?", help="default: the active initiative")
+    command("pull", cmd_pull, "write an entry's leaf file").add_argument("id")
+
+    p = command("mark", cmd_mark, "record local build progress (tracker stores require --receipt-only)")
     p.add_argument("ref")
     p.add_argument("status", choices=STATUSES)
+    p.add_argument("--receipt-only", action="store_true", help="record build progress locally on a tracker store")
     p.add_argument("--assignee")
     p.add_argument("--baseline", metavar="SHA", help="set baseline_revision when not already recorded")
     p.add_argument(
-        "--blocked", metavar="REASON", help="set blocked_at to today and blocked_reason; else both are cleared"
+        "--blocked", metavar="REASON", help="set blocked_at to today and blocked_reason, else both are cleared"
     )
-    p.set_defaults(func=cmd_mark)
-    p = sub.add_parser(
-        "mirror",
-        help="write what a tracker returned into leaf files (tracker stores only)",
-        description=HELP["mirror"],
-        formatter_class=raw,
-    )
-    p.add_argument("dir", nargs="?", help="default: the active initiative")
-    p.set_defaults(func=cmd_mirror)
-    p = sub.add_parser(
-        "note",
-        help="add a note to a ticket no build has started (repo store only)",
-        description=HELP["note"],
-        formatter_class=raw,
-    )
-    p.add_argument("dir", nargs="?", help="default: the active initiative")
+
+    p = command("reconcile", cmd_reconcile, "compare published tickets with a tracker listing without writing")
+    p.add_argument("--tracker", default="-", metavar="FILE", help="JSON listing (default: - for stdin)")
+    command("mirror", cmd_mirror, "write what a tracker returned into leaf files (tracker stores only)")
+    p = command("note", cmd_note, "add a note to a ticket no build has started (repo store only)")
     p.add_argument("ref")
     p.add_argument("text")
-    p.set_defaults(func=cmd_note)
-    p = sub.add_parser(
-        "add", help="append an entry to a folder's tickets.toml", description=HELP["add"], formatter_class=raw
-    )
-    p.add_argument("dir")
-    p.set_defaults(func=cmd_add)
-    p = sub.add_parser(
-        "move",
-        help="move an entry, its leaf file, and its plan to another folder",
-        description=HELP["move"],
-        formatter_class=raw,
-    )
+    command("add", cmd_add, "append an entry to a folder's tickets.toml")
+    p = command("move", cmd_move, "move an entry, its leaf file, and its result or plan to another folder")
     p.add_argument("src", metavar="from", help="the folder holding the entry")
     p.add_argument("ref")
     p.add_argument("to", help="the folder it goes to")
-    p.set_defaults(func=cmd_move)
+
     args = parser.parse_args()
     try:
-        load_shared(args)
-        stores = command_stores(args)
-        if args.func == cmd_mirror:
-            mirror_store(args, Path(args.dir))  # Refuse repo stores without waiting for stdin.
-        if args.func in (cmd_add, cmd_mirror):
+        stores = load_shared(args)
+        if args.func == cmd_mirror and connection["store"] == "repo":
+            raise StoreRefusal("store is repo: there is no tracker to mirror")
+        if args.func == cmd_reconcile and args.tracker != "-":
+            args.input_data = json.loads(read_text(Path(args.tracker)))
+        elif args.func in (cmd_add, cmd_mirror, cmd_reconcile):
             try:
                 args.input_data = json.load(sys.stdin)
             except json.JSONDecodeError as e:

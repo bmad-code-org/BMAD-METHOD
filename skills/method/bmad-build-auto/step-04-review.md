@@ -14,7 +14,7 @@
 
 ## INSTRUCTIONS
 
-Change `{plan_file}` status to `in-review` in the frontmatter before continuing.
+Keep accepted plans at `done`. Set `in-review` for unfinished work or before changing a completed build.
 
 {% if workflow.review == "none" %}
 Write `review: none`, `review_source: pinned`, and `lenses_ran: []` to `{plan_file}` frontmatter.
@@ -67,7 +67,7 @@ Write `lenses_ran` — the ids launched, in launch order — to `{plan_file}` fr
 
 1. Once every lens has reported — and not before — render a verdict on each finding, ahead of any deduplication or grouping. Disregard any severity a reviewing subagent assigned — they lack the context to grade.
 
-   If `## Review Triage Log` already has rows — a loopback, a resumed review, or a follow-up pass on a `built` or `done` plan — check each finding against them first. Same location and same claim as a logged row, and the code there still reads as the row describes: keep the row's verdict and route, write the row again with `carried` in front of the evidence, skip verification, and never patch or defer it again. Verify everything else as below.
+   Carry forward a prior `## Review Triage Log` verdict and route only while the claim, code and reason still match. Prefix its evidence with `carried` and skip duplicate action.
 
    For each finding:
    - A gap finding from the verification-gap lens arrives pre-verified — that lens's evidence rules made it read the tests and run the searches it cites, and triage trusts the claim as filed. Skip verification and render the verdict from the filed evidence. Its `Other findings` are verified like everything else.
@@ -90,7 +90,7 @@ Write `lenses_ran` — the ids launched, in launch order — to `{plan_file}` fr
    All remaining findings continue to grouping.
 
 2. Group the survivors by shared root cause — two findings belong in one entry only when the same defect produced both. Same location alone is not a shared root cause, and neither is a shared fix. An entry carries every member's verified bad outcome and the highest verdict among them (`high` > `medium` > `low` > `maybe-false`).
-3. Route each entry into exactly one triage category. A group that includes verified `high`, `medium`, or `low` members routes by its highest such verdict — not to defer just because a member is `maybe-false`. The first three are **this change's problem** — caused or exposed by the current change. The last is **not this change's problem**.
+3. Defer changes to accepted plans until reopened. Otherwise route each entry into exactly one triage category. A group that includes verified `high`, `medium`, or `low` members routes by its highest such verdict — not to defer just because a member is `maybe-false`. The first three are **this change's problem** — caused or exposed by the current change. The last is **not this change's problem**.
    - **intent_gap** — caused by the change; cannot be resolved from the plan because the captured intent is incomplete. Do not infer intent unless there is exactly one possible reading.
    - **bad_plan** — caused by the change, including direct deviations from the plan. The plan should have been clear enough to prevent it. When in doubt between bad_plan and patch, prefer bad_plan — a plan-level fix is more likely to produce coherent code.
    - **patch** — caused by the change; its smallest fix is trivial, adds no public surface, and guards no state you did not demonstrate. Just part of the diff. A finding whose smallest fix fails any of those conditions routes to intent_gap when the plan does not settle that fix, otherwise to bad_plan.
@@ -171,7 +171,7 @@ Set `{plan_file}` frontmatter `followup_review_recommended` from the computation
 Set `{plan_file}` frontmatter `followup_review_recommended: false`.
 {% endif %}
 
-Set `{plan_file}` frontmatter `status` to the final status, then verify on disk that `{plan_file}` holds an `## Auto Run Result` section whose `Status:` line matches it.
+Verify the saved result, set the final status if it changed and check it matches `## Auto Run Result`.
 
 If version control is unavailable, proceed to HALT.
 

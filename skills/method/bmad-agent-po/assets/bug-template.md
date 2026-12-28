@@ -5,7 +5,7 @@ title: "[What is wrong, from the user's view]"
 parent: [folder name of the epic, or of the initiative when there are no epics; none for a standalone bug in backlog/]
 covers: []
 invariants: []   # optional: binding INV-N IDs this fix must preserve
-context: []   # optional: {project-root}-relative paths to relevant design, contract, or log files
+context: []   # required reading, project-relative inside the repo, absolute paths or links outside
 after: []   # prerequisites only: a sibling's id; "<epic id>.<entry id>" in another epic; epic-<slug> for that whole epic
 assignee: ""   # written by `tickets.py mirror` from a tracker; otherwise assignee, blocked_at, blocked_reason live in the plan
 # status lives in the plan beside this file; tracker_status by a tracker sync

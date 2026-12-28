@@ -5,8 +5,7 @@ Coordinate fresh subagents or harness workers across a large build, multi-story 
 
 - **Harness capability check:** Use subagents or whatever worker/session primitives this host provides. If write-capable subagents or workers are unavailable here, note that in one line and switch to `{{ rendered("references/build.md") }}`.
 - **Depth limit and live result file:** Keep orchestration depth at 1 — workers never launch nested orchestrators or spawn nested review subagents. Track phase and item progress in your harness checklist tool (if present) and in a live `<stem>-result.md` result file kept on disk (`status: in-progress` while running, recording item status, commit SHAs, escalations, rulings, and friction notes so state survives compaction and feeds `bmad-retrospective` afterward).
-- **Result file path:** Place `<stem>-result.md` beside `epic-<slug>.md` (outside `tickets/`, as `epic-<slug>-result.md`) or beside the input ticket/spec when it already sits inside `{{ initiative_folder }}` or the ticket tree; for an outside repo file, remote issue, or plain prompt, write `{{ initiative_folder }}/<slug>-result.md`.
-- **Ticket CLI (when working BMad tickets or an epic):** Run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"` for `status`, `next`, `find <ref>`, `trace`, `mark <ref> in-progress --baseline <sha>`, `mark <ref> built`, `mark <ref> blocked --blocked "<reason>"` (never bare `mark blocked`, which clears `blocked_reason`), and `note <ref> "<text>"`. When `mark` exits `2` on a tracker store, edit the local result file frontmatter directly.
+- **Result file path:** For a BMad leaf use the `plan` path from `tickets.py find`. Otherwise place `<stem>-result.md` beside `epic-<slug>.md` (outside `tickets/`, as `epic-<slug>-result.md`) or beside the input ticket/spec when it already sits inside `{{ initiative_folder }}` or the ticket tree; for an outside repo file, remote issue, or plain prompt, write `{{ initiative_folder }}/<slug>-result.md`.
 - **Waiting on workers:** Wait on host completion notifications without arming fallback wakeup or heartbeat timers (dangling timers can keep headless sessions open after completion). Only poll when a host has no completion notifications, keeping intervals bounded and cancelling any timer before closing.
 
 ## 1. Scope, Ordering, and Shared Exploration
@@ -26,7 +25,7 @@ For checkpoint or external factory runs, follow `{{ rendered("references/factory
   - Optionally dispatch one read-only exploration subagent to write concise shared research notes outside the repo so implementer workers skip redundant codebase discovery.
 - **Multi-item sequence or epic (N stories or work items):**
   - Resolve review depth before dispatch. For multi-item `high`, state the cost of four reviewers plus one sweep per item and again at integration. Only when explicitly requested, use `medium` per item and `high` at integration. Record both levels.
-  - Treat items as a dependency graph (DAG), not a flat list. On a BMad ticket tree, query `tickets.py status` and `tickets.py next` to read the ready frontier directly; for arbitrary unlinked items, dispatch a read-only research subagent to map blocking dependencies and return a compact ordered frontier.
+  - Treat items as a dependency graph (DAG), not a flat list. On a BMad ticket tree, read `{{ rendered("references/ticket-progress.md") }}` to check readiness and handle updates. For arbitrary unlinked items, dispatch a read-only research subagent to map blocking dependencies and return a compact ordered frontier.
   - Before dispatching any parallel wave, check that concurrent items will not edit the same files or invent conflicting types or interfaces; serialize overlapping items or pin shared interfaces first.
   - For new runs, create or confirm one integration branch (never land multi-story work directly on `main` or `master` without explicit consent), record its starting `HEAD` SHA (or `NO_VCS`) as `baseline_revision`, and initialize the epic or run `<stem>-result.md` result file (`status: in-progress`) before dispatching workers.
 
@@ -36,7 +35,7 @@ Pass both effective languages and any scoped request to each worker. Keep person
 
 Tell workers to return any incidental finding with evidence to the parent. Workers never expand scope or write the deferred log.
 
-- **File-path and VCS-ref handoffs:** Pass only file paths, VCS refs, and brief interfaces (ticket or spec paths, shared research notes, `baseline_revision`, relevant repo guides such as `TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, `docs/adr/` if present, and exact interfaces from earlier completed items) — never paste accumulated prior-item history into later dispatches.
+- **Worker handoffs:** Pass the ticket or spec path, VCS refs (including `baseline_revision`), links to governing material and relevant repo guides, and agreed interfaces. Resolve shared files outside the repo to absolute paths or durable links before switching worktrees. Have workers read their contracts directly. Keep background sources and earlier conversations out of the handoff.
 - **Single-item delegation:** Batch tiny same-shape edits across files into one worker; split genuinely independent slices across bounded worker(s) sequentially, or in isolated worktrees when committing (merging any single-item worktrees onto the integration branch before Section 3 verification). For a reported bug or defect, require the worker to reproduce the failure at the real symptom seam on `HEAD` and stop with observed evidence before editing production code if it does not reproduce. Instruct each worker to implement and test directly (no nested orchestrators or reviewers), write details to its report file, and reply in under 15 lines (`DONE | DONE_WITH_CONCERNS | NEEDS_CONTEXT | BLOCKED`, commit SHA, 1-line verification summary, concerns, report path).
 {% set has_none = namespace(ok=false) %}
 {% for level in workflow.review_levels %}
@@ -47,17 +46,18 @@ Tell workers to return any incidental finding with evidence to the parent. Worke
 {% if workflow.interactive %}
 - **Multi-item frontier execution:** Before dispatching any `hitl` ticket, pause and ask the user how to proceed. For each remaining unblocked frontier item, spawn a fresh `bmad-agent-dev` worker with `workflow.interactive=false`, `workflow.orchestrator=false`, and `workflow.on_complete=""` (so completion hooks run once at the end, not per item).
 {% else %}
-- **Multi-item frontier execution:** Before dispatching workers, never grant write authority to a `hitl` ticket — mark it `blocked` via `tickets.py mark <ref> blocked --blocked "hitl ticket requires human approval"` (or frontmatter directly) and park dependent items. For each remaining unblocked frontier item, spawn a fresh `bmad-agent-dev` worker with `workflow.interactive=false`, `workflow.orchestrator=false`, and `workflow.on_complete=""` (so completion hooks run once at the end, not per item).
+- **Multi-item frontier execution:** Before dispatching workers, never grant write authority to a `hitl` ticket — mark it `blocked` with reason `hitl ticket requires human approval` and park dependent items. For each remaining unblocked frontier item, spawn a fresh `bmad-agent-dev` worker with `workflow.interactive=false`, `workflow.orchestrator=false`, and `workflow.on_complete=""` (so completion hooks run once at the end, not per item).
 {% endif %}
 {% if has_none.ok %}
   Also pass `workflow.review=none` to every child worker so orchestration stays strictly depth 1 (this parent owns all review gates below).
 {% else %}
   Let child workers run without nested subagent reviews where possible, keeping review gates in this parent at depth 1.
 {% endif %}
-  - Instruct each child worker to return its compact fenced `json` summary plus at most 10 lines of summary prose.
+  - When workers share a ticket store, give each a private proof path in its own worktree. After integration passes, transfer their proof to the shared results and verify each before marking it built per `ticket-progress.md`.
+  - Require a compact fenced `json` summary and at most 10 lines of prose from each worker.
   - Run tightly coupled items sequentially on the integration branch.
 {% if workflow.commit == "local" %}
-  - Run independent frontier items concurrently in isolated VCS worktrees (passing `workflow.commit=local`, with each worker operating strictly inside its own worktree root so its commit and `built` status land on the integration branch only when merged; when `baseline_revision` is `NO_VCS`, run items sequentially without worktrees). Require each worker to confirm its worktree `HEAD` includes the local integration branch tip (resetting or fast-forwarding if branched from stale `main`), merge the latest integration tip in, and re-verify tests on the merged state before reporting.
+  - Run independent items in isolated worktrees with `workflow.commit=local`. Start each from the local integration tip. Have workers merge the latest integration tip and retest before reporting. With `NO_VCS` work sequentially.
   - Use a dedicated merger subagent to merge each completed worktree onto the integration branch and confirm the merged integration state passes checks before unlocking the next frontier wave.
 {% else %}
   - Because `workflow.commit` is `none`, run items sequentially without committing — or pass `workflow.commit=local` inside isolated worktrees, merge onto the integration branch, and soft-reset the merged changes back to uncommitted before finishing.
@@ -70,7 +70,7 @@ Tell workers to return any incidental finding with evidence to the parent. Worke
 {% if workflow.interactive %}
   On spec contradictions, `hitl` tickets, or irreversible actions, pause and ask the user how to proceed.
 {% else %}
-  For minor reversible ambiguities, make the call, record a `Ruling:` in the result file, and continue. On spec contradictions, `hitl` tickets, security-sensitive decisions, or irreversible actions, never make a unilateral ruling — mark that item `status: blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"` (or frontmatter directly), park only its dependents, and continue any remaining unblocked independent frontier items (marking the parent result file `blocked` at closeout if blocked items remain).
+  For minor reversible ambiguities, make the call, record a `Ruling:` in the result file, and continue. On spec contradictions, `hitl` tickets, security-sensitive decisions, or irreversible actions, never make a unilateral ruling — mark that item `status: blocked` with the reason, park only its dependents, and continue any remaining unblocked independent frontier items (marking the parent result file `blocked` at closeout if blocked items remain).
 {% endif %}
 
 ## 3. Verify and Review
@@ -94,7 +94,7 @@ Tell workers to return any incidental finding with evidence to the parent. Worke
 {% if workflow.interactive %}
 - **Delegated fix pass:** Send all confirmed, authorized findings to one fresh fix worker (with a failing behavior test for subtle defects before editing production code), then re-run verification checks fresh. Cap retries at 2 attempts per unresolved root cause before stopping and reporting it.
 {% else %}
-- **Delegated fix pass:** Send all confirmed, authorized findings to one fresh fix worker (with a failing behavior test for subtle defects before editing production code), then re-run verification checks fresh. Cap retries at 2 attempts per unresolved root cause before stopping, reporting it, and marking affected tickets or result files `blocked` via `tickets.py mark <ref> blocked --blocked "<reason>"`.
+- **Delegated fix pass:** Send all confirmed, authorized findings to one fresh fix worker (with a failing behavior test for subtle defects before editing production code), then re-run verification checks fresh. Cap retries at 2 attempts per unresolved root cause before stopping, reporting it, and marking affected tickets or result files `blocked` with the reason.
 {% endif %}
   - For `high`, run this fix pass before the post-fix gap sweep in `review-high.md`, and again if the gap sweep surfaces a confirmed defect.
 
@@ -103,7 +103,7 @@ Tell workers to return any incidental finding with evidence to the parent. Worke
 - **Single item:** Read `{{ rendered("references/finalize.md") }}` fully and follow it, finalizing the same `<stem>-result.md` result file in place (it owns the closing summary and `on_complete` hook; stop there without running the multi-item closeout below).
 - **Multi-item sequence or epic:**
   - Before removing any temporary worker worktree, verify its branch is merged and confirm no uncommitted, ignored, or uncopied child result files remain (copy result files out first; never force-remove a dirty worktree). Keep the parent `<stem>-result.md` result file on disk (`bmad-retrospective` reads it alongside child story result files).
-  - Verify completed ticket statuses and ID coverage via `tickets.py status` and `tickets.py trace` (when working a BMad ticket tree), confirming each completed ticket has its `<slug>-result.md` result file and `built` status.
+  - For a ticket tree, check `tickets.py status [<folder>]` and `tickets.py trace [<folder>]` in the requested scope for missing links or ID drift. Verify custom requirements and external links directly. Confirm each completed ticket has a `built` result and passing evidence for its claims.
   - {{ document_language_guidance }}
   - Finalize the parent `<stem>-result.md` result file with frontmatter (`status: built` or `blocked` with `blocked_reason`, `interactive`, `review`, optional `review_model`, `baseline_revision`), integration branch, per-item result file links, and `## Review`. Include a roll-up `## Verification & AC Proof` table mapping every parent/epic requirement, invariant, OKR, and `Done when` criterion to a verified child result file row or an executed integration check (mark unrun items `NOT VERIFIED`; drop zero criteria).
 {% if workflow.commit == "local" %}

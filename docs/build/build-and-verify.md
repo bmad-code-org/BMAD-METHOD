@@ -58,7 +58,7 @@ Once you have verified the result, tell Sofia to mark the story done:
 /bmad-agent-po mark story 2.1 done
 ```
 
-A build never marks its own story done; acceptance stays your call. A story at `built` already unblocks dependent stories so work keeps moving while you review. Keep the result files (`story-<slug>-result.md`, or legacy `*-plan.md`) in your store because they hold each story's status and the evidence the epic retrospective reads later.
+Acceptance stays your call. On the repository store a `built` story unblocks dependent stories. On an external tracker, Amelia updates the published story and checks that it reached the [mapped review state](../reference/map-your-tracker.md). She reports any pending sync. Keep local result files for the epic retrospective.
 
 :::note[Example: the room booker]
 In the [room booker](../start/how-bmad-works.md#the-example-app), an office meeting-room app:

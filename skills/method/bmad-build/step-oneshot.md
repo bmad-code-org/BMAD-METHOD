@@ -23,7 +23,7 @@ If intent gaps remain, present each as a numbered question with its options and 
 
 Capture `baseline_revision` (current HEAD, or `NO_VCS` if version control is unavailable) into `{plan_file}` frontmatter before making any changes. If `baseline_revision` already holds a value (resumed run), preserve it.
 
-Build the change from `{plan_file}`. The Intent section is what you implement. As you work, add notes to `## Implementation Notes`: decisions you made, files you changed, surprises.
+Set `in-progress`, load the plan’s `context:` and implement its Intent. As you work, add notes to `## Implementation Notes`: decisions you made, files you changed, surprises.
 
 When you are done, run the commands in `{plan_file}`'s `## Verification` section, if present, and fix any that fail.
 
@@ -100,7 +100,7 @@ For each group:
 
 Update `{plan_file}`:
 
-1. Set `status: built` in the frontmatter.
+1. Verify the final code after any fixes. Save the outcomes under `## Verification` before marking the plan `built`.
 2. If review found anything, add `## Review Triage Log` with one line per finding: verdict and evidence. For `false`, the disproof. For `maybe-false`, what would settle it. For rejected `low`, why it was not worth fixing.
 
 ### Commit

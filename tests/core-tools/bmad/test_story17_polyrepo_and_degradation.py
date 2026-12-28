@@ -17,7 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 BMAD_SKILL = REPO_ROOT / "skills" / "core-tools" / "bmad"
 BMAD_SCRIPTS = BMAD_SKILL / "scripts"
 TICKETS_SCRIPT = REPO_ROOT / "skills" / "method" / "bmod-method" / "scripts" / "tickets.py"
-READ_STORE_SCRIPT = REPO_ROOT / "skills" / "method" / "bmad-agent-po" / "scripts" / "read_store.py"
+READ_STORE_SCRIPT = TICKETS_SCRIPT.with_name("read_store.py")
 CUSTOMIZE_LIST_SCRIPT = (
     REPO_ROOT / "skills" / "core-tools" / "bmad-customize" / "scripts" / "list_customizable_skills.py"
 )
@@ -856,7 +856,6 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
             git_val = git_res.stdout[:-1] if git_res.stdout.endswith("\n") else git_res.stdout
             self.assertEqual(git_val, expected, f"git mismatch for {content!r}")
             self.assertEqual(config_utils._read_raw_git_config_bmad_workspace(cfg), expected)
-            self.assertEqual(tickets_mod._read_raw_git_config_bmad_workspace(cfg), expected)
 
         # Bare key `[bmad]\n\tworkspace` produces invalid diagnostic without crashing.
         bare_repo = self.root / "bare-key-repo"

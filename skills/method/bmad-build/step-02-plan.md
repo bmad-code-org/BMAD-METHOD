@@ -4,7 +4,7 @@
 
 {{ conversation_language_guidance }}
 
-Keep plan headings and contract markers exact.
+Keep plan headings and contract markers exact. Copy the ticket’s paths into the plan’s frontmatter `context:` list. Add only governing material the implementer must read. It can use any format.
 
 - No intermediate approvals.
 - **EARLY EXIT** means: stop this step immediately — do not read or execute anything further here. Read and fully follow the target file instead. Return here ONLY if a later step explicitly says to loop back.
@@ -20,7 +20,7 @@ Keep plan headings and contract markers exact.
 
    Then score the change's `risk` for `{plan_file}` frontmatter: `low`, `medium`, or `high`, the business impact if this change is wrong. For a ticket from the tree, start from `risk` in `tickets.py find`'s output and raise it when the investigation shows more; go below it only when the user says so. Write `risk` wherever this step writes `{plan_file}`.
 {% if workflow.route == "oneshot" %}
-3. Read `{{ rendered("plan-template.md") }}` fully and write `{plan_file}`, copying story `covers` (`REQ`/`CAP`/`FR`/`R<n>`), `invariants` (`INV-N`), and `okrs` (`OKR-N`) IDs verbatim into `**Traces:**` and story `context:` paths into frontmatter `context:`.
+3. Read `{{ rendered("plan-template.md") }}` fully and write `{plan_file}`, copying story `covers`, `invariants` and `okrs` IDs verbatim into `**Traces:**`.
    Set `route: oneshot`, `route_source: pinned`, and `status: in-progress`, resolving `date` to the current system date.
    If `preserved_intent` is non-empty, use it as the frozen block.
    **EARLY EXIT** → `{{ rendered("step-oneshot.md") }}`.
@@ -29,7 +29,7 @@ Keep plan headings and contract markers exact.
 {% else %}
 3. {{ workflow.route_selection }}
 
-   For oneshot: read `{{ rendered("plan-template.md") }}` fully and write `{plan_file}`, copying story `covers` (`REQ`/`CAP`/`FR`/`R<n>`), `invariants` (`INV-N`), and `okrs` (`OKR-N`) IDs verbatim into `**Traces:**` and story `context:` paths into frontmatter `context:`.
+   For oneshot: read `{{ rendered("plan-template.md") }}` fully and write `{plan_file}`, copying story `covers`, `invariants` and `okrs` IDs verbatim into `**Traces:**`.
    Set `route: oneshot`, `route_source: auto`, and `status: in-progress`, resolving `date` to the current system date.
    If `preserved_intent` is non-empty, use it as the frozen block.
    **EARLY EXIT** → `{{ rendered("step-oneshot.md") }}`.
@@ -41,7 +41,7 @@ Keep plan headings and contract markers exact.
 
    Read `{{ rendered("plan-template.md") }}` fully and fill it out from the intent and investigation, resolving `date` to the current system date. Write the result to `{plan_file}`:
    - Put the investigation into `## Code Map`: paths, symbols or lines, what to reuse, and what not to change so implementation works from the plan without re-investigating.
-   - For a ticket from the tree, copy its `covers` (`REQ`/`CAP`/`FR`/`R<n>`), `invariants` (`INV-N`), and `okrs` (`OKR-N`) IDs verbatim into `<frozen-after-approval>` (`**Traces:**`, `**Always:**`, and the I/O & Edge-Case Matrix `ID` column) and copy its `context:` paths plus any governing UX or architecture contracts (`DESIGN.md`, `EXPERIENCE.md`, mockups, `contract.yaml`) into frontmatter `context:`.
+   - For a ticket from the tree, copy its `covers`, `invariants` and `okrs` IDs verbatim into `<frozen-after-approval>` (`**Traces:**`, `**Always:**`, and the I/O & Edge-Case Matrix `ID` column).
    - Keep every requirement, invariant, and measurement check from a refined story covered in atomic EARS clauses (reading legacy Given/When/Then stories cleanly without rewriting the ticket).
    - When starting from free text with no ticket, state a one-line success signal (what proves this worked) in `## Intent`, or add an `## Open Questions` entry if unclear.
    - Choose the simplest design that does this change's job; add no speculative structure. When adding to code that already repeats, say in Design Notes whether to keep repeating or consolidate, and why. When a later ticket in the epic covers work this change could reach into, name it with its ref under **Never**.

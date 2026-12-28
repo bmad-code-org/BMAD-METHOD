@@ -1,0 +1,4 @@
+retry,delay_seconds
+1,5
+2,30
+3,120

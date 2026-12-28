@@ -14,6 +14,8 @@ Start chat replies and progress updates with `{{ workflow.icon }}` once after an
 
 **CRITICAL:** If a step directs you to another snapshot file, read it fully and follow it. No exceptions.
 
+For tracker tickets, use `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" mark --receipt-only "<plan folder>" "<ticket>" <status>` for local progress. Verify the saved result before `built`. Leave tracker writes to the caller.
+
 Subagents, when the capability is available, are an important part of this workflow. Use them as directed by the workflow steps.
 If you need an explicit user instruction to run them, ask once now for the whole workflow run.
 
@@ -42,7 +44,7 @@ A plan should target a **single user-facing goal** within **900–1600 tokens**:
 ## Conventions
 
 - Whenever this workflow captures or records a version-control revision, obtain the full canonical identifier directly from version control and preserve it verbatim.
-- Pair any ID you cite with a short plain-language handle, leaving the ID out of chat when the user does not need the code, and give named files, headings, and URLs in chat as clickable links in the host's format. Plain paths in `{plan_file}` (Code Map, tasks, `context:`) stay relative to the project root, because the implementer resolves them from there; markdown links written into `{plan_file}` stay relative to `{plan_file}`'s directory.
+- Pair any ID you cite with a short plain-language handle, leaving the ID out of chat when the user does not need the code, and give named files, headings, and URLs in chat as clickable links in the host's format. In `{plan_file}` use project-relative paths for repo files and resolve Markdown links from the plan’s folder. In `context:` keep shared files outside the repo at absolute paths or stable links so other worktrees can open them.
 
 ## On Activation
 

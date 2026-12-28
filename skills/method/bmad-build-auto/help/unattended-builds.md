@@ -22,7 +22,7 @@ related: [method/implementation-skills, method/review-choices, method/multi-engi
 | `ready-for-dev` / `in-progress` | Implements (`"Halt after planning"` stops at `ready-for-dev`). |
 | `in-review` | Reviews. |
 | `built` / `done` | Runs a fresh follow-up review pass. |
-| `blocked` | Halts immediately; inspect `blocked_reason` / `Auto Run Result`, fix cause, then reset via `tickets.py mark <ref> <status>` before retrying. |
+| `blocked` | Halts immediately. Check `blocked_reason` or `Auto Run Result`, fix the cause and run `tickets.py mark --receipt-only <ref> <status>` before retrying. |
 
 - **Intent-gap halt:** Saves a patch beside the plan and reverts code. Apply patch and mark `in-review` if intent matches, or fix the ticket and restart.
 - **Post-run checks:** Inspect `status` (`built` awaits human/orchestrator `done`), `followup_review_recommended`, `risk`, and `deferred` frontmatter. Commit is local only. Run `bmad-retrospective` once all epic tickets finish.
