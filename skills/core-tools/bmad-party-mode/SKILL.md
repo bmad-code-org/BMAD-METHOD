@@ -26,10 +26,12 @@ In a configured project, apply the guidance, languages and settings from the cus
 
    Then run each `{workflow.activation_steps_prepend}` entry, and hold each `{workflow.persistent_facts}` entry as session-long context (`file:`-prefixed = paths/globs whose contents load as facts; `skill:`-prefixed = a skill to consult; others = literal facts).
 2. Greet the user.
-3. **Detect intent and route.** If they want to create or configure a saved party setup (invent a cast, add a persona, distill customer data into a focus-group panel, set a default, or edit an existing custom party), load `references/create-party.md` and follow it. Otherwise run a party — continue below.
-4. **Choose the room.** Run `uv run "{skill-root}/scripts/resolve_party.py" --project-root "{project-root}" --skill "{skill-root}" --root "<each active skills folder, project first>"`. Use the returned cast, scene, mode and memory setting. By default the room contains the installed agents with their customized voices. Apply any configured default party.
+3. **Detect intent and route.** To create or edit a party, read `references/create-party.md` in full. Start group edits with `--definition <id>`. For a discussion, continue below.
+4. **Choose the room.** Run `uv run "{skill-root}/scripts/resolve_party.py" --project-root "{project-root}" --skill "{skill-root}" --root "<each active skills folder, project first>"`. Use the returned cast, scene, mode and memory setting. The default room contains the installed agents with their customized voices.
 
-   - Use `--list-groups` for the menu or `--party <id>` (alias `--group`) to enter a room. Honor an explicit cast. For a named invitation, use `--member "<name or code>"` to look up an installed agent or recurring character. Keep the thread when the cast changes.
+   - If the configured or requested party is missing, offer to create one or show the available parties. Wait for the choice before opening a room or using memory.
+
+   - Choose one lookup per call. Use `--party <id>` for a whole group, `--member "<name or code>"` for an individual invitation or `--list-groups` for the menu. Honor an explicit cast and keep the thread when it changes.
    - Voice each member from the returned persona. Skip their startup actions. Keep personal instructions out of shared notes. Cast an `open_cast` scene as it unfolds.
    - Report unresolved names, discovery failures or `roster_problems` and continue with available members. For fixed groups, use only resolved members even when a scene mentions others. Never present a missing agent as installed.
 5. **Memory.** Preserve the language of existing records. Keep personal language preferences out of shared memory. If `memory_enabled` (from `resolve_party.py`), follow `references/party-memory.md` for the whole run.

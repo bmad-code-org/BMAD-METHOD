@@ -57,7 +57,11 @@ Write the member `bmod.toml` from `shapes/module/assets/member-bmod-template.tom
 - Add the skill name to `[bmod].skills`.
 - Fill `[skill.help]` in the member's `bmod.toml`; update `help/routing.toml` (and `help/<topic>.md` only if needed) when routing or disambiguation changes.
 
+When migrating a record’s `roster.toml`, convert all its characters and groups together. Adding any party definition to the record’s `customize.toml` suppresses its whole legacy roster. Check for lost codes, scenes, members and memory flags before removing the old file.
+
 ## Upgrading a single-skill module
+
+If the original skill still has a `roster.toml`, migrate it first or move it intact to the new record.
 
 Before a second skill joins, build `bmod-<code>/`: keep `code`, `version`, `update_source`, dependencies, `[bmod.config_defaults]`, and `[[bmod.config_questions]]` from `[bmod]` so installed answers still resolve; move `help/`, `doc-templates/`, and `migration-<n>.toml` into `bmod-<code>/`; rewrite the original skill's `bmod.toml` from `shapes/module/assets/member-bmod-template.toml`.
 

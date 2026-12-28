@@ -179,7 +179,7 @@ Skills read saved setup answers through BMad's config resolver using dotted keys
 
 ## Agents and recurring characters
 
-BMad discovers an agent from its installed skill’s `[agent]` definition in `customize.toml`. The agent’s name, icon, title, role, identity, communication style and principles reflect team and personal overrides. Joining a discussion runs no startup actions and loads no fact files.
+BMad discovers an agent from its installed skill’s `[agent]` definition in `customize.toml`. Discussions use the resolved display name, icon, title, role, identity, communication style and principles. Changing a display name leaves the skill ID, direct command and activation triggers unchanged. Joining a discussion runs no startup actions and loads no fact files.
 
 Any skill can offer a recurring character, even if the skill has no agent. Put the following in the skill’s `customize.toml`. The skill can use its own characters directly. Party Mode discovers them when installed.
 
@@ -198,9 +198,9 @@ members = ["acme-agent-scout", "release-critic"]
 memory = false
 ```
 
-Use skill IDs for agents and unique codes for characters. A module can put a shared party in its record folder’s `customize.toml`. Use an invitation or named group to include a character. The default room contains installed agents. A personal or team Party Mode override can change someone’s voice for a discussion.
+Use skill IDs for agents and unique codes for characters. Give each party a short ID such as `review-team`. The installed-agent room reserves `installed`. A module can put a shared party in its record folder’s `customize.toml`. Use an invitation or named group to include a character. The default room contains installed agents. A personal or team Party Mode override can change someone’s voice for a discussion.
 
-When migrating from `roster.toml`, keep agent settings on their skills. Move guests to `[[workflow.party_members]]` and groups to `[[workflow.party_groups]]`, retaining codes and IDs so existing parties and their memories still resolve.
+When migrating from `roster.toml`, keep agent settings on their skills. A party definition in the module record’s `customize.toml` replaces the entire legacy roster. Move all guests to `[[workflow.party_members]]` and groups to `[[workflow.party_groups]]`, retaining codes and IDs so existing parties and their memories still resolve.
 
 ## `retired.toml`
 

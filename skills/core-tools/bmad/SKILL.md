@@ -14,6 +14,8 @@ Base conclusions on permitted evidence. A proposal alone establishes neither an 
 uv run "{skill-root}/scripts/knowledge.py" --digest --activate --skill "{skill-root}" --root "<each active skills folder, project first>"
 ```
 
+For agent availability or invocation, also run `uv run "{skill-root}/scripts/roster.py" --brief --skill "{skill-root}"` with the same roots. Use the returned skill ID for commands. The module digest can omit standalone agents.
+
 Add `--module <code>` when the relevant installed module is known. Otherwise use the digest to identify it, then load its guidance below before advising. Apply the returned languages and icon. Use the requested records to answer the question.
 
 Start chat replies and progress updates with `{agent.icon}` once and a space. Pass it to workflows while speaking. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
@@ -59,7 +61,7 @@ When the request (or any part of it) involves one of these actions, load its ref
 
 For a mechanical setup, tutorial, migration or context switch, skip the digest. In a configured project use `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --with-guidance --key agent` for conversation settings. When starting new work or advising on a choice, apply the relevant module guidance first.
 
-Everything else is help: a question, a discussion, what to do next, where to start, how to use the installed modules, or running a sequence of skills. Every help answer comes from the installed modules' own help, never from memory of BMad or inference from skill names. Before answering:
+Everything else is help: a question, a discussion, what to do next, where to start, how to use the installed modules, or running a sequence of skills. Use installed module help for capabilities and routing. Before answering:
 
 1. Read the activation result through `END DIGEST` so later modules and cross-module slots count.
 2. For a relevant module marked `Guidance` whose text is missing, run `uv run "{skill-root}/scripts/knowledge.py" --guidance --module <code>` with the same roots. Apply it even if the topic arises later. Compare only relevant modules. Report a problem and its repair, pausing only dependent advice.

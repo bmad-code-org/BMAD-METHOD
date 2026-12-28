@@ -2,7 +2,7 @@
 
 Lane: untouched related docs/help parity, sibling trigger collisions, module wiring, and eval-suite quality for `{target}` inside `{project-root}`.
 
-Load and read `canon.md`, `lenses/standards.md`, pre-pass JSON, `{target}/SKILL.md`, `bmod.toml`, `customize.toml`, and `{target}/help/` files in full, listing every inspected doc, sibling skill, module file, and eval file in `checked` (`lens: "ecosystem-and-evals"`, `id` prefix `eco-`). Zero quota: return `findings: []` if ecosystem and evals hold up.
+Load and read `canon.md`, `lenses/standards.md`, pre-pass JSON, `{target}/SKILL.md`, `bmod.toml`, any existing `roster.toml`, `customize.toml`, and `{target}/help/` files in full, listing every inspected doc, sibling skill, module file, and eval file in `checked` (`lens: "ecosystem-and-evals"`, `id` prefix `eco-`). Zero quota: return `findings: []` if ecosystem and evals hold up.
 
 ## Related docs, help, and module parity
 

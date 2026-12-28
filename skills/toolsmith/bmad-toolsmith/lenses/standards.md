@@ -42,7 +42,7 @@ For conversational skills, choose a distinctive person for `agent.icon` or an ac
 
 Discovery reads the installed skill’s `[agent]` persona. Any skill can offer recurring characters and named parties through `[[workflow.party_members]]` and `[[workflow.party_groups]]` in `customize.toml`. Use distinct character codes and reference installed agents by their skill IDs.
 
-Read every declared key in the body as `{workflow.<key>}` or `{agent.<key>}`; unused declarations make overrides silent no-ops.
+Discovery consumes `workflow.party_members` and `workflow.party_groups` directly. Read every other declared key in the body as `{workflow.<key>}` or `{agent.<key>}`; unused declarations make overrides silent no-ops.
 
 Scalars override, ordinary arrays append and matching `code` or `id` entries replace the whole item. Reserve booleans for genuine binary choices such as `dry_run` or `private`. Test that each override reaches its reader.
 

@@ -107,9 +107,7 @@ class Utf8BomBehaviorTests(unittest.TestCase):
         list_cust = _load_module(
             "_bom_test_list_cust", "skills/core-tools/bmad-customize/scripts/list_customizable_skills.py"
         )
-        resolve_party = _load_module(
-            "_bom_test_resolve_party", "skills/core-tools/bmad-party-mode/scripts/resolve_party.py"
-        )
+        roster = _load_module("_bom_test_party_catalog", "skills/core-tools/bmad/scripts/roster.py")
         founder_script = REPO_ROOT / "skills/founder/bmad-founder-agent-advisor/scripts/founder_numbers.py"
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -117,9 +115,9 @@ class Utf8BomBehaviorTests(unittest.TestCase):
             cust.write_bytes(BOM + b'[workflow]\nmode = "demo"\n')
             self.assertEqual(list_cust.load_customize(cust), {"workflow": {"mode": "demo"}})
 
-            # Exercise resolve_party fallback reading customize.toml directly when resolver is absent.
-            party_cfg = resolve_party.load_workflow(root / "no-project", root)
-            self.assertEqual(party_cfg, {"mode": "demo"})
+            # The shared catalog reads the Party Mode settings even without a configured project.
+            cust.write_bytes(BOM + b'[workflow]\nparty_mode = "subagent"\n')
+            self.assertEqual(roster.discussion([root], party_skill=root)["party_mode"], "subagent")
 
             cap = root / "cap-table.json"
             cap_data = {
@@ -216,6 +214,27 @@ class Utf8BomBehaviorTests(unittest.TestCase):
 
 
 class WindowsCp1252StdoutTests(unittest.TestCase):
+    def test_discovery_outputs_utf8_for_catalog_and_parties(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skills = REPO_ROOT / "skills"
+            for caller, script in (
+                ("bmad", "roster"),
+                ("bmad-party-mode", "resolve_party"),
+                ("bmad-forge-idea", "resolve_personas"),
+            ):
+                with self.subTest(caller=caller):
+                    skill = skills / "core-tools" / caller
+                    result = _run_as_windows_cp1252(
+                        skill / "scripts" / f"{script}.py",
+                        ["--project-root", tmp, "--skill", str(skill), "--root", str(skills)],
+                        cwd=Path(tmp),
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    output = json.loads(result.stdout.decode("utf-8"))
+                    people = output["members"] if script == "resolve_party" else output["agents"]
+                    entries = people.values() if isinstance(people, dict) else people
+                    self.assertTrue(any(not person["icon"].isascii() for person in entries))
+
     def test_scripts_emit_non_ascii_json_under_cp1252_pipe(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

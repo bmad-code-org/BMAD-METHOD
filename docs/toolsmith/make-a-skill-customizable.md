@@ -73,7 +73,7 @@ The skill must run cleanly with zero overrides. Avoid boolean feature toggles, b
 
 ### 5. Read Every Value in the Skill
 
-The skill resolves its tables on activation, then references each resolved value as `{workflow.<key>}` or `{agent.<key>}`.
+Discovery reads `workflow.party_members` and `workflow.party_groups` directly. The skill resolves its other settings on activation, then references each resolved value as `{workflow.<key>}` or `{agent.<key>}`.
 
 ```bash
 uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<active skills folder>" --key workflow

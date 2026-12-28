@@ -588,6 +588,29 @@ class PathRuleTests(ValidatorCase):
 
 
 class RosterContentTests(ValidatorCase):
+    def test_strict_references_use_the_same_pool_as_party_mode(self):
+        party = self.skills / "bmad-party-mode"
+        write(party / "SKILL.md", "# Party")
+        write(
+            party / "customize.toml",
+            '[[workflow.party_members]]\ncode="guest-x"\nname="Guest"\n'
+            '[[workflow.party_groups]]\nid="club"\nmembers=["guest-x", "typo"]',
+        )
+        write(
+            self.skills / "bmad-fixture-a/customize.toml",
+            '[[workflow.party_groups]]\nid="team"\nmembers=["guest-x", "missing"]',
+        )
+        folders = {path.name: path for path in self.skills.iterdir() if path.is_dir()}
+        errors = vm.runtime_problems(self.skills, folders, strict_v7_repo=True)
+        self.assertEqual(
+            sorted(e for e in errors if "unknown member" in e),
+            [
+                "skills/: party 'club' names unknown member 'typo'",
+                "skills/: party 'team' names unknown member 'missing'",
+            ],
+        )
+        self.assertFalse(any("unknown member" in e for e in vm.runtime_problems(self.skills, folders)))
+
     def roster(self, old: str, new: str) -> None:
         self.assertIn(old, ROSTER)
         write(self.skills / "bmod-method" / "roster.toml", ROSTER.replace(old, new))

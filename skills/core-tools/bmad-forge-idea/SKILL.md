@@ -112,7 +112,7 @@ If a BMad persona was already active when the forge started, keep that persona a
 
 Resolve the available persona pool once, as soon as the goal is known:
 `uv run "{skill-root}/scripts/resolve_personas.py" --project-root "{project-root}" --skill "{skill-root}" --root "<each active skills folder, project first>"`
-The script returns installed BMad agents (`agents`), recurring characters from installed skills and custom settings (`members`), and saved parties (`parties`). Parties may include a `scene`; some are open-cast. This gives you the same roster information as `bmad-party-mode` without invoking it.
+The script returns installed BMad agents (`agents`), recurring characters from installed skills and custom settings (`members`), and saved parties (`parties`). Report discovery problems (`roster_problems`) and any `unresolved` members in the requested party. Continue with the available cast. Only `open_cast` parties invite improvisation from the scene.
 
 When speakers take turns, label each with their roster icon and name, or just their name for invented voices. Show the workflow icon once per message.
 

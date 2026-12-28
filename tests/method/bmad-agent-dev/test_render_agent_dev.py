@@ -74,6 +74,19 @@ class DevAgentRenderTests(unittest.TestCase):
             check=False,
         )
 
+    def test_existing_blank_voice_overrides_and_a_personal_voice(self):
+        custom = self.project / "_bmad/custom/bmad-agent-dev.user.toml"
+        for field in ("role", "identity", "communication_style"):
+            with self.subTest(field=field):
+                custom.write_text(f'[agent]\n{field}=""\n', encoding="utf-8")
+                self._assert_clean_snapshot(rs.render(self.project, DEV_SKILL).parent)
+        custom.write_text(
+            '[agent]\nrole=""\nidentity=""\ncommunication_style="Explain failing checks first."\n', encoding="utf-8"
+        )
+        self.assertIn("Explain failing checks first.", rs.render(self.project, DEV_SKILL).read_text(encoding="utf-8"))
+        quiet = rs.render(self.project, DEV_SKILL, assignments=["workflow.interactive=false"])
+        self.assertNotIn("Explain failing checks first.", quiet.read_text(encoding="utf-8"))
+
     def test_default_interactive_medium_render_and_progressive_disclosure(self):
         workflow = rs.render(self.project, DEV_SKILL)
         snap = workflow.parent

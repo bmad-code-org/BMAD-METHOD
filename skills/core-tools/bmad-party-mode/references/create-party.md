@@ -2,12 +2,22 @@
 
 A guided authoring flow that turns an idea — a themed cast, a one-off persona, or a pile of raw profile data — into custom party members and groups, written to the user's customize.toml override. The output is configuration; `bmad-customize` does the actual write.
 
+## Editing an existing party
+
+Before proposing a group edit, get the original member IDs and settings. Parties supplied by other skills can be absent from Party Mode’s own settings.
+
+`uv run "{skill-root}/scripts/resolve_party.py" --project-root "{project-root}" --skill "{skill-root}" --root "<each active skills folder, project first>" --definition "<id>"`
+
+Apply the requested changes to the returned definition. If unavailable, resolve the group with the user before drafting. A matching ID replaces the entire group, so retain every untouched field and unavailable member ID. Each agent still supplies its current voice.
+
+For an individual member or default, check the effective `workflow` using `resolve_customization.py`. Use the installed skill ID for agent overrides and a distinct code and name for an independent guest.
+
 ## What you're producing
 
 Sparse `[workflow]` override entries for `bmad-party-mode`:
 
 - `[[workflow.party_members]]` — one per persona: `code`, `name`, `icon`, `title`, `persona`, optional `capabilities`, optional `model`.
-- `[[workflow.party_groups]]` — when the personas form a named room: `id`, `name`, an optional freeform `scene`, `members` (codes), and `memory` (`true`/`false`). `members` is optional: leave it off for an open-cast room whose `scene` names a pool the model casts from on the fly. `memory` is whether the group remembers across sessions; ask the user when they don't say, default `false`.
+- `[[workflow.party_groups]]` — when the personas form a named room: `id` (a short slug, reserving `installed` for the default room), `name`, an optional freeform `scene`, `members` (codes), and `memory` (`true`/`false`). `members` is optional: leave it off for an open-cast room whose `scene` names a pool the model casts from on the fly. `memory` is whether the group remembers across sessions; ask the user when they don't say, default `false`.
 - `default_party` — set only if the user wants this group to load by default.
 
 A `scene` is one freeform line (or a few) that sets the stage for a room: the setting, what's happening, how the room behaves, and any in-the-moment character notes — who's three drinks in, who's hostile to whom, who pressure-tests hardest. It's how the same members power many different rooms (a bridge crew on duty vs. the same crew off-duty in the lounge vs. a hostile buyer panel). Define each member once; vary the `scene` per group rather than redefining people. There's no fixed vocabulary — write it plainly and the model plays it.
@@ -28,13 +38,11 @@ Ask which they're after if it isn't obvious, then proceed.
 
 **Persisting a cast already in play.** When you arrive here from a live session — the user spun up an ad-hoc cast inline and wants to keep it — the personas are already drafted and voiced. Don't re-interrogate: capture them as they've been playing, give the group an `id` and name, ask the memory and default questions, and go straight to the write.
 
-## Editing an existing party
-
-When the user wants to change a party that already exists (retune a member's persona, add someone to a group, swap the default), read the current state first so you change rather than clobber: `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow` returns the merged `party_members`, `party_groups`, and `default_party`. Show the member or group being touched, capture only the delta with the user, and hand that sparse change to `bmad-customize` — it replaces a `party_members`/`party_groups` entry whose `code`/`id` matches and appends the rest, so an edit is just the changed entry, never a full rewrite.
-
 ## Keeping new faces from a session
 
-At the end of a remembered party, the room offers to keep the faces that showed up but aren't in its roster — characters cast from an open-cast scene, or members the user added on the fly. They're already drafted and voiced, so don't re-interrogate: capture each as they played (`code`, `name`, `icon`, a one-line `title`, and a `persona` drawn from how they came across), then add them as `party_members`. For a fixed-roster group, also list their codes in the group's `members` so they return as regulars. For an open-cast room, leave `members` empty — listing any member turns the room into a fixed roster and kills its on-the-fly casting; the saved personas now live in the collective, so the scene still names them and they can return without locking the room down. Hand that sparse delta to `bmad-customize` — for a built-in party with no override yet it creates one; for an existing override it merges the new members in.
+When the user wants to keep a new face, capture the character as played (`code`, `name`, `icon`, a one-line `title` and a `persona`) in `party_members`.
+
+For a fixed group, use the edit procedure above to add their code to `members`. Keep an open cast open by leaving `members` empty. The saved character is available by name.
 
 ## Distill from source data (when provided)
 
@@ -67,6 +75,8 @@ Keep pushing for specificity. "Skeptical CFO" is a placeholder; "won't approve a
 
 **First, check for code and name collisions.** A proposed `code` matching an existing member overrides it; a matching `name` or derived alias collides with that member's lookup token. Before composing, check the distinct proposed codes and names — `uv run "{skill-root}/scripts/resolve_party.py" --project-root "{project-root}" --skill "{skill-root}" --root "<each active skills folder, project first>" --check-codes <code-or-name ...>` — and surface any entry in `collisions` ("`<requested>` collides with `<name>` (`<matches>`, `<source>`) — intended, or pick a different code/name?") so the user can confirm or rename. One check, not a gate.
 
-Compose the sparse override and hand it to `bmad-customize` to place, confirm, and write — target skill `bmad-party-mode`, `[workflow]` surface. Default to the **user** override (`bmad-party-mode.user.toml`); offer the **team** file when the party is meant to be shared. Hand it the exact entries: the `party_members` tables, any `party_groups` table (including its `memory` flag), and `default_party` if the user opted in. Keep it sparse — only the new entries, never a copy of the base customize.toml. `bmad-customize` shows the TOML, waits for an explicit yes, writes, and verifies the merge; don't write the file yourself.
+Give `bmad-customize` only the complete entries that changed under `[workflow]`, including each edited group’s `memory` flag. Set `default_party` only on request.
+
+Use `bmad-party-mode.user.toml` by default or the team file for shared parties. Have `bmad-customize` show the TOML, confirm with the user, write and verify the result.
 
 After it lands, tell the user how to use it: `--party <id>` to summon the group, or that it's now the default if they set it.
