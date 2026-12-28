@@ -68,15 +68,19 @@ The local result or legacy plan records build progress. On a tracker, mirrored `
 
 For an audit or folder sync, `query` the agreed scope, including published containers, closed items and all pages. Check absent IDs directly. Compare each initiative, epic or backlog with its own listing via `tickets.py reconcile <folder>` (see `--help`).
 
-Map the team's tracker signals to BMad states. A shared column or an old review alone can't confirm a new build. Check the team's evidence, such as a linked revision or activity. Use `review` for a confirmed current handoff and `in-progress` for resumed work. If uncertain, hold dependent work and report the gap.
+Supply `reconcile` with `tracker_status` from `query` alone. Omit it when the tracker signal is ambiguous. Never substitute the local `state` or build status. If the tracker and saved mirror both say `review` while a rebuild is underway, the status matches and dependents still wait.
 
 For a program or parent initiative, compare the published parent directly, then reconcile its children separately. Verify `unchecked_covers` as in Publish. Distinguish differences from inaccessible or unchecked fields.
 
-For an audit, report differences and stop without changing the tree or tracker. For sync:
+- **Audit.** Report differences and unknowns without changing either side.
+- **Readiness.** Check separately that review applies to the current build using the team's evidence, such as a linked revision or activity. Hold dependents on resumed or uncertain work.
+
+For sync:
 
 - Show title, body, parent and prerequisite differences. Ignore only verified formatting changes. Group decisions and ask before resolving conflicts, moving tickets or importing unmatched items. Settle identity before proposing dependent changes. Leave unresolved items untouched, including in headless runs.
 - On approval, move per Close, drop, move. To adopt, use `tickets.py add <parent folder>` with type, title, a short description and prerequisites, then mirror its new `ref` and put the full body in the pulled file. Adopt prerequisites first.
-- Requery after writes or interruptions. Pipe verified changes to `tickets.py mirror [<folder>]` as a JSON array keyed by `ref` or `tracker_id`. Send changed fields (`tracker_id`, `remote`, `tracker_status`, `assignee`, `after` as tracker IDs). Mirror a newly confirmed review even when the column stayed the same. Report container differences separately and respect the closure check.
+- Requery after writes or interruptions. Pipe verified changes to `tickets.py mirror [<folder>]` as a JSON array keyed by `ref` or `tracker_id`. Send changed fields (`tracker_id`, `remote`, `tracker_status`, `assignee`, `after` as tracker IDs).
+- Mirror resumed work as `in-progress` and a confirmed current handoff as `review`, even when the column stayed the same. Report container differences separately and respect the closure check.
 - If a call fails, report what remains unsynced and offer to check access or adjust the configured verb per `store-setup.md`.
 
 {{ workflow.board_after }}

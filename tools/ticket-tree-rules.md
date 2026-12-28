@@ -47,8 +47,9 @@ Preserve the user's chosen scope and existing IDs. Keep the spec usable if the u
 
 ## Status
 
-- For an audit, compare published tickets with a scoped listing via `tickets.py reconcile`. Check `clean` and report missing data or uncertain access. Leave both sides unchanged.
-- Both agents read the resolved connection with `_bmad/method/scripts/read_store.py`. Sofia owns publication, sync and acceptance.
+- For an audit, compare the observed tracker listing with the saved mirror via `tickets.py reconcile`. Omit ambiguous fields. Check `clean`, report unknowns and leave both sides unchanged. Assess readiness separately.
+- Both agents read the resolved connection with `_bmad/method/scripts/read_store.py`. Keep mappings, operations and required approvals in the shared `_bmad/custom/ticketing-store-config.toml`. Sofia owns publication, sync and acceptance.
+- Give each ticket one active build owner. In parallel work, the parent owns the shared result and tracker updates for its workers.
 - Amelia records progress with `mark` (add `--receipt-only` on tracker stores) and updates the bound issue through the configured verbs. Query before mirroring. Surface pending updates and unlinked results from `find` before reporting success.
 - Connections map their own review evidence to `tracker_status: review`. Shared columns alone prove nothing. Mirror resumed work as `in-progress`. Hold uncertain dependencies. The CLI binds a confirmed review to the current local build so a rebuild waits for fresh confirmation.
 

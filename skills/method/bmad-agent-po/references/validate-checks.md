@@ -1,12 +1,14 @@
 # Validation checks
 
-`validate.md` assigns sections to agents. For Set, Tree and Closure run `tickets.py trace <folder>` and investigate any gaps or drift. It checks local paths and ID mentions. Verify `unchecked_context` links through the configured connection and report anything inaccessible. Read the criteria and evidence to judge coverage.
+`validate.md` assigns sections to agents. For Set, Tree and Closure run `tickets.py trace <folder>` and investigate any gaps or drift. It checks local paths and ID mentions. Read the criteria and evidence to judge coverage.
+
+Verify relevant external references, including `unchecked_context` links, with the authorized tool for that source, even on the repo store. Report anything inaccessible.
 
 For custom formats or `unchecked_spec`, compare the parent's promises with the children in both directions, preserving the team's wording and IDs. Flag missing work and unsupported claims. Report an unchecked trace as incomplete even if you can verify the claims directly.
 
 ## Ticket
 
-- Verify relevant references and `context:` paths, including `unchecked_context` links through the configured connection. Flag missing or inaccessible material, placeholders and unmarked assumptions.
+- Verify relevant references and `context:` paths. Flag missing material, placeholders and unmarked assumptions.
 - Nothing contradicts its epic file, its companions, the architecture, or a recorded decision.
 - A Refined Story points back to its epic when present, preserves requirement, measurement and invariant IDs verbatim, and links relevant design and contract documents unless declined. Use the configured criteria format (default EARS and compact I/O verification). Keep legacy stories intact.
 - An entry has a short outcome, a `verify` a non-builder can run and any known `unknown`. Bugs, `refine = true` entries and standalone leaves need full criteria before execution.
@@ -63,7 +65,8 @@ An item is a set entry, a tree epic, or a program's or parent initiative's child
 
 ## Closure
 
-- Check each acceptance condition, invariant, OKR and relevant companion against the implementation and actual test outcomes. A cited ID or `built` status can accompany a failed test. Report failed or missing proof, explain dropped work and confirm remaining scope with the user.
+- Read the container's requirements and capabilities. Check each against the implementation and actual test outcomes, along with its acceptance conditions, invariants, OKRs and relevant companions. A cited ID or `built` status alone proves no coverage.
+- Report failed or missing proof, explain dropped work and confirm remaining scope with the user.
 
 {% if workflow.checks.closure %}
 {{ workflow.checks.closure }}

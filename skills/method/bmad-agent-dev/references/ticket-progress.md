@@ -4,7 +4,9 @@ Run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{pr
 
 ## Shared work
 
-In parallel runs the parent owns tracker updates and the shared result. Workers assigned a private proof path save evidence there, return it to the parent and skip the updates below.
+Build different tickets in parallel. Each ticket has one active owner. If another build owns it, agree on a handoff before resuming. Once replaced, stop writing results and tracker updates.
+
+In a coordinated build the parent owns the shared result and tracker updates. Workers return proof on their private paths and skip the updates below.
 
 ## Local result
 
@@ -15,6 +17,8 @@ Keep the result in progress while saving proof. After integration passes, copy t
 ## Tracker
 
 Read the team's operations with `uv run "{project-root}/_bmad/method/scripts/read_store.py" --project-root "{project-root}" -k tickets -k verbs.query -k verbs.write`. Before starting, match the queried item and destination to the saved `remote` in `story_file` or the team's equivalent binding. A number alone cannot identify a repository. If unpublished, unavailable or mismatched, leave tracker updates pending.
+
+Before writing, check the project's and workspace's team overrides in `_bmad/custom/bmad-agent-po.toml`, if present, for existing tracker restrictions. These can limit a write, never authorize one. Leave updates pending when required approval is missing or unclear.
 
 For authorized progress, use `write` at start (`in-progress`) and after the build (`review`). Query the same item and mirror each confirmed change, including the start before edits. Use the team’s comment or flag for blockers. Leave publication and acceptance to Sofia.
 

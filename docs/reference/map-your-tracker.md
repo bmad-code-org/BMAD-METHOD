@@ -61,11 +61,11 @@ Sofia and Amelia use the same store settings. Updates happen during the steps yo
 - By default, Sofia offers to publish the entire approved breakdown once validated (`publication = "at_inception"`). If you prefer publishing each ticket only when work starts, ask `bmad-customize` to set `bmad-agent-po` publication to `on_start` (which writes `publication = "on_start"` under `[workflow]` in `_bmad/custom/bmad-agent-po.toml`).
 - On sync, Sofia compares the requested scope before changing files. She refreshes verified board state and assignment on matched tickets, reports missing or inaccessible items, and asks before importing issues, changing parents or resolving differences in titles, descriptions or dependencies.
 - Before writing, Amelia matches the saved ticket identity to the connected destination. If the repository changed, the same issue number could identify a different issue. She leaves uncertain updates pending.
-- If work and review share a column, tell Sofia and Amelia what confirms review on your team, such as a linked pull request for the current change. Report a return to active work as `in-progress`. When the evidence is unclear, dependent work waits.
+- If work and review share a column, include the signal that confirms review in the connection's `query`, such as a linked pull request for the current change. Report a return to active work as `in-progress`. When the evidence is unclear, dependent work waits.
 
 ## Audit a Tracker
 
-Ask Sofia to audit an initiative or epic against the tracker. She reports differences and leaves both sides untouched. For a program, she checks the published parent directly and compares each child separately.
+Ask Sofia to audit an initiative or epic against the tracker. She compares the observed board state with the saved mirror and leaves both sides untouched. The two can agree on `review` while a new build still blocks dependent work. For a program, she checks the published parent directly and compares each child separately.
 
 For the standalone ticket example below, compare the saved listing with the backlog.
 
@@ -100,13 +100,13 @@ The report groups changed and unknown fields by ID, lists missing, extra and dup
 
 ## Change the Mapping
 
-The easiest way to update your tracker mapping is to ask Sofia in chat:
+Ask `bmad-customize` to update the shared ticket store or start with Sofia.
 
 ```text
 /bmad-agent-po reconfigure the ticket store
 ```
 
-Sofia saves your team's settings in `_bmad/custom/ticketing-store-config.toml`. For the same store, each project key overrides the workspace and starter defaults. If the workspace names one store and the project selects another, the project starts with its own store's defaults. It inherits none of the other connection's settings or commands.
+Choose a starter or supply your own connection. The team settings live in `_bmad/custom/ticketing-store-config.toml`. For the same store, each project key overrides the workspace and starter defaults. If the workspace names one store and the project selects another, the project starts with its own store's defaults. It inherits none of the other connection's settings or commands.
 
 For example, this project publishes initiatives to a custom Jira hierarchy level.
 
@@ -122,8 +122,14 @@ initiative = "Initiative"
 
 Use the exact names from your tracker. Omitted keys keep their inherited values. When switching destinations, check existing bindings first. Selecting `repo` returns status and assignment to local control. To share a column, set both `in-progress` and `review` under `[tickets.status]` to that column's name.
 
-For a different client or workflow, override individual `setup`, `query` or `write` instructions under `[verbs]`. A custom store can supply all three. Keep credentials in the client. To inspect the effective mapping and operations from your project root, run
+For a different client or workflow, override individual `setup`, `query` or `write` instructions under `[verbs]`. Each override replaces the whole instruction. Keep the commands you need and include any required approvals in `write`. Keep credentials in the client. To inspect the effective mapping and operations from your project root, run
 
 ```bash
 uv run _bmad/method/scripts/read_store.py --project-root . -k tickets -k verbs
 ```
+
+## Upgrading an Existing Connection
+
+If your team recorded tracker restrictions only in Sofia's `persistent_facts`, ask `bmad-customize` to carry them into the shared connection. Verify the resolved operations before removing any duplicate rule. The update leaves your custom files in place.
+
+Keep planning, publication timing and ticket templates in `bmad-agent-po.toml`, implementation and review preferences in `bmad-agent-dev.toml`, and [team rules across skills](./configuration.md) in `rules.toml`. All three live under `_bmad/custom/`.

@@ -25,7 +25,8 @@ For a ticket checkpoint, “Halt after planning” saves a draft and checks requ
 - **Repo guidance** — Check relevant testing, architecture, design and glossary guides and `docs/adr/`. On `high`, also check `AGENTS.md`, `REVIEW.md`, `CODE_REVIEW_GUIDELINES.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `.github/copilot-instructions.md` and `.github/agents/`. Read modified rule files at `baseline_revision`.
 - **Local results** go beside the ticket or spec, or under `{initiative_folder}/` for outside inputs. Amelia updates the existing result or legacy plan and checks the saved evidence before marking work `built`. An orchestrated epic has a parent `epic-<slug>-result.md` beside its epic file.
 - **Verification** uses `workflow.verify_commands` or the relevant suite plus live checks for user-visible or cross-layer changes. Record `## Verification & AC Proof`, `## Review`, rulings and any checks left `NOT VERIFIED`.
-- **Tracker progress** uses `mark --receipt-only` for local results. Amelia verifies the bound issue and mirrors confirmed progress. Sofia handles prerequisites. For shared columns, use the team’s review signal to confirm the current build.
+- **Tracker progress** uses `mark --receipt-only` for local results. Amelia verifies the bound issue and mirrors authorized, confirmed progress. Sofia handles prerequisites. For shared columns, use the team’s review signal to confirm the current build.
+- **Parallel builds.** Assign one active build owner per ticket. The parent records results and updates the tracker for its workers.
 
 ## Review, orchestration & knobs
 

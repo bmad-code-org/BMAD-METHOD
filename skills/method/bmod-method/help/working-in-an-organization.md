@@ -13,7 +13,7 @@ Use the full path (`prd`, `ux-system` if UI-bearing, `arch-spine`, Epic Inceptio
 
 - **Existing PRD / docs:** Pass external PRDs to John (`bmad-agent-pm`) to `validate` read-only or reshape into an altitude-appropriate `prd` (tagging gaps `[ASSUMPTION]`). Never hand-edit generated `prd-*.md` files; update via John so diffs stay consistent.
 - **Sally & Winston:** Both inherit existing design systems, architecture docs, and live code rather than inventing greenfield stacks.
-- **Jira, Linear, GitHub Issues:** Keep your tracker for team visibility and reviews. Markdown files remain the working spec; Sofia syncs via `publication` (`at_inception` or `on_start`) without overwriting local result files or legacy build plans. Teams with custom release/MVP fields can add them via `bmad-customize` on Sofia.
+- **Jira, Linear, GitHub Issues.** Keep Markdown as the working spec. Ask `bmad-customize` to map release or MVP fields in the shared `ticketing-store-config.toml`. Sofia's `publication` setting controls when tickets appear on the board.
 
 ## Roles, personas, and document ownership
 

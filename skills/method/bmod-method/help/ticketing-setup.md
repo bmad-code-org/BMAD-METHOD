@@ -9,9 +9,11 @@ related: [method/ticketing-and-epics, method/monorepo-and-polyrepo, method/worki
 
 - **Store location:** `core.active_initiative` under `core.output_folder` (`_bmad-output` by default) accepts any container root (`program-*`, `initiative-*`, `epic-*`, or nested `program-x/tickets/initiative-y`). When unset, `tickets.py` falls back to the sole top-level container under `{output_folder}` (with 0 or 2+ containers it errors). Standalone tickets go in `{output_folder}/backlog/`.
 - **Unadopted runs:** Place briefs, PRDs, UX (`DESIGN.md`, `EXPERIENCE.md`, mockups), and arch folders inside their container (`<epic>/ux-epic-<slug>/` for epics); Sofia reconciles them into `companions:`/`sources:` in one pass and flags conflicts.
-- **Trackers:** The git-versioned Markdown + `tickets.toml` repo store is the default and best tested. External trackers (GitHub Issues, Jira, Linear, Notion, Trello) configure via `"set up the ticket store"` into `_bmad/custom/ticketing-store-config.toml` and publish via `publication` (`at_inception` or `on_start`).
+- **Trackers.** The git-versioned Markdown + `tickets.toml` repo store is the default. Ask `bmad-customize` or Sofia to set up the ticket store. Start with GitHub Issues, Jira, Linear, Notion, Trello or your own connection.
 
-Setup checks the destination, hierarchy, transitions and both ends of a dependency with permission. Customize a connection for both agents through `[tickets]` and `[verbs]`. Project values override workspace and starter defaults for the same store. Selecting a different store skips the workspace connection. Verify saved ticket identities before changing destinations. Select `repo` to use local status and assignment again.
+Sofia and Amelia share `_bmad/custom/ticketing-store-config.toml`. Map fields and states under `[tickets]`. Under `[verbs]`, include review signals in `query` and approval requirements in `write`, preserving the commands. Sofia's `publication` setting controls timing (`at_inception` or `on_start`).
+
+Setup checks the destination, hierarchy, transitions and both ends of a dependency with permission. Project values override workspace and starter defaults for the same store. Selecting a different store skips the workspace connection. Verify saved ticket identities before changing destinations. Select `repo` to use local status and assignment again.
 
 ## Common Sofia prompts
 

@@ -203,6 +203,8 @@ Key frontmatter fields on `<type>-<slug>-result.md` (and legacy `*-plan.md`):
 
 On completed builds, `bmad-agent-dev` writes `## Verification & AC Proof` and (unless `review=none`) `## Review` into `<type>-<slug>-result.md` (and parent `epic-<slug>-result.md` when orchestrated; `ready-for-dev` checkpoints record specification sections instead), while standalone `bmad-code-review` appends dated findings under `## Code Review` and never alters `status`.
 
+Build different tickets in parallel with one active owner per ticket. In an orchestrated build, the parent records the shared result and tracker updates. Stop the previous build before handing the same ticket to a new owner.
+
 On tracker stores, `tickets.py mark --receipt-only` records the build under the local entry ID or file stem. It sends nothing to the tracker. Amelia updates the published issue through the configured connection, verifies the change and runs `tickets.py mirror`. A `built` result remains local after acceptance.
 
 On a tracker, mirrored status and assignment take precedence over an older result. A replacement build in progress holds dependents even if the tracker still shows review. A local blocker also holds epic gates. `next` shows the reason even when the tracker says `done`. Switching to `repo` restores local status and assignment without erasing the binding.
@@ -242,6 +244,10 @@ For document links, read `sources:` and `companions:` from the container ticket.
 
 `tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `reconcile`, `mirror`, and `note` resolve `core.active_initiative` — or fall back to the sole top-level container under `{output_folder}` when unset, reporting `"active_initiative_source": "only-container"` (`next`, `status`, and `trace` also report `backlog/`).
 
+:::note[Upgrading scripts from 7.3]
+`tickets.py status` no longer returns `has_spec`, `unadopted_runs`, `companions` or `open_questions_count`. Read declared `companions:` from the ticket and ask Sofia to check planning documents and open decisions. If your scripts called Sofia's private `scripts/read_store.py`, use [`_bmad/method/scripts/read_store.py`](./map-your-tracker.md#change-the-mapping).
+:::
+
 | Subcommand | Purpose |
 | --- | --- |
 | `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
@@ -257,7 +263,7 @@ For document links, read `sources:` and `companions:` from the container ticket.
 | `add <dir>` | Appends a new entry to a folder's `tickets/tickets.toml` using `next_id` |
 | `move <from> <ref> <to>` | Moves the entry, leaf and plan under the destination’s `next_id` and rewrites references in `after`. A short destination name uses the source project or `--project-root`. Use an explicit path for another project. |
 
-A clean trace confirms that the recognized links and citations line up. Read the test outcomes before accepting work. A result can cite an ID even when its test failed.
+A clean trace confirms that the recognized links and citations line up. Before closing a container, Sofia checks its requirements and capabilities against the implementation and test outcomes. A result can cite an ID even when its test failed.
 
 A `draft` or `ready-for-dev` plan with a body must carry the story’s `context`, even when it occupies the eventual result path. A `built` or `done` result with an empty or comment-only body fails the check, including at a legacy `-plan.md` path. Look for `empty_result` in `plan_coverage`. An unlinked result or invalid plan status appears in its folder’s `problems` and prevents a clean trace, including when the result sits directly under an initiative. Starting or blocking work can leave a status stub.
 

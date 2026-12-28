@@ -70,4 +70,4 @@ See [Write and Slice the Initiative](../plan/write-and-slice-the-initiative.md),
 
 ## Tailoring Sofia
 
-To connect an external tracker, change when tickets publish to teammates, or adjust how Sofia organizes work, invoke `bmad-customize` (or ask Sofia to set up your store) and describe what you want.
+Ask `bmad-customize` to change how Sofia plans work, which ticket templates she uses or when she publishes. To change tracker fields, commands or required approvals for both Sofia and Amelia, ask `bmad-customize` or Sofia to [configure the shared ticket store](../reference/map-your-tracker.md#change-the-mapping).

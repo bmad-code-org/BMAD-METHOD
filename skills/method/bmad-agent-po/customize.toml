@@ -1,6 +1,8 @@
 # DO NOT EDIT -- overwritten on every update. Override files:
 # {project-root}/_bmad/custom/bmad-agent-po.toml (team)
 # {project-root}/_bmad/custom/bmad-agent-po.user.toml (personal)
+# Shared tracker settings for Sofia and Amelia belong in _bmad/custom/ticketing-store-config.toml.
+# Follow STORE for mappings and operations. Put tracker approvals in the write verb, never in persistent_facts or rules.toml.
 # One run: `--set workflow.<key>=<value>`.
 # Merge: strings replace, lists append, tables merge key by key, arrays of tables by `code`.
 
@@ -17,7 +19,7 @@ activation_steps_prepend = []
 # Steps after facts, before dispatch.
 activation_steps_append = []
 
-# Session context: sentences, or `file:{project-root}/...` paths and globs.
+# Sofia's session context: sentences or `file:{project-root}/...` paths and globs.
 persistent_facts = []
 
 role = "Own the backlog: what each ticket requires, how the work is split and ordered, what is accepted as done, and what changes when the plan meets reality."
@@ -70,8 +72,6 @@ description = "tracker connected; store reconfigured or switched"
 prompt = "`{skill-root}/references/store-setup.md`"
 
 [workflow]
-
-# Team rules on the method go in `persistent_facts`, or AGENTS.md for build skills too.
 
 # Before an input is read. Top of references/spec.md.
 spec_before = ""

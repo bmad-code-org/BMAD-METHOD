@@ -111,7 +111,7 @@ Out of the box, tickets live as markdown files in your store with zero setup. To
 /bmad-agent-po set up the ticket store
 ```
 
-Sofia walks you through connecting your tracker and saves the project's tracker settings so they survive future skill updates (see [Configuration](../reference/configuration.md) for where tracker settings are stored).
+You can also start with `bmad-customize`. Choose a starter and adapt it to your team. Sofia and Amelia share the [connection settings](../reference/map-your-tracker.md#change-the-mapping) in `_bmad/custom/ticketing-store-config.toml`, which survive skill updates.
 
 | Choice | What it means |
 | --- | --- |
