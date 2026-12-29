@@ -344,6 +344,10 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
         if fm.get("type") not in LEAF_TYPES:
             if "ticket" in fm:
                 plans.append((path.name, text, fm))
+            elif NAME_RE.match(path.name):
+                raise TicketError(
+                    f"{source}: type {fm.get('type')!r} is not one of {', '.join(LEAF_TYPES)}"
+                )
             continue
         status = _one_of(fm.get("status", ""), STATUSES, source, "status")
         tracker_status = _one_of(fm.get("tracker_status", ""), STATES, source, "tracker_status")
