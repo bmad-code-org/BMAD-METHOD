@@ -344,7 +344,7 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
         if fm.get("type") not in LEAF_TYPES:
             if "ticket" in fm:
                 plans.append((path.name, text, fm))
-            elif NAME_RE.match(path.name):
+            elif fm.get("type") and NAME_RE.match(path.name):
                 raise TicketError(
                     f"{source}: type {fm.get('type')!r} is not one of {', '.join(LEAF_TYPES)}"
                 )

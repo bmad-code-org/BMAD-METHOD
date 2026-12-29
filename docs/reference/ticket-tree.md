@@ -42,7 +42,7 @@ _bmad-output/
   backlog/                            # standalone tickets with no epic, and their result files
 ```
 
-**Leaf files** are individual story, bug, or spike markdown files (`story-<slug>.md`, `bug-<slug>.md`, `spike-<slug>.md`) stored inside an epic's `tickets/` folder (or inside `backlog/` when unattached to an epic). A leaf-named file whose frontmatter `type` is not `story`, `spike`, or `bug` stops the folder load with an error naming the file and the allowed types — a file with a `ticket:` field is a plan and is not subject to this check. A **Refined Story** is a leaf file containing flat atomic EARS requirements, verification checks, boundaries, and verified references (legacy Given/When/Then criteria remain supported via a custom `ticket_template` override), marked `refined: true` once approved by the user.
+**Leaf files** are individual story, bug, or spike markdown files (`story-<slug>.md`, `bug-<slug>.md`, `spike-<slug>.md`) stored inside an epic's `tickets/` folder (or inside `backlog/` when unattached to an epic). A leaf-named file whose frontmatter `type` is set to a value other than `story`, `spike`, or `bug` stops the folder load with an error naming the file and the allowed types — a file with a `ticket:` field is a plan, and a leaf-named file with no `type` is still skipped. A **Refined Story** is a leaf file containing flat atomic EARS requirements, verification checks, boundaries, and verified references (legacy Given/When/Then criteria remain supported via a custom `ticket_template` override), marked `refined: true` once approved by the user.
 
 ### Program Container Rules
 
