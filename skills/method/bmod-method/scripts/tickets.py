@@ -344,7 +344,7 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
         if fm.get("type") not in LEAF_TYPES:
             if "ticket" in fm:
                 plans.append((path.name, text, fm))
-            elif fm.get("type") not in (None, "") and NAME_RE.match(path.name):
+            elif "type" in fm and NAME_RE.match(path.name):
                 raise TicketError(f"{source}: type {fm.get('type')!r} is not one of {', '.join(LEAF_TYPES)}")
             continue
         status = _one_of(fm.get("status", ""), STATUSES, source, "status")
@@ -2408,12 +2408,13 @@ def cmd_mirror(args) -> dict:
     if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
         raise TicketError("mirror reads a JSON array of objects on stdin")
     folders, trees = [folder], [load_tree(folder)]
+    backlog_error = None
     if getattr(args, "backlog", None):
         try:
             trees.append(load_tree(args.backlog))
             folders.append(args.backlog)
-        except (TicketError, OSError, ValueError):  # a backlog that cannot be read holds no match
-            pass
+        except (TicketError, OSError, ValueError) as e:  # a backlog that cannot be read holds no match
+            backlog_error = str(e)
     work, unmatched, containers, seen = [], [], [], set()
     for n, item in enumerate(items, 1):
         name = item.get("ref", item.get("tracker_id"))
@@ -2472,13 +2473,16 @@ def cmd_mirror(args) -> dict:
         rollback(undo, e)
         # The discovery procedure needs `unmatched` even when a known ticket's `after` named one of them.
         raise TicketError(f"nothing was mirrored: {e}", **({"unmatched": unmatched} if unmatched else {})) from e
-    return {
+    result = {
         "folder": folder.name,
         "store": connection["store"],
         "mirrored": mirrored,
         "containers": containers,
         "unmatched": unmatched,
     }
+    if backlog_error is not None:
+        result["backlog_error"] = backlog_error
+    return result
 
 
 TABLE_RE = re.compile(r"^[ \t]*\[\[(entry|epic)\]\][ \t]*(?:#.*)?$", re.M)
