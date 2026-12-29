@@ -588,7 +588,9 @@ def _resolve(tree: dict) -> None:
         if t["id"] is not None:
             siblings[t["epic"], t["id"]] = t["key"]
         if name := t["file"]:
-            siblings[t["epic"], name] = siblings[t["epic"], name[:-3]] = t["key"]
+            siblings[t["epic"], name] = t["key"]
+            # A stem alias must not shadow an exact sibling file name.
+            siblings.setdefault((t["epic"], name[:-3]), t["key"])
 
     def resolve(t, refs, where):
         keys = []

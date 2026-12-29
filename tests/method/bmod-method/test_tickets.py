@@ -897,8 +897,9 @@ covers = ["R2", "R3"]
         self.assertTrue(rows[3]["hitl"])
 
     def test_pull_preserves_a_prerequisite_named_by_an_idless_sibling_file(self):
-        self.add("story-existing.md", ticket("draft"))
-        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Follow up"\nafter = ["story-existing.md"]\n')
+        self.add("story-existing.md", ticket("draft", tracker_id='"EX-1"'))
+        self.add("story-existing.md.md", ticket("done"))
+        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Follow up"\nafter = ["EX-1"]\n')
         result = run("pull", str(self.epic), "1")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.next()["blocked"][0]["waiting_on"], ["story-existing.md"])
