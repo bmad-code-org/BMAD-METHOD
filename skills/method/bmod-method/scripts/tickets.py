@@ -717,12 +717,12 @@ def longest_remaining_chain(tree: dict) -> list[str]:
 
 
 def ref(key: str, epic: str | None, tree: dict) -> str | int:
-    """A key as the plan writes it: a sibling's id, `<epic id>.<id>` elsewhere, an epic's slug."""
+    """A key as the plan writes it: a sibling's id or file name, `<epic id>.<id>` elsewhere, an epic's slug."""
     slug, _, n = key.partition("/")
     if not n:
         return slug
     if _id(n) is None:
-        return key
+        return n if slug == epic else key
     if slug == epic:
         return _id(n)
     if slug in tree["epic_ids"]:
