@@ -1207,6 +1207,14 @@ covers = ["R2", "R3"]
             json.loads(r.stderr)["error"],
         )
 
+    def test_a_leaf_with_a_false_valued_type_errors(self):
+        # A false-valued type (false/0) must not be silently skipped either.
+        self.breakdown_epic()
+        self.add("story-stray.md", ticket("", 1, kind="false"))
+        r = run("status", str(self.epic))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("story-stray.md", json.loads(r.stderr)["error"])
+
     def test_a_plan_with_a_plan_type_is_not_an_unknown_leaf(self):
         # A file with `ticket:` is a plan, whatever its type (feature, bugfix...).
         self.breakdown_epic()
