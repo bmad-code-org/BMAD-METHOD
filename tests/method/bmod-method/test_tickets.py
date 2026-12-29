@@ -1195,6 +1195,25 @@ covers = ["R2", "R3"]
             self.assertEqual(r.returncode, 1, text)
             self.assertIn(message, json.loads(r.stderr)["error"])
 
+    def test_a_leaf_with_an_unknown_type_errors(self):
+        # A leaf-named file whose `type` is not story | spike | bug is an error,
+        # not a silent skip (it would vanish from status/next).
+        self.breakdown_epic()
+        self.add("story-stray.md", ticket("", 1, kind="bugfix"))
+        r = run("status", str(self.epic))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(
+            "story-stray.md: type 'bugfix' is not one of story, spike, bug",
+            json.loads(r.stderr)["error"],
+        )
+
+    def test_a_plan_with_a_plan_type_is_not_an_unknown_leaf(self):
+        # A file with `ticket:` is a plan, whatever its type (feature, bugfix...).
+        self.breakdown_epic()
+        self.add("story-scaffold.md", ticket("", 1))
+        self.add("story-scaffold-plan.md", "---\nticket: 1\ntype: feature\nstatus: in-progress\n---\n")
+        self.assertEqual(run("status", str(self.epic)).returncode, 0)
+
     def test_ticket_waits_on_an_entry_in_another_epic(self):
         pricing = self.pricing()
         self.breakdown_epic(
