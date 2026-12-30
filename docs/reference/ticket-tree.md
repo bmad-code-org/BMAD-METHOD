@@ -42,7 +42,7 @@ _bmad-output/
   backlog/                            # standalone tickets with no epic, and their result files
 ```
 
-**Leaf files** are individual story, bug, or spike markdown files (`story-<slug>.md`, `bug-<slug>.md`, `spike-<slug>.md`) stored inside an epic's `tickets/` folder (or inside `backlog/` when unattached to an epic). A **Refined Story** is a leaf file containing flat atomic EARS requirements, verification checks, boundaries, and verified references (legacy Given/When/Then criteria remain supported via a custom `ticket_template` override), marked `refined: true` once approved by the user.
+**Leaf files** are individual story, bug, or spike markdown files (`story-<slug>.md`, `bug-<slug>.md`, `spike-<slug>.md`) stored inside an epic's `tickets/` folder (or inside `backlog/` when unattached to an epic). A leaf-named file whose frontmatter `type` is set to a value other than `story`, `spike`, or `bug` stops the folder load with an error naming the file and the allowed types — a file with a `ticket:` field is a plan, and a leaf-named file with no `type` is still skipped. A **Refined Story** is a leaf file containing flat atomic EARS requirements, verification checks, boundaries, and verified references (legacy Given/When/Then criteria remain supported via a custom `ticket_template` override), marked `refined: true` once approved by the user.
 
 ### Program Container Rules
 
@@ -210,6 +210,8 @@ On tracker stores, `tickets.py mark --receipt-only` records the build under the 
 On a tracker, mirrored status and assignment take precedence over an older result. A replacement build in progress holds dependents even if the tracker still shows review. A local blocker also holds epic gates. `next` shows the reason even when the tracker says `done`. Switching to `repo` restores local status and assignment without erasing the binding.
 
 For a local build, `mark --receipt-only <folder> <ref> built` records completion. After checking that the tracker confirms review of the current work, send `tracker_status: review` to `mirror`. The CLI copies the result’s `build_id` to `reviewed_build` on the local ticket. A replacement build waits for a fresh confirmation. Neither field needs a tracker mapping.
+
+`mirror` reads the folder and, when a backlog is given, the backlog too: if the backlog cannot be read (for example a leaf with an invalid type), the folder is still updated and the result carries `backlog_error` naming the problem. `unmatched` lists input items that match neither the folder nor a container — not tickets from an unread backlog; an empty input yields an empty `unmatched` list even when the backlog holds tickets.
 
 If active work and review share a column, use the team's evidence to tell them apart. Mirror resumed work as `in-progress`. If the distinction is unclear, hold dependent work until you can verify it.
 

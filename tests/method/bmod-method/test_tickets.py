@@ -1195,6 +1195,41 @@ covers = ["R2", "R3"]
             self.assertEqual(r.returncode, 1, text)
             self.assertIn(message, json.loads(r.stderr)["error"])
 
+    def test_a_leaf_with_an_unknown_type_errors(self):
+        # A leaf-named file whose `type` is not story | spike | bug is an error,
+        # not a silent skip (it would vanish from status/next).
+        self.breakdown_epic()
+        self.add("story-stray.md", ticket("", 1, kind="bugfix"))
+        r = run("status", str(self.epic))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(
+            "story-stray.md: type 'bugfix' is not one of story, spike, bug",
+            json.loads(r.stderr)["error"],
+        )
+
+    def test_a_leaf_with_a_false_valued_type_errors(self):
+        # A false-valued type (false/0) must not be silently skipped either.
+        self.breakdown_epic()
+        self.add("story-stray.md", ticket("", 1, kind="false"))
+        r = run("status", str(self.epic))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("story-stray.md", json.loads(r.stderr)["error"])
+
+    def test_a_leaf_with_an_empty_type_errors(self):
+        # An explicit empty type is invalid, not "absent" -- it must not be skipped.
+        self.breakdown_epic()
+        self.add("story-stray.md", ticket("", 1, kind='""'))
+        r = run("status", str(self.epic))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("story-stray.md", json.loads(r.stderr)["error"])
+
+    def test_a_plan_with_a_plan_type_is_not_an_unknown_leaf(self):
+        # A file with `ticket:` is a plan, whatever its type (feature, bugfix...).
+        self.breakdown_epic()
+        self.add("story-scaffold.md", ticket("", 1))
+        self.add("story-scaffold-plan.md", "---\nticket: 1\ntype: feature\nstatus: in-progress\n---\n")
+        self.assertEqual(run("status", str(self.epic)).returncode, 0)
+
     def test_ticket_waits_on_an_entry_in_another_epic(self):
         pricing = self.pricing()
         self.breakdown_epic(
@@ -2640,6 +2675,26 @@ class ActiveInitiativeTests(TreeCase):
         self.write_store("jira")
         r = run("mirror", cwd=self.root, stdin=json.dumps([{"ref": "story-scaffold", "tracker_status": "done"}]))
         self.assertEqual([m["file"] for m in self.ok(r)["mirrored"]], ["story-scaffold.md"])
+
+    def test_a_mirror_backlog_that_cannot_be_read_reports_the_error_and_still_mirrors_the_initiative(self):
+        backlog = self.add_backlog()
+        self.add("bug-x.md", ticket("draft", 9, kind="bug"), backlog)
+        self.add("bug-y.md", ticket("draft", 10, kind="bugfix"), backlog)
+        self.write_store("jira")
+        r = run(
+            "mirror",
+            cwd=self.root,
+            stdin=json.dumps(
+                [
+                    {"ref": "story-scaffold", "tracker_status": "done"},
+                    {"ref": "bug-x", "tracker_status": "done"},
+                ]
+            ),
+        )
+        out = self.ok(r)
+        self.assertEqual([m["file"] for m in out["mirrored"]], ["story-scaffold.md"])
+        self.assertIn("bug-y.md", out["backlog_error"])
+        self.assertEqual([u["ref"] for u in out["unmatched"]], ["bug-x"])
 
     def test_an_epic_is_found_by_its_folder_name_under_the_active_initiative(self):
         out = self.ok(run("--project-root", str(self.root), "status", "epic-cart", cwd=self.elsewhere()))
