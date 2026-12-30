@@ -294,7 +294,9 @@ def file_unknown(text: str) -> str:
     return "; ".join(m.group(1).strip() for m in UNKNOWN_RE.finditer(body))
 
 
-def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: dict[str, list]) -> list[dict]:
+def load_folder(
+    folder: Path, breakdown: dict, problems: list[str], reserved: dict[str, list], *, strict: bool = True
+) -> list[dict]:
     """One row per ticket in a folder, in build order: every breakdown entry, joined to its
     leaf file when one exists, then leaf files the breakdown does not list. Plans then set
     the status fields of the rows they join; the ids of plans that join nothing go in `reserved`
@@ -345,7 +347,10 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
             if "ticket" in fm:
                 plans.append((path.name, text, fm))
             elif "type" in fm and NAME_RE.match(path.name):
-                raise TicketError(f"{source}: type {fm.get('type')!r} is not one of {', '.join(LEAF_TYPES)}")
+                message = f"{source}: type {fm.get('type')!r} is not one of {', '.join(LEAF_TYPES)}"
+                if strict:
+                    raise TicketError(message)
+                problems.append(message)
             continue
         status = _one_of(fm.get("status", ""), STATUSES, source, "status")
         tracker_status = _one_of(fm.get("tracker_status", ""), STATES, source, "tracker_status")
@@ -512,7 +517,7 @@ def is_parent(folder: Path, root: dict | None, breakdown: dict) -> bool:
     return "initiative" in breakdown
 
 
-def load_tree(folder: Path, *, header: tuple | None = None) -> dict:
+def load_tree(folder: Path, *, header: tuple | None = None, strict: bool = True) -> dict:
     """The folder asked about plus every epic its tickets can name."""
     root, breakdown = header or read_header(folder, strict=False)
     if is_parent(folder, root, breakdown):
@@ -548,7 +553,9 @@ def load_tree(folder: Path, *, header: tuple | None = None) -> dict:
     problems = {f.name: [] for f in folders}
     reserved: dict[str, list] = {}
     breakdowns = {f.name: breakdown if f == folder else load_breakdown(f) for f in folders}
-    tickets = [t for f in folders for t in load_folder(f, breakdowns[f.name], problems[f.name], reserved)]
+    tickets = [
+        t for f in folders for t in load_folder(f, breakdowns[f.name], problems[f.name], reserved, strict=strict)
+    ]
     for t in tickets:
         t["key"] = f"{t['epic']}/{t['id']}" if t["id"] is not None else f"{t['epic']}/{t['file']}"
     tree = {
@@ -2415,45 +2422,54 @@ def cmd_mirror(args) -> dict:
             folders.append(args.backlog)
         except (TicketError, OSError, ValueError) as e:  # a backlog that cannot be read holds no match
             backlog_error = str(e)
+            try:  # an invalid leaf stops the strict load; the rest of the backlog still matches
+                trees.append(load_tree(args.backlog, strict=False))
+            except (TicketError, OSError, ValueError):
+                pass
     work, unmatched, containers, seen = [], [], [], set()
-    for n, item in enumerate(items, 1):
-        name = item.get("ref", item.get("tracker_id"))
-        where = f"item {n} ({name!r})"
-        unknown = [k for k in item if k not in MIRROR_KEYS]
-        if unknown:
-            hint = "; status is the build's and is never mirrored" if "status" in unknown else ""
-            raise TicketError(f"{where}: unknown key {unknown[0]!r}{hint}")
-        if isinstance(name, bool) or not isinstance(name, (int, str)) or name == "":
-            raise TicketError(f"item {n}: give a ref, or the tracker_id of a ticket that already carries it")
-        values = _mirror_values(item, where)
-        miss = container = None
-        for tree in trees:
-            try:
-                if "ref" in item and tree is not trees[0] and str(name).strip().isdigit():
-                    raise NoMatch(f"a bare number does not name a backlog ticket: {name!r}")
-                # A tracker id alone never falls back to an entry id or a title that happens to match it.
-                t = resolve_ticket(tree, str(name)) if "ref" in item else by_tracker_id(tree, str(name))
-            except NoMatch as e:
-                miss = miss or e
-                container = container or container_named(tree, str(name), "ref" in item)
-                continue
-            break
-        else:
-            if container:
-                # A container's file is Sofia's to edit; the row shows what the tracker says against it.
-                containers.append({"ref": name, **container, "tracker_status": item.get("tracker_status", "")})
+    try:
+        for n, item in enumerate(items, 1):
+            name = item.get("ref", item.get("tracker_id"))
+            where = f"item {n} ({name!r})"
+            unknown = [k for k in item if k not in MIRROR_KEYS]
+            if unknown:
+                hint = "; status is the build's and is never mirrored" if "status" in unknown else ""
+                raise TicketError(f"{where}: unknown key {unknown[0]!r}{hint}")
+            if isinstance(name, bool) or not isinstance(name, (int, str)) or name == "":
+                raise TicketError(f"item {n}: give a ref, or the tracker_id of a ticket that already carries it")
+            values = _mirror_values(item, where)
+            miss = container = None
+            for tree in trees:
+                try:
+                    if "ref" in item and tree is not trees[0] and str(name).strip().isdigit():
+                        raise NoMatch(f"a bare number does not name a backlog ticket: {name!r}")
+                    # A tracker id alone never falls back to an entry id or a title that happens to match it.
+                    t = resolve_ticket(tree, str(name)) if "ref" in item else by_tracker_id(tree, str(name))
+                except NoMatch as e:
+                    miss = miss or e
+                    container = container or container_named(tree, str(name), "ref" in item)
+                    continue
+                break
             else:
-                unmatched.append({"ref": name, "error": str(miss)})
-            continue
-        if id(t) in seen:
-            raise TicketError(f"{where}: {ref_name(t, tree)} is named twice")
-        seen.add(id(t))
-        if "ref" not in item:
-            values.pop("tracker_id")  # This is the lookup key, not a new binding.
-        # The caller confirms review. Bind it to the local build without changing the receipt.
-        if values.get("tracker_status") == "review" and t.get("build_id"):
-            values["reviewed_build"] = quoted(t["build_id"])
-        work.append((t, tree, values))
+                if container:
+                    # A container's file is Sofia's to edit; the row shows what the tracker says against it.
+                    containers.append({"ref": name, **container, "tracker_status": item.get("tracker_status", "")})
+                else:
+                    unmatched.append({"ref": name, "error": str(miss)})
+                continue
+            if id(t) in seen:
+                raise TicketError(f"{where}: {ref_name(t, tree)} is named twice")
+            seen.add(id(t))
+            if "ref" not in item:
+                values.pop("tracker_id")  # This is the lookup key, not a new binding.
+            # The caller confirms review. Bind it to the local build without changing the receipt.
+            if values.get("tracker_status") == "review" and t.get("build_id"):
+                values["reviewed_build"] = quoted(t["build_id"])
+            work.append((t, tree, values))
+    except TicketError as e:
+        if backlog_error is not None:
+            raise TicketError(str(e), **e.data, backlog_error=backlog_error) from e
+        raise
     undo, mirrored = {}, []
     try:
         for t, tree, values in work:

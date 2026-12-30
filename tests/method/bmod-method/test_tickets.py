@@ -2676,7 +2676,7 @@ class ActiveInitiativeTests(TreeCase):
         r = run("mirror", cwd=self.root, stdin=json.dumps([{"ref": "story-scaffold", "tracker_status": "done"}]))
         self.assertEqual([m["file"] for m in self.ok(r)["mirrored"]], ["story-scaffold.md"])
 
-    def test_a_mirror_backlog_that_cannot_be_read_reports_the_error_and_still_mirrors_the_initiative(self):
+    def test_a_mirror_backlog_with_an_invalid_leaf_still_matches_its_valid_tickets(self):
         backlog = self.add_backlog()
         self.add("bug-x.md", ticket("draft", 9, kind="bug"), backlog)
         self.add("bug-y.md", ticket("draft", 10, kind="bugfix"), backlog)
@@ -2692,9 +2692,10 @@ class ActiveInitiativeTests(TreeCase):
             ),
         )
         out = self.ok(r)
-        self.assertEqual([m["file"] for m in out["mirrored"]], ["story-scaffold.md"])
+        self.assertEqual([m["file"] for m in out["mirrored"]], ["story-scaffold.md", "bug-x.md"])
         self.assertIn("bug-y.md", out["backlog_error"])
-        self.assertEqual([u["ref"] for u in out["unmatched"]], ["bug-x"])
+        self.assertEqual(out["unmatched"], [])
+        self.assertIn("\ntracker_status: done\n", (backlog / "bug-x.md").read_text(encoding="utf-8"))
 
     def test_an_epic_is_found_by_its_folder_name_under_the_active_initiative(self):
         out = self.ok(run("--project-root", str(self.root), "status", "epic-cart", cwd=self.elsewhere()))
