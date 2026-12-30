@@ -2697,6 +2697,26 @@ class ActiveInitiativeTests(TreeCase):
         self.assertEqual(out["unmatched"], [])
         self.assertIn("\ntracker_status: done\n", (backlog / "bug-x.md").read_text(encoding="utf-8"))
 
+    def test_mirror_does_not_pull_an_entry_whose_leaf_has_an_invalid_type(self):
+        backlog = self.add_backlog()
+        (backlog / "tickets.toml").write_text('[[entry]]\nid = 9\ntype = "bug"\ntitle = "Replacement"\n')
+        self.add("bug-original.md", ticket("draft", 9, kind="bugfix"), backlog)
+        self.write_store("jira")
+        r = run("mirror", cwd=self.root, stdin=json.dumps([{"ref": "Replacement", "tracker_status": "done"}]))
+        out = json.loads(r.stdout)
+        self.assertEqual(out["mirrored"], [])
+        self.assertEqual([u["ref"] for u in out["unmatched"]], ["Replacement"])
+        self.assertFalse((backlog / "bug-replacement.md").exists())
+
+    def test_a_mirror_write_that_breaks_the_recovered_backlog_is_rolled_back(self):
+        backlog = self.add_backlog()
+        self.add("bug-x.md", ticket("draft", 9, kind="bug"), backlog)
+        self.add("bug-y.md", ticket("draft", 10, kind="bugfix"), backlog)
+        self.write_store("jira")
+        r = run("mirror", cwd=self.root, stdin=json.dumps([{"ref": "bug-x", "after": ["NOPE-7"]}]))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertNotIn("NOPE-7", (backlog / "bug-x.md").read_text(encoding="utf-8"))
+
     def test_an_epic_is_found_by_its_folder_name_under_the_active_initiative(self):
         out = self.ok(run("--project-root", str(self.root), "status", "epic-cart", cwd=self.elsewhere()))
         self.assertEqual((out["folder"], out["counts"]["total"]), ("epic-cart", 5))

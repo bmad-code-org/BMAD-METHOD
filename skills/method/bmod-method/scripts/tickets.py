@@ -351,6 +351,11 @@ def load_folder(
                 if strict:
                     raise TicketError(message)
                 problems.append(message)
+                n = _id(fm.get("id"))
+                if n is not None:
+                    seen[n] = path.name
+                    if n in rows:
+                        rows[n]["invalid_leaf"] = message
             continue
         status = _one_of(fm.get("status", ""), STATUSES, source, "status")
         tracker_status = _one_of(fm.get("tracker_status", ""), STATES, source, "tracker_status")
@@ -2416,6 +2421,7 @@ def cmd_mirror(args) -> dict:
         raise TicketError("mirror reads a JSON array of objects on stdin")
     folders, trees = [folder], [load_tree(folder)]
     backlog_error = None
+    recovered = []
     if getattr(args, "backlog", None):
         try:
             trees.append(load_tree(args.backlog))
@@ -2424,6 +2430,7 @@ def cmd_mirror(args) -> dict:
             backlog_error = str(e)
             try:  # an invalid leaf stops the strict load; the rest of the backlog still matches
                 trees.append(load_tree(args.backlog, strict=False))
+                recovered.append(args.backlog)
             except (TicketError, OSError, ValueError):
                 pass
     work, unmatched, containers, seen = [], [], [], set()
@@ -2457,6 +2464,9 @@ def cmd_mirror(args) -> dict:
                 else:
                     unmatched.append({"ref": name, "error": str(miss)})
                 continue
+            if t.get("invalid_leaf"):
+                unmatched.append({"ref": name, "error": t["invalid_leaf"]})
+                continue
             if id(t) in seen:
                 raise TicketError(f"{where}: {ref_name(t, tree)} is named twice")
             seen.add(id(t))
@@ -2485,6 +2495,8 @@ def cmd_mirror(args) -> dict:
         if undo:
             for f in folders:
                 load_tree(f)
+            for f in recovered:
+                load_tree(f, strict=False)
     except (TicketError, OSError, ValueError) as e:
         rollback(undo, e)
         # The discovery procedure needs `unmatched` even when a known ticket's `after` named one of them.
