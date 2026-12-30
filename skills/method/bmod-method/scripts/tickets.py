@@ -2472,7 +2472,10 @@ def cmd_mirror(args) -> dict:
     except (TicketError, OSError, ValueError) as e:
         rollback(undo, e)
         # The discovery procedure needs `unmatched` even when a known ticket's `after` named one of them.
-        raise TicketError(f"nothing was mirrored: {e}", **({"unmatched": unmatched} if unmatched else {})) from e
+        detail = {"unmatched": unmatched} if unmatched else {}
+        if backlog_error is not None:
+            detail["backlog_error"] = backlog_error
+        raise TicketError(f"nothing was mirrored: {e}", **detail) from e
     result = {
         "folder": folder.name,
         "store": connection["store"],
