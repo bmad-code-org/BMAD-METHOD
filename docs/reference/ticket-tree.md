@@ -211,8 +211,6 @@ On a tracker, mirrored status and assignment take precedence over an older resul
 
 For a local build, `mark --receipt-only <folder> <ref> built` records completion. After checking that the tracker confirms review of the current work, send `tracker_status: review` to `mirror`. The CLI copies the result’s `build_id` to `reviewed_build` on the local ticket. A replacement build waits for a fresh confirmation. Neither field needs a tracker mapping.
 
-`mirror` reads the folder and, when a backlog is given, the backlog too: if the backlog cannot be read (for example a leaf with an invalid type), the folder is still updated and the result carries `backlog_error` naming the problem, with the unread backlog tickets in `unmatched`.
-
 If active work and review share a column, use the team's evidence to tell them apart. Mirror resumed work as `in-progress`. If the distinction is unclear, hold dependent work until you can verify it.
 
 ## What Is Ready
