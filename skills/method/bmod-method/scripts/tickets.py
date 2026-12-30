@@ -2408,12 +2408,13 @@ def cmd_mirror(args) -> dict:
     if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
         raise TicketError("mirror reads a JSON array of objects on stdin")
     folders, trees = [folder], [load_tree(folder)]
+    backlog_error = None
     if getattr(args, "backlog", None):
         try:
             trees.append(load_tree(args.backlog))
             folders.append(args.backlog)
-        except (TicketError, OSError, ValueError):  # a backlog that cannot be read holds no match
-            pass
+        except (TicketError, OSError, ValueError) as e:  # a backlog that cannot be read holds no match
+            backlog_error = str(e)
     work, unmatched, containers, seen = [], [], [], set()
     for n, item in enumerate(items, 1):
         name = item.get("ref", item.get("tracker_id"))
@@ -2479,6 +2480,8 @@ def cmd_mirror(args) -> dict:
         "containers": containers,
         "unmatched": unmatched,
     }
+    if backlog_error is not None:
+        result["backlog_error"] = backlog_error
     return result
 
 
