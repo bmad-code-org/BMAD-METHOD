@@ -2850,13 +2850,16 @@ def cmd_move(args) -> dict:
         return f"{dest_epic_id}.{new_id}"
 
     def own_ref(e, where: str):
+        # All prerequisites resolve in the source tree, even when the destination reuses an id.
+        if not same:
+            raise TicketError(f"{where}: after {e!r} cannot be carried across initiatives")
         mate = next((o for o in mates if o is not t and is_sibling(e, o)), None)
         if mate is not None:
             if old_epic_id is None or mate["id"] is None:
                 raise TicketError(f"{where}: after {e!r} names a ticket in {old.name} that {dest.name} cannot name")
             return f"{old_epic_id}.{mate['id']}"
         m = CROSS_RE.match(e) if isinstance(e, str) else None
-        if m and same and slugs.get(_id(m.group(1))) == dest.name:
+        if m and slugs.get(_id(m.group(1))) == dest.name:
             return _id(m.group(2))
         return e
 
