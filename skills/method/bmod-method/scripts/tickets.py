@@ -2183,8 +2183,10 @@ def write_atomic(path: Path, data: bytes, *, create: bool = False, metadata: os.
             tmp.unlink(missing_ok=True)
 
 
-def rollback(undo, cause, moved=None):
-    """Undo successful publications only. Retain a moved file until its source is restored."""
+def rollback(undo, cause, moved=None, **data):
+    """Undo successful publications only. Retain a moved file until its source is restored.
+
+    `data` rides along on the error the failed restore raises."""
     errors = []
     for path, raw in undo.items():
         try:
@@ -2198,7 +2200,7 @@ def rollback(undo, cause, moved=None):
         except (OSError, TicketError) as error:
             errors.append(f"{path}: {error}")
     if errors:
-        raise TicketError(f"{cause}; rollback incomplete: {errors}") from cause
+        raise TicketError(f"{cause}; rollback incomplete: {errors}", **data) from cause
 
 
 def encode_like(text: str, old: bytes | None) -> bytes:
@@ -2530,11 +2532,11 @@ def cmd_mirror(args) -> dict:
             for f in recovered:
                 load_tree(f, strict=False)
     except (TicketError, OSError, ValueError) as e:
-        rollback(undo, e)
         # The discovery procedure needs `unmatched` even when a known ticket's `after` named one of them.
         detail = {"unmatched": unmatched} if unmatched else {}
         if backlog_error is not None:
             detail["backlog_error"] = backlog_error
+        rollback(undo, e, **detail)
         raise TicketError(f"nothing was mirrored: {e}", **detail) from e
     result = {
         "folder": folder.name,
