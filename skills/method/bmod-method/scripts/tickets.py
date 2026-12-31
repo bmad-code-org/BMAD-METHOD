@@ -1130,15 +1130,17 @@ def locate(args, folder: Path, text: str) -> tuple[dict, dict]:
         if backlog is None:
             raise
         number = text.strip()
+        backlog_error = None
         try:
             other = load_tree(backlog)
-        except (NoMatch, OSError, ValueError):  # not there, or a backlog that cannot be read
+        except (OSError, ValueError):  # a backlog that cannot be read holds no match
             raise miss from None
-        except TicketError:
-            try:  # an invalid leaf stops the strict load; the rest of the backlog can still match
+        except TicketError as e:  # an invalid leaf stops the strict load; the rest of the backlog can still match
+            backlog_error = str(e)
+            try:
                 other = load_tree(backlog, strict=False)
             except (TicketError, OSError, ValueError):
-                raise miss from None
+                raise e from None
         other["fallback"] = True
         try:
             # A number that is a ticket's tracker id names that ticket, whatever local ids the backlog holds.
@@ -1150,6 +1152,8 @@ def locate(args, folder: Path, text: str) -> tuple[dict, dict]:
             try:
                 found = resolve_ticket(other, text)
             except NoMatch:
+                if backlog_error:
+                    raise TicketError(str(miss), backlog_error=backlog_error) from None
                 raise miss from None
         if found.get("invalid_leaf"):
             raise TicketError(found["invalid_leaf"]) from None

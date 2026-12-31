@@ -2724,6 +2724,24 @@ class ActiveInitiativeTests(TreeCase):
         self.assertEqual(self.ok(run("find", "bug-x.md", cwd=self.root))["file"], "bug-x.md")
         self.ok(run("mark", "bug-x.md", "done", cwd=self.root))
 
+    def test_find_names_the_invalid_leaf_when_a_reference_matches_nothing(self):
+        backlog = self.add_backlog()
+        (backlog / "story-x.md").write_text('---\nid: 9\ntype: bugfix\ntitle: "x"\n---\n', encoding="utf-8")
+        self.write_store("jira")
+        r = run("find", "story-x", cwd=self.root)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        out = json.loads(r.stderr)
+        self.assertIn("story-x.md", out["backlog_error"])
+
+    def test_a_strict_backlog_error_is_kept_when_recovery_also_fails(self):
+        backlog = self.add_backlog()
+        self.add("bug-x.md", ticket("draft", 9, kind="bug"), backlog)
+        (backlog / "story-broken.md").write_text("---\ntype: story\ntitle: x\n", encoding="utf-8")
+        self.write_store("jira")
+        r = run("find", "bug-x.md", cwd=self.root)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("story-broken.md", json.loads(r.stderr)["error"])
+
     def test_a_valid_backlog_leaf_keeps_its_id_when_an_invalid_leaf_shares_it(self):
         backlog = self.add_backlog()
         (backlog / "tickets.toml").write_text('[[entry]]\nid = 9\ntype = "bug"\ntitle = "Replacement"\n')

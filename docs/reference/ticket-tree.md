@@ -244,7 +244,7 @@ For document links, read `sources:` and `companions:` from the container ticket.
 
 ## `tickets.py` Subcommands
 
-`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `reconcile`, `mirror`, and `note` resolve `core.active_initiative` — or fall back to the sole top-level container under `{output_folder}` when unset, reporting `"active_initiative_source": "only-container"` (`next`, `status`, and `trace` also report `backlog/`).
+`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `reconcile`, `mirror`, and `note` resolve `core.active_initiative` — or fall back to the sole top-level container under `{output_folder}` when unset, reporting `"active_initiative_source": "only-container"` (`next`, `status`, and `trace` also report `backlog/`). With no folder argument, an unreadable backlog no longer blocks `find`, `body`, `mark`, and `note` from resolving a valid backlog ticket; recovery needs that implicit backlog lookup, and an explicit folder is still loaded strictly.
 
 :::note[Upgrading scripts from 7.3]
 `tickets.py status` no longer returns `has_spec`, `unadopted_runs`, `companions` or `open_questions_count`. Read declared `companions:` from the ticket and ask Sofia to check planning documents and open decisions. If your scripts called Sofia's private `scripts/read_store.py`, use [`_bmad/method/scripts/read_store.py`](./map-your-tracker.md#change-the-mapping).
