@@ -1159,8 +1159,9 @@ def locate(args, folder: Path, text: str) -> tuple[dict, dict]:
             if backlog_error:
                 raise TicketError(str(e), backlog_error=backlog_error) from None
             raise
+        detail = {"backlog_error": backlog_error} if backlog_error else {}
         if found.get("invalid_leaf"):
-            raise TicketError(found["invalid_leaf"]) from None
+            raise TicketError(found["invalid_leaf"], **detail) from None
         if number.isdigit():
             # A bare number names an entry of some epic; the backlog's file that carries that id is only a guess.
             named = [ref_name(t, tree) for t in tree["tickets"] if t["id"] == _id(number)]
@@ -1169,7 +1170,7 @@ def locate(args, folder: Path, text: str) -> tuple[dict, dict]:
             else:
                 what = f"names no ticket in the initiative, and in the backlog it matches {ref_name(found, other)}"
             raise TicketError(
-                f"{number!r} is a bare number and {what}; name the ticket's epic folder or its file name"
+                f"{number!r} is a bare number and {what}; name the ticket's epic folder or its file name", **detail
             ) from None
         return found, other
 

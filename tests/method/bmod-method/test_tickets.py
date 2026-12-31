@@ -2724,6 +2724,17 @@ class ActiveInitiativeTests(TreeCase):
         self.assertEqual(self.ok(run("find", "bug-x.md", cwd=self.root))["file"], "bug-x.md")
         self.ok(run("mark", "bug-x.md", "done", cwd=self.root))
 
+    def test_a_recovered_bare_number_lookup_keeps_the_backlog_error(self):
+        backlog = self.add_backlog()
+        (backlog / "bug-bad.md").write_text("---\nid: 9\ntype: bugfix\ntitle: bad\n---\n")
+        (backlog / "bug-nine.md").write_text("---\nid: 9\ntype: bug\ntitle: nine\n---\n")
+        self.write_store("jira")
+        r = run("find", "9", cwd=self.root)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        out = json.loads(r.stderr)
+        self.assertIn("bare number", out["error"])
+        self.assertIn("bug-bad.md", out["backlog_error"])
+
     def test_an_ambiguous_backlog_lookup_keeps_the_backlog_error(self):
         backlog = self.add_backlog()
         self.add("bug-bad.md", ticket("draft", 9, kind="bugfix"), backlog)

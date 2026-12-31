@@ -211,7 +211,7 @@ On a tracker, mirrored status and assignment take precedence over an older resul
 
 For a local build, `mark --receipt-only <folder> <ref> built` records completion. After checking that the tracker confirms review of the current work, send `tracker_status: review` to `mirror`. The CLI copies the result’s `build_id` to `reviewed_build` on the local ticket. A replacement build waits for a fresh confirmation. Neither field needs a tracker mapping.
 
-`mirror` reads the folder and, when a backlog is given, the backlog too. A leaf with an invalid type is named in `backlog_error` without stopping the rest of the backlog from matching — unless another ticket's `after` names its id, which no load can resolve. A backlog that cannot be read at all still leaves the folder updated and is named in `backlog_error` too. `unmatched` lists input items that matched nothing in the folder, the backlog, or a container — including one that named an entry whose leaf is invalid.
+`mirror` reads the folder and, when a backlog is given, the backlog too. A leaf with an invalid type is named in `backlog_error` without stopping the rest of the backlog from matching, while every dependency resolves: an `after` naming the invalid leaf's id resolves only when the breakdown holds that id, and fails otherwise. A backlog that cannot be read at all still leaves the folder updated and is named in `backlog_error` too. `unmatched` lists input items that matched nothing in the folder, the backlog, or a container — including one that named an entry whose leaf is invalid.
 
 If active work and review share a column, use the team's evidence to tell them apart. Mirror resumed work as `in-progress`. If the distinction is unclear, hold dependent work until you can verify it.
 
