@@ -2724,6 +2724,20 @@ class ActiveInitiativeTests(TreeCase):
         self.assertEqual(self.ok(run("find", "bug-x.md", cwd=self.root))["file"], "bug-x.md")
         self.ok(run("mark", "bug-x.md", "done", cwd=self.root))
 
+    def test_an_ambiguous_backlog_lookup_keeps_the_backlog_error(self):
+        backlog = self.add_backlog()
+        self.add("bug-bad.md", ticket("draft", 9, kind="bugfix"), backlog)
+        self.add("bug-one.md", ticket("draft", 10, kind="bug"), backlog)
+        self.add("bug-two.md", ticket("draft", 11, kind="bug"), backlog)
+        (backlog / "bug-one.md").write_text("---\nid: 10\ntype: bug\ntitle: shared\n---\n")
+        (backlog / "bug-two.md").write_text("---\nid: 11\ntype: bug\ntitle: shared\n---\n")
+        self.write_store("jira")
+        r = run("find", "shared", cwd=self.root)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        out = json.loads(r.stderr)
+        self.assertIn("more than one", out["error"])
+        self.assertIn("bug-bad.md", out["backlog_error"])
+
     def test_find_names_the_invalid_leaf_when_a_reference_matches_nothing(self):
         backlog = self.add_backlog()
         (backlog / "story-x.md").write_text('---\nid: 9\ntype: bugfix\ntitle: "x"\n---\n', encoding="utf-8")

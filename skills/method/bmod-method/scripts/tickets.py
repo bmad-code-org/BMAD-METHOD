@@ -1155,6 +1155,10 @@ def locate(args, folder: Path, text: str) -> tuple[dict, dict]:
                 if backlog_error:
                     raise TicketError(str(miss), backlog_error=backlog_error) from None
                 raise miss from None
+        except TicketError as e:  # an ambiguous lookup keeps its own message and the diagnostic
+            if backlog_error:
+                raise TicketError(str(e), backlog_error=backlog_error) from None
+            raise
         if found.get("invalid_leaf"):
             raise TicketError(found["invalid_leaf"]) from None
         if number.isdigit():
