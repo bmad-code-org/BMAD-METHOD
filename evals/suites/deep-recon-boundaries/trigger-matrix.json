@@ -9,7 +9,7 @@
   },
   {
     "query": "what touches the billing ledger in this codebase? file and line references please",
-    "expect": "bmad-deep-recon"
+    "expect": null
   },
   {
     "query": "I have an 800-page regulatory handbook PDF at docs/eu-ai-act.pdf — investigate what it requires for logging, human oversight, and audit retention, with exact page citations",
@@ -112,6 +112,34 @@
   },
   {
     "query": "explain this stack trace: KeyError: 'backoff' in retry_after() at jobs/retry.py line 57",
+    "expect": null
+  },
+  {
+    "query": "Help me understand this entire codebase. Work out what to investigate with me and build a reference future agents can use.",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "I want to understand the whole operations handbook PDF. Help me frame the questions and trace how exceptions change the rules across chapters.",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "Condense the whole operations handbook PDF into short cited notes for future agents.",
+    "expect": "bmad-distill"
+  },
+  {
+    "query": "Combine these vendor reports into one concise overview of what they say, keeping any disagreements visible.",
+    "expect": "bmad-distill"
+  },
+  {
+    "query": "The two vendor reports disagree on pricing. Check their figures against the original price sheets and document what holds up.",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "Help me hand off my market study to another research tool. I need to know what to give it.",
+    "expect": "bmad-deep-recon"
+  },
+  {
+    "query": "Reconcile orders.csv and payments.csv and list mismatches.",
     "expect": null
   }
 ]

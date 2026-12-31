@@ -134,7 +134,9 @@ Facilitates human-led brainstorming sessions starting on the first turn with a n
 
 ### bmad-deep-recon
 
-Investigates specific questions across Git repositories, books, datasets, reports, and web sources. Approve the scope once, then follow the citations to check the answers. Headless runs record assumptions and return a final JSON result. You can resume an interrupted run, refresh dated claims, or deepen an answer.
+Use Deep Recon to build a reference that would be costly to recreate. You can start with an entire repository or book. Deep Recon helps you decide which questions to investigate, then traces the evidence for each answer. It can also research markets and technologies, compare alternatives or prepare a prompt for another research tool. Ask your assistant directly for quick lookups, caller lists, simple code explanations and routine data processing.
+
+Approve the scope once, then follow the citations to check the answers. Headless runs record assumptions and return a final JSON result. You can resume an interrupted run, refresh dated claims, or deepen an answer.
 
 **Output:** One `research-<topic>/research-<topic>.md` report and an append-only `claims.md` ledger across all selected sources. Draft mode exports a prompt in `brief.md`. See [Clarify the Idea](../clarify/clarify-the-idea.md#research-a-decision).
 
@@ -180,7 +182,7 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 ### bmad-distill
 
-Condenses whole transcripts, threads, reports and collections into numbered notes linked to the original passages. The lead states the conclusions and each heading gives a supporting takeaway. Mixed collections bring decisions and outstanding actions to the front of the overview. For targeted factual research use [Deep Recon](#bmad-deep-recon). To preserve every word use [Shard Pro](#bmad-shard-pro).
+Condenses supplied transcripts, threads, PDFs, reports and collections into numbered notes linked to the original passages. The lead states the conclusions and each heading gives a supporting takeaway. Mixed collections bring decisions and outstanding actions to the front of the overview. Distill can flag conflicting claims in the material. To investigate which claims hold up, use [Deep Recon](#bmad-deep-recon). To preserve every word use [Shard Pro](#bmad-shard-pro).
 
 When you [combine multiple sources](../tips/large-input-ingest-and-single-file-indexing.md#combine-multiple-sources), you can request an overview, individual notes or both.
 

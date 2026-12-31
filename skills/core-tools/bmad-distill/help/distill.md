@@ -1,6 +1,6 @@
 ---
 title: "Distilling Source Material"
-when: "Transcripts, threads, memos, long documents, brainstorms, multiple sources"
+when: "Condense documents, transcripts or collections into cited notes"
 tags: [distill, ingest, transcripts, threads, voice-memos, documents, multi-source, combine]
 related: [bmad-shard-pro/shard-pro, bmad-deep-recon/research]
 ---
@@ -11,7 +11,7 @@ Use `bmad-distill` to pull out the main conclusions or see what was decided and 
 
 The lead states the conclusions and the headings give the supporting takeaways. Source notes flag questions that could change a conclusion, decision, or next action. When you combine overviews, the new note links to each overview and lists the original sources once.
 
-Use `bmad-deep-recon` for targeted research. Use `bmad-shard-pro` when the reader needs to navigate a long document and keep every word.
+For example, Distill can summarize a handbook and flag inconsistent rules. To investigate which exceptions apply and why, use `bmad-deep-recon`. Use `bmad-shard-pro` to keep every word while making a long document easier to navigate.
 
 For mixed sources, Distill puts decisions and open actions first in the overview. Ask for one note per file to keep the supporting research separate. Name any files or folders to skip in your request.
 

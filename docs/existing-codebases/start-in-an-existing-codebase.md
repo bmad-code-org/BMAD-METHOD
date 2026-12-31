@@ -19,7 +19,7 @@ If you are a product manager or engineering manager rolling BMad out on an estab
 
 ## Trace a Behavior with Deep Recon
 
-Use `bmad-deep-recon` when a change crosses unfamiliar code or you need to understand a past decision. Name the behavior, the sources it may inspect and the question you need answered.
+For a list of callers with line numbers, ask your assistant directly. Use `bmad-deep-recon` when understanding a behavior or past decision takes enough investigation that future agents would benefit from a written reference. For a repository-wide guide, start with what readers need to understand and refine the proposed questions together.
 
 ```text wrap
 /bmad-deep-recon Do the invoice download and scheduled email use the same CSV writer? Trace both paths, find the tests for names containing commas and check Git history for why the paths differ. Cite the code and flag anything you can't confirm.

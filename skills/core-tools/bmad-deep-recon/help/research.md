@@ -1,21 +1,23 @@
 ---
 title: "Research with Deep Recon"
-when: "Cited research, comparisons and prompts"
-tags: [deep-recon, research, corpus, dataset, codebase, citations]
+when: "Plan an investigation, verify findings or prepare a research handoff"
+tags: [deep-recon, research, corpus, dataset, codebase, citations, comparisons, prompts]
 related: [bmad-distill/distill, bmad-shard-pro/shard-pro]
 ---
 
 # Research with Deep Recon
 
-Use `bmad-deep-recon` for cited answers to specific questions. In an interactive session you approve the plan before document extraction. Headless runs record assumptions and return a final JSON result. Both produce one `research-<topic>.md` report and a `claims.md` ledger, even when combining sources.
+Use `bmad-deep-recon` to build a cited reference that would be costly to recreate. Start with a whole repository or book if needed. Deep Recon helps you choose questions, then checks the evidence for each answer. Handle simple code searches, quick explanations and routine data processing directly.
+
+In an interactive session you approve the plan before investigation. Headless runs record assumptions and return a final JSON result. Research produces a `research-<topic>.md` report and a `claims.md` ledger. For a handoff to another research tool, Draft saves a paste-ready prompt in `brief.md` instead of writing the report.
 
 ## Choosing an input tool
 
 | Skill | Job |
 | --- | --- |
 | `bmad-shard-pro` | Losslessly split or TOC-index a huge document so agents navigate it without losing text. |
-| `bmad-distill` | Summarize a whole source (transcript, thread, memo, report) end-to-end into numbered, clickable-cited notes. |
-| `bmad-deep-recon` | Investigate specific questions across sources and verify the findings. |
+| `bmad-distill` | Condense what the supplied material says into numbered notes linked to the original passages. |
+| `bmad-deep-recon` | Frame questions and verify answers, even when all the evidence comes from one source. |
 
 ## Sources and services
 

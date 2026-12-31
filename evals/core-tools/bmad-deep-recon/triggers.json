@@ -13,7 +13,7 @@
   },
   {
     "query": "what touches the billing ledger in this codebase? file and line references please",
-    "should_trigger": true
+    "should_trigger": false
   },
   {
     "query": "I have an 800-page regulatory handbook PDF at docs/eu-ai-act.pdf — investigate what it requires for logging, human oversight, and audit retention, with exact page citations",
@@ -78,5 +78,73 @@
   {
     "query": "the market research on self-hosted analytics is done, now ask Mary to write the product brief from it",
     "should_trigger": false
+  },
+  {
+    "query": "what calls postLedgerEntry()? give me file:line for each caller",
+    "should_trigger": false
+  },
+  {
+    "query": "which services import the billing ledger client?",
+    "should_trigger": false
+  },
+  {
+    "query": "where do we write to the billing_ledger table?",
+    "should_trigger": false
+  },
+  {
+    "query": "what tests reference LedgerWriter?",
+    "should_trigger": false
+  },
+  {
+    "query": "what touches session persistence in this repo?",
+    "should_trigger": false
+  },
+  {
+    "query": "which commit last changed the retry limit in jobs/retry.py?",
+    "should_trigger": false
+  },
+  {
+    "query": "how does retry_after() calculate the delay? point me to the relevant lines",
+    "should_trigger": false
+  },
+  {
+    "query": "which handler is wired up to POST /refunds?",
+    "should_trigger": false
+  },
+  {
+    "query": "can a retried refund post to the ledger twice? trace both entry points through the queue and transaction boundaries, check the tests and document the evidence",
+    "should_trigger": true
+  },
+  {
+    "query": "why do sessions survive a logout on one device but not another? trace the cache and database paths and check the history behind the difference",
+    "should_trigger": true
+  },
+  {
+    "query": "what depends on the auth middleware? list the files",
+    "should_trigger": false
+  },
+  {
+    "query": "where is the FEATURE_BILLING_V2 flag checked? include line numbers",
+    "should_trigger": false
+  },
+  {
+    "query": "which migration added the currency column to ledger_entries?",
+    "should_trigger": false
+  },
+  {
+    "query": "if we remove the auth middleware, which routes lose tenant isolation and which still enforce it elsewhere? verify against the route registrations and tests",
+    "should_trigger": true
+  },
+  {
+    "query": "can we retire FEATURE_BILLING_V2 without changing behavior for existing tenants? compare both paths, rollout defaults and migration state",
+    "should_trigger": true
+  },
+  {
+    "query": "why do old invoices show a different currency after replay? follow an invoice from the original migration through event replay and rendering",
+    "should_trigger": true
+  },
+  {
+    "query": "our retry limit is three, but logs show nine attempts. how do the client, worker and queue retry policies interact, and which failures can produce nine?",
+    "should_trigger": true
   }
 ]

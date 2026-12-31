@@ -6,6 +6,6 @@ recommended_skills = ["bmad-distill", "bmad-shard-pro"]
 
 [skill.help]
 phase = "anytime"
-when = "Cited answers across code, PDFs, datasets or web"
-not_when = "Notes (bmad-distill), splits (bmad-shard-pro)"
+when = "Research markets, competitors, domains or technology. Build reusable findings from code, history or complex evidence. Prepare research handoffs."
+not_when = "Code searches, quick answers, routine data work or condensation"
 writes = "{output_folder}/{active_initiative}/research-<topic>/research-<topic>.md"

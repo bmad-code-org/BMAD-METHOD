@@ -1,6 +1,6 @@
 ---
 name: bmad-deep-recon
-description: 'Investigates factual questions and cites the evidence. Use when the user says "deep recon", "research this codebase", "trace the Git history", "what touches this code", "investigate a book or PDF", "analyze data across CSV and SQLite", "reconcile conflicting reports", "market research", "technical research", "competitor research", "literature review", "compare options in a cited matrix", or "draft a research prompt". Not for quick lookups, whole-source notes (bmad-distill), architecture design, or retrospectives.'
+description: 'Investigates complex questions and builds a cited report people and agents can reuse. Use when asked for Deep Recon, market research, competitor research, domain research, technical research, or a prompt or help handing research off to another tool. Use also for codebase investigations where piecing together behavior or design decisions across code, tests or history would be costly to repeat. Help scope a broad study of a repository or book, verify conflicting claims or compare alternatives across documents, datasets and web sources. Skip quick lookups, code searches and caller lists even with line references, simple explanations and routine data work.'
 ---
 
 # BMad Deep Recon
@@ -35,7 +35,7 @@ In a configured project, apply the guidance, languages and settings from the cus
 2. Omit `/{active_initiative}` when unset. Use today's date for `{date}` (YYYY-MM-DD). For missing or outdated helpers or a missing output folder, offer setup via `bmad` and retry. Report other resolution errors.
 3. For unattended runs read `references/headless.md` in full. Its defaults replace all questions, offers and approval pauses below and in the selected routes.
 4. Read the relevant routes and named calling documents. Check `recon_kit.py inventory "{workflow.research_output_path}"` for matching work, adding the codebase options for Git. Offer to resume, Refresh or Deepen relevant reports.
-5. When the user wants whole-source notes or a lossless split, offer `bmad-distill` or `bmad-shard-pro`. For an unspecified web research mode, offer running here or drafting an external prompt. Without search access offer Draft or local sources.
+5. For condensation alone, offer `bmad-distill`. For a lossless split, offer `bmad-shard-pro`. For an unspecified web research mode, offer running here or drafting an external prompt. Without search access offer Draft or local sources.
 6. Run `{workflow.activation_steps_append}`. To persist defaults, tell the user to invoke `bmad-customize` with the workflow key.
 
 ## Scope and approval
@@ -50,7 +50,7 @@ Resolve budgets once for all tracks. `{workflow.preset}` sets parallel workers, 
 
 Nonempty `{workflow.subagents}` and positive `{workflow.max_sources_per_round}` and `{workflow.max_depth}` override the preset. Explicit requests take precedence within ceilings of 10 workers, 25 sources and 5 rounds. Divide these budgets across assistants working on the same question, including verification.
 
-For an interactive single-file lookup, answer in chat with citations unless a report is requested. Narrow unbounded requests with the user before starting.
+For an interactive single-file lookup, answer in chat with citations unless a report is requested. For a broad request, propose questions based on what the reader needs to understand or reuse. Refine them with the user before investigating.
 
 In interactive runs, resolve missing scope and get approval before investigating or writing files. Show a compact plan covering the questions, comparison criteria, sources (including Git snapshot or extraction needs), neutral slug, budgets and `{workflow.validation}`.
 

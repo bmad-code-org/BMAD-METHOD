@@ -67,7 +67,7 @@ When you already have a specific idea and want to test whether it holds up, run 
 
 ## Research a Decision
 
-Ask Mary to research a decision, or give `bmad-deep-recon` a question and the sources it can use. For example, ask “Which key custody rules changed between these two vendor reports, and where do the reports disagree?” For a summary of both reports, use `bmad-distill`.
+Ask Mary to research a decision, or start with a broad subject and let `bmad-deep-recon` help you frame the questions. For example, `bmad-distill` can condense two vendor reports into notes and flag where they disagree. Ask Deep Recon to check which key custody rules apply by tracing the exceptions and amendments in the cited policies.
 
 When you need a saved report and an approval step, name the skill and the point where it should pause.
 
