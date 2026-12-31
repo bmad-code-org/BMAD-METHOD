@@ -261,7 +261,7 @@ For document links, read `sources:` and `companions:` from the container ticket.
 | `mirror [dir]` | Saves verified tracker IDs, links, board states, assignees and prerequisites to leaf files on tracker stores. |
 | `note [dir] <ref> <text>` | Appends a one-line handoff note to an unstarted ticket's entry `notes` or leaf `## Notes` (repo store only; refuses tickets with a plan or status) |
 | `add <dir>` | Appends a new entry to a folder's `tickets/tickets.toml` using `next_id` |
-| `move <from> <ref> <to>` | Moves the entry, leaf and plan under the destination’s `next_id` and rewrites references in `after`. A short destination name uses the source project or `--project-root`. Use an explicit path for another project. |
+| `move <from> <ref> <to>` | Moves the entry, leaf and plan under the destination’s `next_id` and rewrites references in `after`. A move outside the source initiative is refused before writes if the entry or its leaf file has prerequisites. Same-initiative moves and moves without such prerequisites remain supported. A short destination name uses the source project or `--project-root`. Use an explicit path for another project. |
 
 A clean trace confirms that the recognized links and citations line up. Before closing a container, Sofia checks its requirements and capabilities against the implementation and test outcomes. A result can cite an ID even when its test failed.
 
