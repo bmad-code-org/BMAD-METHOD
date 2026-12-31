@@ -42,7 +42,7 @@ _bmad-output/
   backlog/                            # standalone tickets with no epic, and their result files
 ```
 
-**Leaf files** are individual story, bug, or spike markdown files (`story-<slug>.md`, `bug-<slug>.md`, `spike-<slug>.md`) stored inside an epic's `tickets/` folder (or inside `backlog/` when unattached to an epic). A **Refined Story** is a leaf file containing flat atomic EARS requirements, verification checks, boundaries, and verified references (legacy Given/When/Then criteria remain supported via a custom `ticket_template` override), marked `refined: true` once approved by the user.
+**Leaf files** are individual story, bug, or spike markdown files (`story-<slug>.md`, `bug-<slug>.md`, `spike-<slug>.md`) stored inside an epic's `tickets/` folder (or inside `backlog/` when unattached to an epic). An unsupported `type` on a leaf-named file stops the folder load with an error naming the file and the allowed values. A file with a `ticket:` field is a plan when its `type` is not a leaf type; a file with `ticket:` and a leaf `type` loads as a leaf. A leaf-named file with no `type` is still skipped — unless it carries `ticket:`, which makes it a plan. A leaf-named file whose frontmatter is empty or unclosed is refused instead of skipped. A **Refined Story** is a leaf file containing flat atomic EARS requirements, verification checks, boundaries, and verified references (legacy Given/When/Then criteria remain supported via a custom `ticket_template` override), marked `refined: true` once approved by the user.
 
 ### Program Container Rules
 
@@ -211,6 +211,8 @@ On a tracker, mirrored status and assignment take precedence over an older resul
 
 For a local build, `mark --receipt-only <folder> <ref> built` records completion. After checking that the tracker confirms review of the current work, send `tracker_status: review` to `mirror`. The CLI copies the result’s `build_id` to `reviewed_build` on the local ticket. A replacement build waits for a fresh confirmation. Neither field needs a tracker mapping.
 
+`mirror` reads the folder and, when a backlog is given, the backlog too. A leaf with an invalid type is named in `backlog_error` without stopping the rest of the backlog from matching; a backlog that cannot be read at all still leaves the folder updated and is named in `backlog_error` too. `unmatched` lists input items that matched nothing in the folder, the backlog, or a container — including one that named an entry whose leaf is invalid.
+
 If active work and review share a column, use the team's evidence to tell them apart. Mirror resumed work as `in-progress`. If the distinction is unclear, hold dependent work until you can verify it.
 
 ## What Is Ready
@@ -242,7 +244,7 @@ For document links, read `sources:` and `companions:` from the container ticket.
 
 ## `tickets.py` Subcommands
 
-`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `reconcile`, `mirror`, and `note` resolve `core.active_initiative` — or fall back to the sole top-level container under `{output_folder}` when unset, reporting `"active_initiative_source": "only-container"` (`next`, `status`, and `trace` also report `backlog/`).
+`tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `reconcile`, `mirror`, and `note` resolve `core.active_initiative` — or fall back to the sole top-level container under `{output_folder}` when unset, reporting `"active_initiative_source": "only-container"` (`next`, `status`, and `trace` also report `backlog/`). With no folder argument, a backlog containing an invalid-type leaf no longer blocks `find`, `body`, `mark`, and `note` from resolving a valid backlog ticket. Recovery needs that separate backlog fallback: an explicit folder is still loaded strictly, and so is the backlog when it is the active initiative.
 
 :::note[Upgrading scripts from 7.3]
 `tickets.py status` no longer returns `has_spec`, `unadopted_runs`, `companions` or `open_questions_count`. Read declared `companions:` from the ticket and ask Sofia to check planning documents and open decisions. If your scripts called Sofia's private `scripts/read_store.py`, use [`_bmad/method/scripts/read_store.py`](./map-your-tracker.md#change-the-mapping).
