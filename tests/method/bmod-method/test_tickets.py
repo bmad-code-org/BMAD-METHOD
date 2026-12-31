@@ -2717,6 +2717,24 @@ class ActiveInitiativeTests(TreeCase):
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertNotIn("NOPE-7", (backlog / "bug-x.md").read_text(encoding="utf-8"))
 
+    def test_find_and_mark_recover_a_readable_backlog_ticket_when_one_leaf_is_invalid(self):
+        backlog = self.add_backlog()
+        self.add("bug-x.md", ticket("draft", 9, kind="bug"), backlog)
+        self.add("bug-y.md", ticket("draft", 10, kind="bugfix"), backlog)
+        self.assertEqual(self.ok(run("find", "bug-x.md", cwd=self.root))["file"], "bug-x.md")
+        self.ok(run("mark", "bug-x.md", "done", cwd=self.root))
+
+    def test_a_valid_backlog_leaf_keeps_its_id_when_an_invalid_leaf_shares_it(self):
+        backlog = self.add_backlog()
+        (backlog / "tickets.toml").write_text('[[entry]]\nid = 9\ntype = "bug"\ntitle = "Replacement"\n')
+        self.add("bug-a.md", ticket("draft", 9, kind="bug"), backlog)
+        self.add("bug-b.md", ticket("draft", 9, kind="bugfix"), backlog)
+        self.write_store("jira")
+        r = run("mirror", cwd=self.root, stdin=json.dumps([{"ref": "bug-a", "tracker_status": "done"}]))
+        out = self.ok(r)
+        self.assertEqual([m["file"] for m in out["mirrored"]], ["bug-a.md"])
+        self.assertIn("share the id 9", out["backlog_error"])
+
     def test_an_epic_is_found_by_its_folder_name_under_the_active_initiative(self):
         out = self.ok(run("--project-root", str(self.root), "status", "epic-cart", cwd=self.elsewhere()))
         self.assertEqual((out["folder"], out["counts"]["total"]), ("epic-cart", 5))

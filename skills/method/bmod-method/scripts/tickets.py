@@ -337,6 +337,7 @@ def load_folder(
         }
     unlisted, stray, plans = {}, [], []
     seen = {}
+    invalid_seen = set()
     for path in sorted(tickets_dir(folder).glob("*.md")):
         text = read_text(path)
         source = f"{at}/{path.name}"
@@ -353,17 +354,27 @@ def load_folder(
                 problems.append(message)
                 n = _id(fm.get("id"))
                 if n is not None:
-                    seen[n] = path.name
-                    if n in rows:
-                        rows[n]["invalid_leaf"] = message
+                    if n in seen:
+                        problems.append(f"{seen[n]} and {path.name} share the id {n}")
+                    else:
+                        seen[n] = path.name
+                        invalid_seen.add(n)
+                        if n in rows:
+                            rows[n]["invalid_leaf"] = message
             continue
         status = _one_of(fm.get("status", ""), STATUSES, source, "status")
         tracker_status = _one_of(fm.get("tracker_status", ""), STATES, source, "tracker_status")
         n = _id(fm.get("id"))
         if n is not None:
             if n in seen:
-                raise TicketError(f"{seen[n]} and {path.name} share the id {n}")
+                if n in invalid_seen and not strict:
+                    problems.append(f"{seen[n]} and {path.name} share the id {n}")
+                    if n in rows:
+                        rows[n].pop("invalid_leaf", None)
+                else:
+                    raise TicketError(f"{seen[n]} and {path.name} share the id {n}")
             seen[n] = path.name
+            invalid_seen.discard(n)
         row = rows.get(n)
         if row is None:
             row = {"epic": where, "id": n, "entry_covers": None, "entry_after": None, "refine": True}
@@ -1121,14 +1132,27 @@ def locate(args, folder: Path, text: str) -> tuple[dict, dict]:
         number = text.strip()
         try:
             other = load_tree(backlog)
-            other["fallback"] = True
-            try:
-                # A number that is a ticket's tracker id names that ticket, whatever local ids the backlog holds.
-                return by_tracker_id(other, number) if number.isdigit() else resolve_ticket(other, text), other
-            except NoMatch:
-                found = resolve_ticket(other, text)
         except (NoMatch, OSError, ValueError):  # not there, or a backlog that cannot be read
             raise miss from None
+        except TicketError:
+            try:  # an invalid leaf stops the strict load; the rest of the backlog can still match
+                other = load_tree(backlog, strict=False)
+            except (TicketError, OSError, ValueError):
+                raise miss from None
+        other["fallback"] = True
+        try:
+            # A number that is a ticket's tracker id names that ticket, whatever local ids the backlog holds.
+            t = by_tracker_id(other, number) if number.isdigit() else resolve_ticket(other, text)
+            if t.get("invalid_leaf"):
+                raise TicketError(t["invalid_leaf"]) from None
+            return t, other
+        except NoMatch:
+            try:
+                found = resolve_ticket(other, text)
+            except NoMatch:
+                raise miss from None
+        if found.get("invalid_leaf"):
+            raise TicketError(found["invalid_leaf"]) from None
         if number.isdigit():
             # A bare number names an entry of some epic; the backlog's file that carries that id is only a guess.
             named = [ref_name(t, tree) for t in tree["tickets"] if t["id"] == _id(number)]
@@ -2429,8 +2453,12 @@ def cmd_mirror(args) -> dict:
         except (TicketError, OSError, ValueError) as e:  # a backlog that cannot be read holds no match
             backlog_error = str(e)
             try:  # an invalid leaf stops the strict load; the rest of the backlog still matches
-                trees.append(load_tree(args.backlog, strict=False))
+                tree = load_tree(args.backlog, strict=False)
+                trees.append(tree)
                 recovered.append(args.backlog)
+                extra = [p for p in tree["problems"] if p not in backlog_error]
+                if extra:
+                    backlog_error = "; ".join([backlog_error, *extra])
             except (TicketError, OSError, ValueError):
                 pass
     work, unmatched, containers, seen = [], [], [], set()
