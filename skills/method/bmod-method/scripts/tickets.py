@@ -344,36 +344,38 @@ def load_folder(
         fm = parse_frontmatter(text, source)
         if not fm and text.startswith("---") and NAME_RE.match(path.name):
             raise TicketError(f"{source}: frontmatter does not close")
-        invalid_leaf = None
         if fm.get("type") not in LEAF_TYPES:
             if "ticket" in fm:
                 plans.append((path.name, text, fm))
-                continue
-            if "type" in fm and NAME_RE.match(path.name):
-                invalid_leaf = f"{source}: type {fm.get('type')!r} is not one of {', '.join(LEAF_TYPES)}"
+            elif "type" in fm and NAME_RE.match(path.name):
+                message = f"{source}: type {fm.get('type')!r} is not one of {', '.join(LEAF_TYPES)}"
                 if strict:
-                    raise TicketError(invalid_leaf)
-                problems.append(invalid_leaf)
-            else:
-                continue
+                    raise TicketError(message)
+                problems.append(message)
+                n = _id(fm.get("id"))
+                if n is not None:
+                    if n in seen:
+                        problems.append(f"{seen[n]} and {path.name} share the id {n}")
+                    else:
+                        seen[n] = path.name
+                        invalid_seen.add(n)
+                        if n in rows:
+                            rows[n]["invalid_leaf"] = message
+            continue
         status = _one_of(fm.get("status", ""), STATUSES, source, "status")
         tracker_status = _one_of(fm.get("tracker_status", ""), STATES, source, "tracker_status")
         n = _id(fm.get("id"))
         if n is not None:
-            owner = seen.get(n)
-            if owner is None:
-                seen[n] = path.name
-                invalid_seen.add(n) if invalid_leaf is not None else invalid_seen.discard(n)
-            elif strict:
-                raise TicketError(f"{owner} and {path.name} share the id {n}")
-            else:
-                problems.append(f"{owner} and {path.name} share the id {n}")
-                if owner in invalid_seen and invalid_leaf is None:  # the valid file takes the id back
-                    seen[n] = path.name
-                    invalid_seen.discard(n)
+            if n in seen:
+                if n in invalid_seen and not strict:
+                    problems.append(f"{seen[n]} and {path.name} share the id {n}")
+                    if n in rows:
+                        rows[n].pop("invalid_leaf", None)
+                else:
+                    raise TicketError(f"{seen[n]} and {path.name} share the id {n}")
+            seen[n] = path.name
+            invalid_seen.discard(n)
         row = rows.get(n)
-        if invalid_leaf is not None and row is not None and row.get("file"):
-            continue  # a readable leaf already holds this row; an invalid file does not displace it
         if row is None:
             row = {"epic": where, "id": n, "entry_covers": None, "entry_after": None, "refine": True}
             if n is None:
@@ -408,10 +410,6 @@ def load_folder(
         )
         for key in ("okrs", "invariants", "context"):
             row[key] = _str_list(fm.get(key), source, key, row.get(key))
-        if invalid_leaf is not None:
-            row["invalid_leaf"] = invalid_leaf
-        else:
-            row.pop("invalid_leaf", None)
     out = list(rows.values()) + [unlisted[n] for n in sorted(unlisted, key=lambda n: (isinstance(n, str), n))] + stray
     reserved[where] = join_plans(out, plans, at, problems)
     for row in out:
