@@ -2717,6 +2717,20 @@ class ActiveInitiativeTests(TreeCase):
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertNotIn("NOPE-7", (backlog / "bug-x.md").read_text(encoding="utf-8"))
 
+    def test_an_after_naming_an_invalid_leaf_does_not_block_the_rest_of_the_backlog(self):
+        backlog = self.add_backlog()
+        self.add("bug-bad.md", ticket("draft", 9, kind="bugfix"), backlog)
+        self.add("bug-ok.md", ticket("draft", 10, kind="bug", after="[9]"), backlog)
+        self.write_store("jira")
+        r = run("mirror", cwd=self.root, stdin=json.dumps([{"ref": "bug-ok", "tracker_status": "done"}]))
+        out = self.ok(r)
+        self.assertEqual([m["file"] for m in out["mirrored"]], ["bug-ok.md"])
+        self.assertIn("bug-bad.md", out["backlog_error"])
+        r = run("mirror", cwd=self.root, stdin=json.dumps([{"ref": "bug-bad", "tracker_status": "done"}]))
+        out = self.ok(r)
+        self.assertEqual(out["mirrored"], [])
+        self.assertEqual([u["ref"] for u in out["unmatched"]], ["bug-bad"])
+
     def test_find_and_mark_recover_a_readable_backlog_ticket_when_one_leaf_is_invalid(self):
         backlog = self.add_backlog()
         self.add("bug-x.md", ticket("draft", 9, kind="bug"), backlog)
@@ -2730,8 +2744,7 @@ class ActiveInitiativeTests(TreeCase):
         self.write_store("jira")
         r = run("find", "story-x", cwd=self.root)
         self.assertEqual(r.returncode, 1, r.stdout)
-        out = json.loads(r.stderr)
-        self.assertIn("story-x.md", out["backlog_error"])
+        self.assertIn("story-x.md", json.loads(r.stderr)["error"])
 
     def test_a_strict_backlog_error_is_kept_when_recovery_also_fails(self):
         backlog = self.add_backlog()
