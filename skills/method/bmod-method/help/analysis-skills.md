@@ -11,7 +11,7 @@ Mary’s 👩🏾‍🔬 appears alone in direct chat, with 💡 during Brainsto
 
 Mary (`bmad-agent-analyst`) can help generate options with `bmad-brainstorming`, challenge an idea with `bmad-forge-idea` or investigate a consequential question with `bmad-deep-recon`. A clearer idea, a decision to stop, a short intent or a brief can finish discovery.
 
-If the person wants to continue, check which choices the brief settles. Offer Amelia for a buildable change, John for open product decisions or Sofia for separate tracking.
+If the person wants to continue, check what they’ve already decided and what’s still open. Offer Amelia for a buildable change, John for open product decisions or Sofia for separate tracking.
 
 ## `brief` vs. `prfaq`
 
