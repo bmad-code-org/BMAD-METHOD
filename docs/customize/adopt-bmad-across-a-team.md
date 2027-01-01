@@ -143,9 +143,9 @@ You can organize `_bmad/` and your installed skills to fit single-repo or multi-
 
 | Topology | Where `_bmad/` and planning live | How each repo connects |
 | --- | --- | --- |
-| **Single repository** | `<repo>/_bmad/` and `<repo>/_bmad-output/` | Automatic upward discovery from anywhere inside the repo |
-| **Shared-parent polyrepo** | `<workspace>/_bmad/` and shared planning output (`_bmad-output/` or a dedicated folder such as `_bmad-obeya/`) above sibling repos | Sibling repos automatically inherit the parent workspace; a repo with its own `_bmad/` stacks team and personal overrides on top |
-| **Scattered polyrepo** | `<workspace>/_bmad/` in a separate folder (such as a dedicated planning repo) | Run `git config bmad.workspace <path-to-workspace>` in each linked repo (and optionally point workspace `core.output_folder` at `{project-root}/_bmad-obeya`) |
+| **Single repository** | `<repo>/_bmad/` and the configured output folder (default `<repo>/_bmad-output/`) | Automatic upward discovery from anywhere inside the repo |
+| **Shared-parent polyrepo** | `<workspace>/_bmad/` and a shared output folder above the sibling repos | Sibling repos inherit the parent workspace. A repo with its own `_bmad/` adds team and personal overrides. |
+| **Scattered polyrepo** | `<workspace>/_bmad/` in a separate folder, such as a planning repo | Run `git config bmad.workspace <path-to-workspace>` in each linked repo. Set `core.output_folder` in the workspace to choose where to keep shared work. |
 | **Out-of-tree worktrees** | Main checkout's `_bmad/` or linked `bmad.workspace` | Resolved automatically through `.git` `commondir`, reading main-checkout `*.user.toml` files read-only until worktree-local files exist |
 | **Nested worktrees** (such as `<repo>/.claude/worktrees/<name>`) | The worktree's own `_bmad/`, or the main checkout's through `commondir` | Resolved like out-of-tree worktrees; the parent-folder walk skips the main checkout around the worktree, so it stacks only when `bmad.workspace` names it |
 

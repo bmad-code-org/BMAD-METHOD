@@ -4649,7 +4649,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
-      "Explains `active_initiative` is only a convenience pointer for multi-capability work sharing core nouns/seams via SOT; single bounded tasks run as Story/`bmad-agent-dev` (`backlog/`) and cohesive standalone features run as standalone Epics (`epic-*`) without needing an initiative."
+      "Explains that an active initiative is optional. The user can select a folder, a single file or the output root, take one change to the builder or track a standalone story or epic."
     ],
     "files": [
       {

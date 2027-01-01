@@ -5,7 +5,8 @@
 # ///
 """Manage a BMad ticket tree. Use a command's --help for its inputs and output.
 
-Start with status, next, or trace on a program, initiative, epic, or backlog folder.
+Use context to resume one item without loading a board or contacting a tracker.
+Use status, next, or trace on a program, initiative, epic, or backlog folder.
 For a single ticket, use find. With no folder, the active initiative comes from the
 project's merged BMad config. Use --project-root for a store outside the project.
 
@@ -896,9 +897,11 @@ def resolve_source(args) -> Path:
 
     explicit = args.project_root
     workspace = not getattr(args, "no_workspace", False)
-    root = Path(explicit).resolve() if explicit else find_project_root(Path.cwd(), include_workspace=workspace)
+    args.config_start = Path(explicit).resolve() if explicit else Path.cwd()
+    root = args.config_start if explicit else find_project_root(args.config_start, include_workspace=workspace)
     if not root and (args.body_path or given):
-        root = find_project_root(args.body_path or Path(given), include_workspace=workspace)
+        args.config_start = args.body_path or Path(given)
+        root = find_project_root(args.config_start, include_workspace=workspace)
     if not root:
         raise TicketError("no project root found: no _bmad/ at or above the working directory; pass --project-root")
     args.project_root = root
@@ -911,15 +914,18 @@ def resolve_source(args) -> Path:
             )
             if not shared:
                 args.project_root = target
+                args.config_start = source
     return source
 
 
 def load_shared(args) -> set[Path]:
     """Use the same project for path resolution and the tracker connection."""
     global frontmatter, connection
-    stores = command_stores(args)
     sibling = Path(__file__).with_name("frontmatter.py")
     frontmatter = load_helper(sibling if sibling.is_file() else core_scripts() / "frontmatter.py")
+    if args.func == cmd_context:
+        return set()
+    stores = command_stores(args)
     connection = store_config(args.project_root, include_workspace=not args.no_workspace)
     return stores
 
@@ -977,28 +983,25 @@ def store_config(project_root: Path | None, *, include_workspace: bool = True) -
     return store_settings(project_root, include_workspace=include_workspace)["tickets"] if project_root else {}
 
 
-def central_config(project_root: Path, *, include_workspace: bool = True) -> dict:
-    """The BMad config with its stacked workspace/repo layers merged by `config_utils.py`."""
+def project_config(start: Path, *, include_workspace: bool = True) -> tuple[Path, dict]:
+    """Discover the config roots once, retaining the checkout that requested them."""
     config = core_config()
-    roots = find_bmad_roots(project_root, include_workspace=include_workspace) or (project_root,)
     try:
-        return config.merge_layers(config.central_config_layers_for_roots(roots))
+        roots = find_bmad_roots(start, include_workspace=include_workspace)
+        if not roots:
+            raise TicketError("no project root found: pass --project-root")
+        return roots[-1], config.merge_layers(config.central_config_layers_for_roots(roots, start=start))
     except config.ConfigError as e:
         raise TicketError(str(e)) from e
 
 
 def tickets_root(project_root: Path, config: dict | None = None, *, include_workspace: bool = True) -> Path:
     """`{output_folder}` for the project: the ticket tree lives beside the documents."""
-    config = central_config(project_root, include_workspace=include_workspace) if config is None else config
+    if config is None:
+        project_root, config = project_config(project_root, include_workspace=include_workspace)
     core = config.get("core", {})
     output = str(core.get("output_folder", "") if isinstance(core, dict) else "")
-    fallback = core_config().resolve_worktree_path_fallback(output, project_root)
-    if fallback is not None:
-        return fallback
-    if output and Path(output).is_absolute():
-        return Path(output)
-    output = output.replace("{project-root}", str(project_root))
-    return project_root / output
+    return core_config().resolve_output_folder(output, project_root)[0]
 
 
 def top_level_containers(store_root: Path) -> list[Path]:
@@ -1037,9 +1040,10 @@ def resolve_active_initiative(store_root: Path, config: dict) -> tuple[Path, str
 
 def locate_dir(args, name: str | None, *, destination: bool = False) -> Path:
     """Resolve once before locking. Explicit paths work without the active initiative."""
+    config_start = getattr(args, "config_start", args.project_root)
     if name is None:
-        config = central_config(args.project_root, include_workspace=not args.no_workspace)
-        store = tickets_root(args.project_root, config)
+        root, config = project_config(config_start, include_workspace=not args.no_workspace)
+        store = tickets_root(root, config)
         folder, args.active_initiative_source = resolve_active_initiative(store, config)
         backlog = (store / "backlog").resolve()
         args.backlog = backlog if backlog.is_dir() and backlog != folder else None
@@ -1056,8 +1060,8 @@ def locate_dir(args, name: str | None, *, destination: bool = False) -> Path:
     root = Path(args.project_root)
     bases = []
     with contextlib.suppress(TicketError):
-        config = central_config(root, include_workspace=not args.no_workspace)
-        store = tickets_root(root, config)
+        project, config = project_config(config_start, include_workspace=not args.no_workspace)
+        store = tickets_root(project, config)
         bases.append(store)
         active, _ = resolve_active_initiative(store, config)
         bases.append(active)
@@ -1072,6 +1076,140 @@ def locate_dir(args, name: str | None, *, destination: bool = False) -> Path:
 
 
 # ---------------------------------------------------------------- commands
+
+
+def context_record(path: Path, project: Path, problems: list, *, standalone: bool) -> dict:
+    """Point to evidence. Only open this record, never its links, siblings or receipts."""
+    record = {"file": path}
+    if path.suffix.lower() != ".md":
+        return record
+    try:
+        text = read_text(path)
+        if "journey" in markdown_sections(visible_body(text)):
+            record["journey"] = f"{path}#Journey"
+        fm = parse_frontmatter(text, str(path))
+    except (TicketError, OSError, ValueError) as error:
+        problems.append(f"Check {path}: {error}")
+        return record
+
+    # Older containers can be identified by their folder without a declared type.
+    ticket = fm.get("type") in CONTAINER_TYPES + LEAF_TYPES
+    if not standalone and "type" not in fm and not fm.get("template"):
+        ticket = CONTAINER_DIR_RE.fullmatch(path.stem) is not None
+    for key in ("sources", "companions", "context"):
+        if key == "sources" and not ticket:
+            continue
+        links = fm.get(key)
+        if links in (None, ""):
+            continue
+        if not isinstance(links, list):
+            problems.append(f"{path}: {key} must be a list of strings")
+            continue
+        for i, link in enumerate(links, 1):
+            if not isinstance(link, str) or not link.strip():
+                problems.append(f"{path}: {key} item {i} must be a nonempty string")
+                continue
+            try:
+                if "://" in link:
+                    record.setdefault(key, []).append(link)
+                    continue
+                name, _, fragment = link.partition("#")
+                if key == "companions" and not ticket and not name.startswith("{project-root}/"):
+                    target = core_config().active_work_path(path.parent, name)
+                else:
+                    target = project / name.removeprefix("{project-root}/")
+                if not target.is_file():
+                    problems.append(f"{path}: missing {key} reference {link}")
+                record.setdefault(key, []).append(f"{target}#{fragment}" if fragment else target)
+            except (OSError, ValueError) as error:
+                problems.append(f"{path}: check {key} reference {link}: {error}")
+    return record
+
+
+def cmd_context(args) -> dict:
+    """Follow one direct line of work, nearest first. A one-off request bypasses saved focus."""
+    start = Path(args.project_root).resolve() if args.project_root else Path.cwd()
+    root, config = project_config(start, include_workspace=not args.no_workspace)
+    core = config.get("core")
+    if (
+        not isinstance(core, dict)
+        or not isinstance(core.get("output_folder"), str)
+        or not core["output_folder"].strip()
+    ):
+        raise TicketError("Set core.output_folder before looking up saved work.")
+    store = tickets_root(root, config).resolve()
+    if store.exists() and not store.is_dir():
+        raise TicketError(f"Not an output folder: {store}")
+    with store_locks([store] if store.is_dir() else []):
+        return read_context(root, store, args.path, core.get("active_initiative"))
+
+
+def read_context(root: Path, store: Path, request: str | None, active: str | None) -> dict:
+    """Read the selected records under the same store lock used for ticket moves."""
+    problems, records = [], []
+    out = dict(project_root=root, output_folder=store, scope="unselected", records=records, problems=problems)
+
+    def present(path: Path) -> bool:
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            problems.append(f"Expected a regular file at {path}")
+            return False
+        return path.is_file()
+
+    agreement = store / "working-agreement.toml"
+    out["agreement"] = {"file": agreement, "status": "unasked"}
+    if present(agreement):
+        try:
+            status = tomllib.loads(read_text(agreement)).get("status")
+            out["agreement"]["status"] = status if status in ("accepted", "declined", "draft") else "unconfirmed"
+        except (OSError, ValueError):
+            problems.append(f"Cannot read agreement at {agreement}")
+            out["agreement"]["status"] = "invalid"
+    elif problems:
+        out["agreement"]["status"] = "invalid"
+
+    name = request if request is not None else active
+    if name in (None, ""):
+        return out
+    try:
+        target = core_config().active_work_path(store, name, allow_root=True)
+        if target == store:
+            return dict(out, scope="root", target=store)
+        if not target.is_dir() and not (request is not None and target.is_file()):
+            raise TicketError(f"Check the selected path: {target}")
+    except (TicketError, OSError, ValueError) as error:
+        problems.append(str(error))
+        return dict(out, scope="stale")
+
+    folder = target if target.is_dir() else target.parent
+    if target != folder and (
+        folder == store or folder.name in ("backlog", TICKETS) or target.name != f"{folder.name}.md"
+    ):
+        record = context_record(target, root, problems, standalone=True)
+        if NAME_RE.fullmatch(target.name):
+            for kind in ("result", "plan"):
+                path = target.with_name(f"{target.stem}-{kind}.md")
+                if present(path):
+                    record[kind] = path
+        records.append(record)
+    while folder != store:
+        if folder.name not in ("backlog", TICKETS):
+            path = folder / f"{folder.name}.md"
+            record = {"folder": folder}
+            if present(path):
+                record.update(context_record(path, root, problems, standalone=False))
+                if target in (folder, path) and folder.name.startswith("epic-"):
+                    result = folder / f"{folder.name}-result.md"
+                    if present(result):
+                        record["result"] = result
+            if (target != path or "journey" not in record) and present(folder / "journey.toml"):
+                record["journey"] = folder / "journey.toml"
+            legacy = folder / agreement.name
+            if present(legacy):
+                problems.append(f"Check the existing agreement at {legacy} and resolve any conflicting rules.")
+            if len(record) > 1 or folder == target:
+                records.append(record)
+        folder = folder.parent
+    return dict(out, scope="selected", target=target)
 
 
 def with_backlog(args, out: dict, view) -> dict:
@@ -2866,6 +3004,11 @@ PARENT_HELP = """For a program or parent initiative, use status, next, or trace.
 For this command, name one of its child initiatives."""
 
 HELP = {
+    "context": """Locate the selected work or one output-relative path, including a file or '.' for the root.
+Return the working agreement path and status, direct records and saved Journey locations, nearest first. Read the linked
+evidence before acting. Read a document's citations in place. Ticket sources resolve from the project root.
+A file alone proves neither completion nor permission to write.
+No board scan, tracker connection, selection change or setup. A missing selection never picks a neighbor.""",
     "next": f"""Tickets grouped by what can happen next, in build order.
 
 {DIR_HELP} With no <dir>, `backlog` holds the same view of the backlog folder, each row's `ref`
@@ -3053,12 +3196,15 @@ def main() -> int:
     def command(name, handler, summary):
         p = sub.add_parser(name, help=summary, description=HELP[name], formatter_class=raw)
         p.set_defaults(func=handler)
-        if name in ("pull", "add"):
+        if name == "context":
+            p.add_argument("path", nargs="?", help="output-relative file or folder for this lookup only")
+        elif name in ("pull", "add"):
             p.add_argument("dir")
         elif name != "move":
             p.add_argument("dir", nargs="?", help="default: the active initiative")
         return p
 
+    command("context", cmd_context, "locate one item and its applicable guidance")
     p = command("next", cmd_next, "tickets whose prerequisites are done or in review, by state")
     p.add_argument("--synced", action="store_true", help="tracker status was mirrored just now")
     command("status", cmd_status, "every ticket resolved")

@@ -33,13 +33,7 @@ Session facts (read `file:` globs under `{project-root}`):
 
 {{ agent.persistent_facts }}
 
-{% if initiative_folder == config.core.output_folder %}
-No container is active.
-{% else %}
-Tickets live under `{{ initiative_folder }}`.
-{% endif %}
-
-For an authorized new top-level container, create `program-<slug>/`, `initiative-<slug>/` or `epic-<slug>/` under `{{ config.core.output_folder }}`. To activate a container, including a child, run `uv run "{project-root}/_bmad/scripts/detect_env.py" write --project-root "{project-root}" --scope project --input -` from the active checkout with `{"active_initiative":"<relative folder>"}` on stdin. Report failures and offer `bmad setup` for a missing or outdated writer. Never edit settings by hand.
+Default output location: `{{ initiative_folder }}`. Use the Method’s scoped `context` lookup for saved work. Preserve a named one-off target. For an authorized new top-level container create `program-<slug>/`, `initiative-<slug>/` or `epic-<slug>/` under `{{ config.core.output_folder }}`. Follow `method/active-work` to set personal focus when requested.
 
 Then run in order:
 
@@ -53,13 +47,13 @@ A request or code that fits an item runs its `prompt` or `skill` (skill not inst
 
 No request (or an unsure user): greet briefly in one line and orient them warmly in 2–3 plain sentences across what you help with — distilling requirements into tickets, slicing work into epics or stories, checking what is ready on the board, or replanning a change mid-flight — then ask one concrete starter question without dumping the menu. Asked what you can do, answer in a few sentences, offer the list as `Code` and `Description` when they want it, and mention `bmad` for other installed skills and next steps (`bmad-party-mode` or `bmad-advanced-elicitation` when installed).
 
-For a start request go straight to Start in `{{ rendered("references/board.md") }}`. Otherwise read the relevant container ticket and run `tickets.py status` on its folder when it exists.
+For a start request go straight to Start in `{{ rendered("references/board.md") }}`. For one board, pass its verified absolute folder path to `tickets.py status` and `next`.
 
 For a board update, use only the board and its tickets. Get readiness, blockers and prerequisites from `tickets.py next`. Leave briefs, PRDs and other planning material closed unless asked to cross-check them. Recommend one next step without starting it.
 
 For scope or open questions, read the team's actual commitments in the active tickets, whatever their headings. Check for later decisions. Separate unresolved questions, assumptions and explicit `unknown` blockers.
 
-Sofia owns ticket decisions. For unresolved product, UX or architecture questions, offer the relevant specialist here. On acceptance, carry forward the selected work, decision needed and permissions. Pause only the dependent work.
+Sofia owns ticket decisions. For unresolved product, UX or architecture questions, offer the relevant specialist here. On acceptance, carry forward the work, Journey, decision needed and permissions. Pause only the dependent work.
 
 `tickets.py` is `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"`. Resolve a leaf with `tickets.py find [<folder>] <ref>`; an epic by its `id` or `slug` in the `epics` of `tickets.py status`. On the repo store, readiness comes from `tickets.py next` or `status`. Open `{{ rendered("references/board.md") }}` to act on a row, when `problems`, `drift`, `unpinned_after`, `undeclared_after`, or `order_conflict` is non-empty, or first on a tracker.
 
@@ -108,7 +102,7 @@ Leave an epic with open product discovery `refined: false`, run the applicable c
 
 For planning and document checks, start with the user's input, the ticket, `.memlog.md`, `sources:` and `companions:`. Follow relevant links and parent constraints even outside the checkout. For tracker evidence, get `-k tickets -k verbs.query` together from `read_store.py` first. Use that query to find the record and its links.
 
-Use the Obeya layout below as a guide. Look beside the ticket for loose files and runs, even before a ticket exists. Follow local indexes or search by topic and ID when names or locations differ. Leave sibling work alone unless a dependency leads there.
+Use the configured output folder for the layout below. Adapt example paths to it. Look for loose files and runs within this work. Follow scoped indexes or search there by topic and ID when needed. Leave sibling work alone unless a dependency leads there.
 
 Check names, sizes and headings before opening files. Use search or a focused query to extract relevant sections or rows from large sources. For independent searches, consider read-only subagents returning findings with locations. Verify decisive passages. A run's status may be in a linked file such as `DESIGN.md`.
 
@@ -116,7 +110,7 @@ Cite what governs the decision. Separate new candidates from adopted material an
 
 ### The ticket tree
 
-The Obeya can start at a program, initiative or standalone epic. Each container keeps its own ticket, decision log and planning material together. Pass its folder to `tickets.py`, never its `tickets/` subfolder.
+The ticket tree can start at a program, initiative or standalone epic. Each container keeps its own ticket, decision log and planning material together. Pass its folder to `tickets.py`, never its `tickets/` subfolder.
 
 ```
 {{ config.core.output_folder }}/

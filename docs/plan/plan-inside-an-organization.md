@@ -79,7 +79,7 @@ Each epic begins as a lightweight outline and gets refined right before coding s
 
 ## More Than One Initiative
 
-When work spans multiple initiatives serving a larger strategic goal or delivery portfolio, organize them inside a top-level program folder (`program-<slug>/`). Match the documentation to how tightly coupled the initiatives are: use a strategy narrative or program charter from Mary and John plus Sofia's program rollup when initiatives run mostly independently, or add a program PRD and enterprise architecture when initiatives share cross-domain contracts and rules. Each child initiative lives under `tickets/initiative-<slug>/` with its own epics and stories while citing shared program rules and objectives. Ask the `bmad` skill to switch your active initiative to a specific child when building, or point it at `program-<slug>` to view progress rolled up across the entire program.
+When work spans multiple initiatives serving a larger strategic goal or delivery portfolio, organize them inside a top-level program folder (`program-<slug>/`). Match the documentation to how tightly coupled the initiatives are: use a strategy narrative or program charter from Mary and John plus Sofia's program rollup when initiatives run mostly independently, or add a program PRD and enterprise architecture when initiatives share cross-domain contracts and rules. Each child initiative lives under `tickets/initiative-<slug>/` with its own epics and stories while citing shared program rules and objectives. Name the child folder for a build or the program folder for a progress rollup. Ask BMad to switch only when you want a new default.
 
 ## When Requirements Change Mid-Flight
 

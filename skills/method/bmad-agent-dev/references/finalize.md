@@ -5,7 +5,7 @@
 Keep proof headings, clickable paths and commands exact.
 
 - **Result file (`<slug>-result.md`):** Write a compact result file whenever building against a ticket, `spec-*.md`, or user intent file, or when updating an existing live result file (skip only for ad-hoc unticketed changes without a spec, intent file, or live result file):
-  - **Path:** For BMad tickets use the private worker path when assigned, otherwise `plan` from `tickets.py find`. For other inputs, when the ticket or spec already sits inside `{{ initiative_folder }}` or the ticket tree, write `<stem>-result.md` beside it (updating an existing `-result.md` or `-plan.md` there if present). For a repo file outside `{{ initiative_folder }}` or a remote URL/issue, write `{{ initiative_folder }}/<slug>-result.md` so project directories stay clean.
+  - **Path:** Use the assigned private worker path first, then `plan` from `tickets.py find` for a BMad ticket. For other files under `{{ config.core.output_folder }}` or in the ticket tree, write `<stem>-result.md` beside the input, updating an existing result or plan there. For outside files, remote issues or prompts use `{{ initiative_folder }}/<slug>-result.md`.
   - **Frontmatter:**
 
     ```yaml

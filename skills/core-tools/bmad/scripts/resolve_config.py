@@ -236,7 +236,8 @@ def main() -> int:
             )
             return 1
         skill_roots = tuple(root.resolve() for root in args.root) or None
-        roots = (project_root,) if not include_workspace else (find_bmad_roots(project_root) or (project_root,))
+        start = project_root if args.project_root else Path.cwd()
+        roots = find_bmad_roots(start, include_workspace=include_workspace) or (project_root,)
         effective_root = roots[-1]
         if args.check:
             report = check_central_config(roots, skill_roots=skill_roots)
@@ -244,7 +245,7 @@ def main() -> int:
             return 0 if report["ok"] else 1
         language_sources = {}
         layers = central_config_layers_for_roots(
-            roots, require_project=True, skill_roots=skill_roots, language_sources=language_sources
+            roots, require_project=True, skill_roots=skill_roots, language_sources=language_sources, start=start
         )
         merged = merge_layers(layers)
         resolved_merged = apply_worktree_path_fallbacks(merged, effective_root)

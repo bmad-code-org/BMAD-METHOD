@@ -36,10 +36,18 @@ The available Journeys depend on the modules and local guides in your installati
 
 ## Set the pace
 
-You can ask BMad for a draft without picking a Journey.
+You can ask BMad for a draft without picking a Journey. It saves a Journey with the work when you choose one or ask it to choose for you and allow saving.
 
 Bring the work you have. A link, notes, a prototype or a failing check may already answer the next question. Ask for one recommendation at a time, request a detailed spec or skip to the change. A large product can start with a small experiment. A single delivery can have a thorough spec.
 
 You can stop after discovery, carry the decision into another Journey or choose a different approach halfway through. Tell BMad what changed and which decisions should stand. Choosing a Journey leaves decisions to build, create tickets or publish in your hands.
+
+## Pick up the same work later
+
+A folder can hold a tailored `journey.toml`. An individual file can carry a short `## Journey` section. A team can update its guides without changing the choices already saved with your work. Record decisions about the product in the spec.
+
+When the Journey has served its purpose, tell the agent what you decided. For example, “Discovery is complete. Keep our booking service and test a clearer class list.” With permission, the agent records that outcome in the Journey. Finishing a document alone leaves the Journey open.
+
+In a fresh chat, name the file or ask any specialist to resume the [active folder](./the-bmad-agent.md#track-and-switch-your-active-work). A child item can follow a different approach and still respect requirements in its parents and the team's optional `working-agreement.toml`.
 
 To supply a guide for your team, see [Journey files](../reference/module-files.md#journey-files).

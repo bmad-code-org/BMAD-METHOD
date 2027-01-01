@@ -17,7 +17,7 @@ If a Journey option is unavailable, check the installed skill and its menu setti
 
 A saved Journey can include a one-line `confirmed_outcome` before its first phase. It records the person's decision to finish that Journey. Keep it out of reusable guides.
 
-To switch active work, ask BMad to select a folder under the output root. The project writer (`detect_env.py write --scope project` with `active_initiative`) keeps your other settings. Clearing the local selection can reveal an inherited one.
+Ask BMad to remember one active folder in this checkout. Naming a file or another folder for one request leaves the default alone. Linked worktrees inherit personal preferences without copying the main checkout’s current selection.
 
 ## Module record contents (`bmod-<code>/`)
 

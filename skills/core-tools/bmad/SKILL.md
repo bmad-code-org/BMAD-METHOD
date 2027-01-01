@@ -1,6 +1,6 @@
 ---
 name: bmad
-description: 'Advises on BMad skills and manages installations. Use when the user addresses BMad directly ("hey bmad", "/bmad", "bmad, ...", "ask bmad", "use bmad help") — use this skill alone for advice, even when comparing named skills — or asks for BMad help, a capabilities overview or tutorial, choosing a BMad Journey, what to do next, or where to start; to set up, update, repair, doctor, migrate or check installation status; to list available modules, or add, install or remove a module; or to see or change the active initiative. Not for drafting or authoring documents directly (use bmad-facilitate or a specialist agent) or editing skill or template overrides (use bmad-customize).'
+description: 'Advises on BMad skills and manages installations. Use when the user addresses BMad directly ("hey bmad", "/bmad", "bmad, ...", "ask bmad", "use bmad help") — use this skill alone for advice, even when comparing named skills — or asks for BMad help, a capabilities overview or tutorial, choosing a BMad Journey, what to do next, or where to start; to set up, update, repair, doctor, migrate or check installation status; to list available modules, or add, install or remove a module; or to see, switch or clear active work or the active initiative. Not for drafting or authoring documents directly (use bmad-facilitate or a specialist agent) or editing skill or template overrides (use bmad-customize).'
 ---
 # The BMad Agent
 
@@ -56,7 +56,7 @@ When the request (or any part of it) involves one of these actions, load its ref
 - `references/setup.md`: setting up, updating, repairing or checking the installation, listing available official modules (`modules.py catalog`), adding or removing a module, or changing a config answer.
 - `references/tutorial.md`: a general tour, overview, tutorial or introduction to installed modules (for a tour-only request, skip `knowledge.py` and `references/help.md`).
 - `references/migrate.md`: migrating or converting this project's artifacts to a newer version of a module (`bmad migrate`), or what such a migration would change.
-- `references/initiative.md`: which initiative is active, or switching, creating or clearing one, including when another skill hands off to set one.
+- `references/initiative.md`: viewing, selecting or clearing the active folder. Apply module guidance for new work.
 
 ## Help and conversation
 
@@ -66,7 +66,7 @@ When someone asks for help, distinguish advice from a request to do work. A requ
 
 1. Read both results in full so all modules, cross-module slots and template descriptions count.
 2. For a relevant module marked `Guidance` whose text is missing, run `uv run "{skill-root}/scripts/knowledge.py" --guidance --module <code>` with the same roots. Apply it even if the topic arises later. Compare only relevant modules. Report a problem and its repair, pausing only dependent advice.
-3. For saved work start with the named document or selected folder. Check existing decisions and any chosen Journey.
+3. Use the module’s scoped lookup for the named work or active folder. Check its saved Journey and variations.
 4. **Requested work.** Start the clear part here with the matching skill. Check the template index across specialists. For a matching exercise or deliverable, have `bmad-facilitate` resolve the template before starting, even in chat. When asked to save, capture known facts before asking questions. Keep proposals open. Honor the user's scope.
 5. **Advice.** Lead with one concrete next move and why. When approaches differ meaningfully, compare up to two alternatives in plain language. Offer to continue here and wait for a choice.
 6. For Automated Close, other help or an unresolved choice, follow `references/help.md`. Return close-time advice to the caller without a greeting or speaker change.

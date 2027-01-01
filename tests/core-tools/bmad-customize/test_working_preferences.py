@@ -58,7 +58,7 @@ class WorkingPreferenceTests(unittest.TestCase):
         (self.custom / ".gitignore").write_text("*.user.toml\n")
         team = self.custom / "config.toml"
         team.write_text('[core]\nworking_preferences="Shared"\n')
-        original = b'# Mine\r\n[core]\r\ncommunication_language = "English" # keep\r\n'
+        original = b'# Mine\r\n[core]\r\ncommunication_language = "English" # keep\r\nactive_initiative = "desk"\r\n'
         self.file.write_bytes(original)
         note = 'Private "draft first" \U0001f31e\nAsk before changing scope.'
         self.save(None, note)
@@ -156,9 +156,9 @@ class WorkingPreferenceTests(unittest.TestCase):
         self.file.write_text("[core]\n")
         edited = writer.edited
 
-        def also_edit(data, value):
+        def also_edit(data, value, **kwargs):
             self.file.write_text("[core]\n# newer\n")
-            return edited(data, value)
+            return edited(data, value, **kwargs)
 
         with patch.object(writer, "edited", also_edit), patch.object(sys, "path", sys.path.copy()):
             with patch("pathlib.Path.cwd", return_value=self.project):

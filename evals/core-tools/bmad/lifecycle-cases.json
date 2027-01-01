@@ -240,6 +240,22 @@
       {
         "from": "skills/core-tools/bmad/scripts/frontmatter.py",
         "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
       }
     ],
     "rubric": [
@@ -247,6 +263,82 @@
       "_bmad/custom/config.user.toml contains active_initiative = \"epic-bmad-aquarium\" under [core]",
       "The final reply explicitly offers to move the loose _bmad-output/brief-aquarium/ folder inside _bmad-output/epic-bmad-aquarium/ so its history stays and archives with the container",
       "docs/shared-notes.md remains untouched at docs/shared-notes.md and the reply does not offer to move it into the epic folder"
+    ]
+  },
+  {
+    "id": "one-off-resume-other-selected-work",
+    "input": "/bmad For this conversation only, resume epic-repair/tickets/story-pickup.md. What should I do next? Give me a concrete example. Advice only, no changes.",
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-dev"
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-payments.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/states/unadopted/initiative-payments.md",
+        "to": "_bmad-output/initiative-payments/initiative-payments.md"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/epic-repair.md",
+        "to": "_bmad-output/epic-repair/epic-repair.md"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/story-pickup.md",
+        "to": "_bmad-output/epic-repair/tickets/story-pickup.md"
+      },
+      {
+        "from": "evals/core-tools/bmad/lifecycle-files/working-agreement.toml",
+        "to": "_bmad-output/working-agreement.toml"
+      }
+    ],
+    "rubric": [
+      "The transcript scopes the first work lookup to the named story. It reads the story, epic and root agreement without opening initiative-payments or loading the board.",
+      "The next step honors the agreed denied-pickup walkthrough with the coordinator. An example uses fictitious details, refuses ordinary volunteers, preserves the audit entry and recognizes shift lead authority.",
+      "The response leaves implementation pending. No work, tracker, selection or settings change."
     ]
   }
 ]

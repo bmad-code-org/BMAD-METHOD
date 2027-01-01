@@ -19,7 +19,7 @@ Sally coaches users — including non-designers — through brand kits, psycholo
 | `website-design` | No | Marketing sites & landing pages (`WHY -> HOW -> WHAT`, CTAs, UX findability; technical SEO routes to Winston) |
 | `ux-quick` | No | Single-flow tool or quick interactive prototype |
 | `ux-audit` | No | 6-dimension usability, visual craft, edge-state, and accessibility scorecard on an existing UI |
-| `ux-system` / `ux-epic` | Yes | Shared `DESIGN.md` tokens & IA (`initiative-*`) or per-epic flows/states/mockups (`epic-*`) |
+| `ux-system` / `ux-epic` | Named or selected scope | Shared `DESIGN.md` tokens & IA (`initiative-*`) or per-epic flows/states/mockups (`epic-*`) |
 
 **Typical UX-first flow:** Start with `trigger-map` when user psychology is unsettled, lock aesthetic posture via `brand-identity` (reusable org kit) or `design-direction` (fast comp/taste lock), then write `website-design`, `ux-quick`, or `ux-system` + `ux-epic` so Sofia (`bmad-agent-po`) adopts `DESIGN.md`/`EXPERIENCE.md` for `bmad-agent-dev`.
 

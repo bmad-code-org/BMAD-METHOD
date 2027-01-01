@@ -1,11 +1,11 @@
 [module]
 role = "Plan, build and verify software."
 not_for = "Creative writing, startup finance or skill authoring."
-status_script = 'uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" status'
+status_script = 'uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" context'
 docs_url = "https://docs.bmad-method.org/"
 rules = [
-  "Use selected work or the output root. Reuse existing evidence.",
-  "When planning and experimenting would both fit, explain the trade-off. Honor direct requests.",
+  "Status covers only named or active work unless a wider review is explicit.",
+  "Compare planning with experimenting when both fit. Honor direct requests.",
 ]
 
 [[routes]]

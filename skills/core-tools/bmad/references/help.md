@@ -6,7 +6,7 @@ Follow every installed module's routing, not only the one the question seems to 
 
 ## 1. See where the project stands
 
-When the question concerns saved work and `_bmad/config.toml` exists, resolve `core.output_folder` and `core.active_initiative` with `{project-root}/_bmad/scripts/resolve_config.py`. Use the selected work and the module's Status command within that scope. Look across folders only when asked for a broader inventory.
+For saved work use the named item or current selection and the module’s Status command within that scope. An explicit request takes precedence before reading records. Leave unrelated folders closed unless asked for an inventory. For a lasting switch follow `initiative.md`.
 
 Consult applicable parent rules, the current artifact, linked sources and recent corrections. A file is a clue. Check what was decided, declined, verified or left open. Respect recorded status. An apparent gap may have been settled elsewhere. Ask only if the answer changes the next action.
 

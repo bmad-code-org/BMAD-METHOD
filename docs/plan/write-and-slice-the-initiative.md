@@ -22,7 +22,7 @@ Keep one spec when the work belongs together, even if it covers several capabili
 - An initiative (`initiative-<slug>/`) can group related epics.
 - A program (`program-<slug>/`) can coordinate initiatives inside its `tickets/` folder.
 
-Tell Sofia what you want and name your inputs. Try "write the initiative from prd-check-in/" or "write the requirements from these notes". She can combine a PRD, a brief, a PRFAQ (Press Release / FAQ), call notes, UX designs, or a plain paragraph. When no active initiative is set yet, she creates the folder and records it as active.
+Tell Sofia what you want and name your inputs. Try "write the initiative from prd-check-in/" or "write the requirements from these notes". She can combine a PRD, a brief, a PRFAQ (Press Release / FAQ), call notes, UX designs, or a plain paragraph. She can create or use the named folder without changing your default. Ask to switch if you want to keep working there.
 
 If your team keeps decisions outside the initiative folder, point Sofia to the shared index or tracker ticket. She follows the relevant links and checks nearby files for material the ticket misses. Ask "What governs this split, and what's still a draft?" to review the evidence before she writes.
 

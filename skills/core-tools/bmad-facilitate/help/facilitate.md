@@ -67,6 +67,7 @@ For a single decision, ask for just that record. For several deliverables, `outp
 - A working draft stays a draft. Finishing, replacing existing work, sending files and running completion actions each need their own authorization.
 - Create protects existing files, including companions. Resume continues a saved draft. Older drafts keep their version fields and can advance to final status when authorized.
 - If you ask to change only one fact, the facilitator preserves status, dates and other metadata. It flags any further consequences in chat.
+- A one-off destination leaves your saved selection alone. A conflicting switch pauses the affected write.
 - Use one writer per file during a save. Before editing, the facilitator checks the primary file and affected companions together. If one changed unexpectedly, resolve the difference first. After a failure, check the reported paths and any recovery copies.
 - Ordinary edits keep the recorded template version on each file. Compare the recorded and current versions before agreeing to an upgrade. If the primary name changed, inspect the saved layout first. Restore a compatible pinned source before editing pinned work.
 - A draft saved in this session can become final without changing its contents. An unattended run reports `artifact_status: final` after verified finalization. Only the first finalization can use those draft changes for authorized completion actions. Reviewing or retrying an unchanged final enables none.

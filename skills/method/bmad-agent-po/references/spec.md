@@ -17,7 +17,7 @@ A missing container file is created first from `{{ workflow.ticket_template }}`,
 {% else %}
 A missing program or initiative file is created first from `{{ workflow.initiative_ticket_template }}`, and a missing epic file from `{{ workflow.epic_ticket_template }}`, filling Description, Outcome, OKRs, Invariants, `Done when` (at this altitude), Boundaries (non-goals), and typed `References` from the input, with open questions in Notes; a later slice revises them.
 {% endif %}
-A new top-level container (`program-<slug>/`, `initiative-<slug>/`, or standalone `epic-<slug>/`), named from the input's title, is created and set active per On activation in `workflow.md`.
+A new top-level container (`program-<slug>/`, `initiative-<slug>/`, or standalone `epic-<slug>/`), named from the input's title, is created per On activation in `workflow.md`. Switch focus only on approval.
 
 When loose pre-commitment run folders directly under `{{ config.core.output_folder }}/` (such as `brief-*`, `prfaq-*`, `opportunity-*`, `forge-*`, `brainstorm-*`, or dedicated `research-*`) seeded that new container, offer to move them inside it and cite their moved paths in `sources:` so the work lives and archives together; leave shared or external files in place.
 

@@ -216,7 +216,7 @@ class DevAgentRenderTests(unittest.TestCase):
         wf_text = workflow.read_text(encoding="utf-8")
         finalize_text = (snap / "references" / "finalize.md").read_text(encoding="utf-8")
         spec_text = (snap / "references" / "spec.md").read_text(encoding="utf-8")
-        self.assertIn(f"Active ticket tree and output folder: `{expected}`", wf_text)
+        self.assertIn(f"`{expected}`", wf_text)
         self.assertNotIn("no active ticket tree", wf_text)
         self.assertIn(f"`{expected}/<slug>-result.md`", finalize_text)
         self.assertIn(f"`{expected}/deferred-work.md`", finalize_text)

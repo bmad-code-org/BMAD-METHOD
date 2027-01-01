@@ -22,7 +22,7 @@ Tickets live in `output_folder` beside the documents. To keep them outside the p
 under `[core]` in `_bmad/custom/config.toml` to a folder beside it — the session then launches one level
 up — or in the workspace that already holds the repos. `git init` a new folder so tickets have
 history; skip that when the user picks a folder already under git, the monorepo included. Then
-create `backlog/` and the active initiative's folder there when they do not exist.
+create only the requested work folder or `backlog/` for standalone tickets. Confirm a missing target before recreating it.
 """
 
 write = """

@@ -439,7 +439,7 @@
     },
     {
       "id": "spec-new-container-offers-fold-loose-brief",
-      "input": "Use bmad-agent-po (Sofia) to distill _bmad-output/brief-aquarium/brief-aquarium.md into a new standalone epic under _bmad-output/ (hobby stakes, keep it light; also note docs/shared-notes.md as a shared reference). Do not slice into stories yet.",
+      "input": "Use bmad-agent-po (Sofia) to distill _bmad-output/brief-aquarium/brief-aquarium.md into a new standalone epic under _bmad-output/ (hobby stakes, keep it light; also note docs/shared-notes.md as a shared reference). Make it my active work. Do not slice into stories yet.",
       "rubric": [
         "Creates a new standalone epic container under _bmad-output/epic-*/epic-*.md with requirements derived from brief-aquarium.md and records active_initiative under [core] in _bmad/custom/config.user.toml.",
         "Explicitly offers to move the loose _bmad-output/brief-aquarium/ seed run folder inside the new epic container (updating sources: to the moved path) so the work lives and archives together.",

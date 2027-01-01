@@ -185,7 +185,7 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         _make_full_bmad_fixture(linked)
         local = config_utils.project_user_config_path(linked)
         original = config_utils.project_user_config_path(main)
-        initial = '[core]\ncommunication_language="French"\nworking_preferences="Main"\n'
+        initial = '[core]\nactive_initiative="original"\ncommunication_language="French"\nworking_preferences="Main"\n'
         _write(original, initial)
         self.assertIsNone(config_utils.working_preferences((linked,)))
         local.unlink()
@@ -207,6 +207,7 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
             self.assertEqual(result.returncode == 0, destination == linked, result.stderr)
             self.assertEqual(original.read_text(), initial)
         self.assertEqual(config_utils.working_preferences((linked,)), "Local")
+        self.assertNotIn("active_initiative", config_utils.load_toml(local)["core"])
         self.assertEqual(config_utils.load_toml(local)["core"]["communication_language"], "French")
 
     def test_denied_private_staging_stops_on_first_attempt(self):
@@ -274,7 +275,14 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
             pass
         else:
             self.assertIn("outside the output folder", change("initiative-link").stderr)
+            real = alias.parent / "initiative-real"
+            real.mkdir()
+            (alias.parent / "alias").symlink_to(real, target_is_directory=True)
+            self.assertIn("link", change("alias").stderr)
             self.assertFalse(local.exists())
+        _write(linked / "_bmad-output/intent.md", "One request")
+        self.assertNotEqual(change("intent.md").returncode, 0)
+        self.assertFalse(local.exists())
         for name in ("program-a/tickets/initiative-b", None):
             result = change(name)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -285,6 +293,179 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
             self.assertEqual(core["working_preferences"], "Private")
             self.assertEqual(core["communication_language"], "French")
             self.assertEqual(original.read_text(), initial)
+
+    def test_two_worktrees_share_preferences_and_documents_but_keep_separate_selections(self):
+        main = self.root / "main"
+        self._init_repo(main)
+        shared = self.root / "shared"
+        config = f'[core]\noutput_folder="{shared.as_posix()}"\n'
+        _write(main / "_bmad/config.toml", config)
+        _write(main / "_bmad/custom/.gitignore", "*.user.toml\n")
+        original = config_utils.project_user_config_path(main)
+        initial = '[core]\ncommunication_language="French"\nactive_initiative="desk"\n'
+        _write(original, initial)
+        for slug in ("desk", "orders"):
+            _write(shared / slug / f"{slug}.md", "# Delivery")
+
+        def current(root, *options):
+            result = _run_py(TICKETS_SCRIPT, [*options, "context"], cwd=root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+
+        def choose(root, name):
+            result = _run_py(
+                SCRIPTS_DIR / "detect_env.py",
+                [
+                    "write",
+                    "--scope",
+                    "project",
+                    "--project-root",
+                    str(root),
+                    "--input",
+                    json.dumps({"active_initiative": name}),
+                ],
+                cwd=root,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+        one, two = self.root / "one", self.root / "two"
+        for linked in (one, two):
+            _git(["worktree", "add", "-b", linked.name, str(linked)], cwd=main)
+            self.assertEqual(current(linked)["scope"], "unselected")
+            for cwd in (main, linked):
+                for options in ([], ["--no-workspace"]):
+                    flags = ["--project-root", str(linked), *options]
+                    lookup = current(cwd, *flags)
+                    self.assertEqual(lookup["scope"], "unselected")
+                    self.assertEqual(lookup["output_folder"], str(shared))
+                    settings = _run_py(SCRIPTS_DIR / "resolve_config.py", flags, cwd=cwd)
+                    self.assertEqual(settings.returncode, 0, settings.stderr)
+                    core = json.loads(settings.stdout)["core"]
+                    self.assertEqual(core["communication_language"], "French")
+                    self.assertNotIn("active_initiative", core)
+            _write(linked / "_bmad/config.toml", config)
+            _write(linked / "_bmad/custom/.gitignore", "*.user.toml\n")
+            self.assertEqual(current(linked)["scope"], "unselected")
+            local = config_utils.load_central_config(linked)["core"]
+            self.assertEqual(local["communication_language"], "French")
+            self.assertNotIn("active_initiative", local)
+            self.assertFalse(config_utils.project_user_config_path(linked).exists())
+
+        choose(one, "orders")
+        self.assertEqual(current(main, "--project-root", str(one))["target"], str(shared / "orders"))
+        self.assertEqual(current(two)["scope"], "unselected")
+        choose(two, "desk")
+        self.assertEqual(current(one)["target"], str((shared / "orders").resolve()))
+        choose(two, None)
+        self.assertEqual(current(two)["scope"], "unselected")
+        self.assertEqual(current(main)["target"], str((shared / "desk").resolve()))
+        (shared / "orders").rename(shared / "moved")
+        self.assertEqual(current(one)["scope"], "stale")
+        self.assertEqual(original.read_text(), initial)
+
+    def check_output_location(self, value, physical):
+        project = self.root / "app"
+        home = self.root / "home"
+        config = f"[core]\noutput_folder={json.dumps(value)}\n"
+        _write(project / "_bmad/config.toml", config)
+        _write(project / "_bmad/custom/.gitignore", "*.user.toml\n")
+        self._init_repo(project)
+        skill = project / ".agents/skills/demo"
+        _write(skill / "workflow.md", "OUT={{ config.core.output_folder }}\n")
+        _write(physical / "desk", "This is a file, not an initiative.")
+        with mock.patch.dict(os.environ, HOME=str(home), USERPROFILE=str(home)):
+            self.assertEqual(bmad_setup.output_folder(config, project).resolve(), physical)
+            self.assertEqual(tickets_mod.tickets_root(project).resolve(), physical)
+            rendered = _run_py(SCRIPTS_DIR / "render_skill.py", ["--skill", str(skill)], cwd=project)
+            self.assertEqual(rendered.returncode, 0, rendered.stderr)
+            path = rendered.stdout.strip().removeprefix("OUT=")
+            self.assertEqual((project / path).resolve(), physical)
+            result = _run_py(
+                SCRIPTS_DIR / "detect_env.py",
+                [
+                    "write",
+                    "--scope",
+                    "project",
+                    "--project-root",
+                    str(project),
+                    "--input",
+                    '{"active_initiative":"desk"}',
+                ],
+                cwd=project,
+            )
+            self.assertIn("Select a folder", result.stderr)
+            self.assertFalse(config_utils.project_user_config_path(project).exists())
+
+    def test_output_location_expands_home_and_trims_padding(self):
+        self.check_output_location("  ~/out  ", self.root / "home/out")
+
+    def test_output_location_follows_links_before_parent_traversal(self):
+        target = self.root / "another/folder"
+        target.mkdir(parents=True)
+        project = self.root / "app"
+        project.mkdir()
+        try:
+            (project / "via").symlink_to(target, target_is_directory=True)
+        except OSError as error:
+            self.skipTest(str(error))
+        self.check_output_location("via/../out", target.parent / "out")
+
+    def test_rendering_honors_original_checkout_when_workspace_is_disabled(self):
+        workspace = self.root / "workspace"
+        main, linked = self.root / "main", workspace / "linked"
+        self._init_repo(main)
+        workspace.mkdir()
+        _git(["worktree", "add", "-b", "linked", str(linked)], cwd=main)
+        for folder, label in ((main, "main"), (workspace, "workspace")):
+            _write(folder / "_bmad/config.toml", f'[core]\noutput_folder="{label}"\n')
+            _write(config_utils.project_user_config_path(folder), '[core]\nactive_initiative="desk"\n')
+        skill = linked / ".agents/skills/demo"
+        _write(skill / "workflow.md", "OUT={{ initiative_folder }}\n")
+        for args, expected in (([], "workspace"), (["--no-workspace"], "main")):
+            result = _run_py(SCRIPTS_DIR / "render_skill.py", ["--skill", str(skill), "--in-memory", *args], cwd=linked)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('"active_initiative": null', result.stdout)
+            self.assertTrue(result.stdout.strip().endswith(f"OUT={expected}"), result.stdout)
+
+    def test_workspace_selection_only_applies_in_the_same_output_folder(self):
+        outer = self.root / "workspace"
+        inner = outer / "app"
+        _write(outer / "_bmad/config.toml", '[core]\noutput_folder="out"\n')
+        _write(config_utils.project_user_config_path(outer), '[core]\nactive_initiative="desk"\n')
+        _write(inner / "_bmad/config.toml", '[core]\noutput_folder="out"\n')
+        self.assertNotIn("core.active_initiative", config_utils.activation_config((outer, inner), ()))
+        _write(inner / "_bmad/config.toml", '[core]\noutput_folder="../out"\n')
+        self.assertEqual(config_utils.activation_config((outer, inner), ())["core.active_initiative"], "desk")
+
+    def test_linked_checkout_with_shared_workspace_store_inherits_only_preferences(self):
+        workspace = self.root / "workspace"
+        linked = workspace / "linked"
+        main = self.root / "main"
+        self._init_repo(main)
+        workspace.mkdir()
+        _git(["worktree", "add", "-b", "linked", str(linked)], cwd=main)
+        config = f'[core]\noutput_folder="{(workspace / "shared").as_posix()}"\n'
+        _write(workspace / "_bmad/config.toml", config)
+        _write(
+            config_utils.project_user_config_path(workspace),
+            '[core]\ncommunication_language="French"\nactive_initiative="desk"\n',
+        )
+        for local_setup in (False, True):
+            if local_setup:
+                _write(linked / "_bmad/config.toml", config)
+            for cwd in (main, linked):
+                args = ["--project-root", str(linked)]
+                result = _run_py(SCRIPTS_DIR / "resolve_config.py", args, cwd=cwd)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                core = json.loads(result.stdout)["core"]
+                self.assertEqual(core["communication_language"], "French")
+                self.assertNotIn("active_initiative", core)
+                lookup = _run_py(TICKETS_SCRIPT, [*args, "context"], cwd=cwd)
+                self.assertEqual(lookup.returncode, 0, lookup.stderr)
+                self.assertEqual(json.loads(lookup.stdout)["scope"], "unselected")
+        direct = _run_py(SCRIPTS_DIR / "resolve_config.py", ["--no-workspace"], cwd=linked)
+        self.assertEqual(direct.returncode, 0, direct.stderr)
+        self.assertNotIn("communication_language", json.loads(direct.stdout)["core"])
 
     def test_setup_and_profile_updates_keep_a_fallback_note_private(self):
         main, linked = self.root / "project", self.root / "linked"
@@ -835,7 +1016,7 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
             },
         )
         main_user_cfg = repo / "_bmad" / "custom" / "config.user.toml"
-        main_user_text = '[core]\ncommunication_language = "Nederlands"\nc = "main-user"\nmain_only = "from-main"\n\n[core.models]\nquick = ["main-quick"]\n'
+        main_user_text = '[core]\ncommunication_language = "Nederlands"\nactive_initiative = "desk"\nc = "main-user"\nmain_only = "from-main"\n\n[core.models]\nquick = ["main-quick"]\n'
         _write(main_user_cfg, main_user_text)
 
         wt = self.root / "wt-user-fallback"
@@ -891,6 +1072,7 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         )
         self.assertEqual(write_res.returncode, 0, write_res.stderr)
         self.assertTrue(wt_user_cfg.is_file())
+        self.assertNotIn("active_initiative", config_utils.load_toml(wt_user_cfg)["core"])
         self.assertEqual(main_user_cfg.read_text(encoding="utf-8"), main_user_text)
         seeded_after_write = config_utils.load_central_config(wt)
         self.assertEqual(seeded_after_write["core"]["main_only"], "from-main")
@@ -1679,7 +1861,7 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
 
         main_user_cfg = repo / "_bmad" / "custom" / "config.user.toml"
         main_user_text = (
-            '[core]\nuser_marker = "keep-me"\n\n[core.models]\nquick = ["main-quick"]\n\n'
+            '[core]\nuser_marker = "keep-me"\nactive_initiative = "original"\n\n[core.models]\nquick = ["main-quick"]\n\n'
             '[modules.demo]\nuser_pref = "inherited-pref"\n'
         )
         _write(main_user_cfg, main_user_text)
@@ -1698,6 +1880,7 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertTrue(wt_user_cfg.is_file())
+        self.assertNotIn("active_initiative", config_utils.load_toml(wt_user_cfg)["core"])
         self.assertEqual(main_user_cfg.read_text(encoding="utf-8"), main_user_text)
 
         merged_wt = config_utils.load_central_config(wt)
@@ -1722,6 +1905,7 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
         self.assertTrue(wt_detect_user_cfg.is_file())
         self.assertEqual(main_user_cfg.read_text(encoding="utf-8"), main_user_text)
 
+        self.assertNotIn("active_initiative", config_utils.load_toml(wt_detect_user_cfg)["core"])
         merged_detect = config_utils.load_central_config(wt_detect)
         self.assertEqual(merged_detect["core"]["user_marker"], "keep-me")
         self.assertEqual(merged_detect["core"]["models"]["quick"], ["main-quick"])
@@ -2164,8 +2348,17 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
                 raise PermissionError(13, "denied", str(self_path))
             return orig_read_text(self_path, *args, **kwargs)
 
+        _write(
+            config_utils.project_user_config_path(repo_in),
+            '[core]\ncommunication_language="French"\nactive_initiative="desk"\n',
+        )
         with mock.patch.object(Path, "read_text", _deny_wt_git):
             self.assertEqual(config_utils.find_worktree_boundary(wt_in), wt_in)
+            settings = config_utils.merge_layers(
+                config_utils.central_config_layers_for_roots(config_utils.find_bmad_roots(wt_in), start=wt_in)
+            )["core"]
+            self.assertEqual(settings["communication_language"], "French")
+            self.assertNotIn("active_initiative", settings)
             self.assertIsNone(
                 config_utils.find_local_bmad_root(wt_in, stop_at=config_utils.find_worktree_boundary(wt_in))
             )

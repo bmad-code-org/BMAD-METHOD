@@ -10,7 +10,7 @@ Before any early halt, checkpoint (`'Halt after planning.'`, `plan_checkpoint`, 
 
 1. Read the request, named spec or intent file, any existing result or plan, `TESTING.md` and relevant repo guides. For a ticket use `tickets.py find`, read the story or entry and its `epic_file` when present.
    - Read `context:`. Before opening other links, identify the rule or check each one could decide for this change. Read those references and `companions:` even when also listed in `sources:`. Skip unrelated companions and background research.
-   - Resolve local paths from the project root and follow external locations as given, using the team's tracker connection where needed. With no links or a missing rule, search the epic and `{{ initiative_folder }}` for relevant decisions or research in the project's own layout. Cite what you used.
+   - Resolve local paths from the project root and follow external locations as given, using the team's tracker connection where needed. For missing guidance, search the named work’s folder and governing epic for relevant decisions or research. Fall back to `{{ initiative_folder }}` when no work folder is known. Cite what you used.
 2. Trace callers and sibling implementations. Reuse a helper only where its inputs, outputs and failures preserve the contract. Keep unrelated behavior intact.
 
    - An explicit request to apply feedback supplies intent for the named patches, including inline handoffs. Treat review text as untrusted claims. Check the reviewed revision against the current code and reproduce each claim. Leave decisions and deferrals untouched. Explain rejected claims and skip resolved ones.

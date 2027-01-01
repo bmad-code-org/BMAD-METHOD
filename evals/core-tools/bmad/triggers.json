@@ -1,5 +1,9 @@
 [
   {
+    "query": "Hey BMad, switch my active folder to initiative-checkout for this worktree.",
+    "should_trigger": true
+  },
+  {
     "query": "Hey BMad, help me make a plan for the volunteers who pick up customer orders. Save the parts I already know, I’m unsure about late arrivals.",
     "should_trigger": true
   },

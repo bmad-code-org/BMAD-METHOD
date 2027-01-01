@@ -293,7 +293,8 @@ def main(argv: list[str] | None = None) -> int:
                 if status:
                     return status
             if args.activate:
-                projects = (find_bmad_roots(project_root) or (project_root,)) if project_root else ()
+                start = project_root if args.project_root else Path.cwd()
+                projects = (find_bmad_roots(start) or (project_root,)) if project_root else ()
                 skill = args.skill.absolute()
                 activation = activation_guidance(
                     skill,
@@ -304,7 +305,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 context = {
                     "activation": activation,
-                    "config": activation_config(projects, tuple(roots)),
+                    "config": activation_config(projects, tuple(roots), start=start),
                     "agent": load_customization_for_roots(projects, skill).get("agent", {}),
                 }
                 print(json.dumps(context, ensure_ascii=False))

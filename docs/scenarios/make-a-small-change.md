@@ -32,19 +32,19 @@ One local commit containing the change and its tests — plus `spec-<slug>.md` a
 
 ## Want a Ticket First or Tracker Sync? (Sofia → Amelia)
 
-If you want a quick change without an initiative, epic, or PRD — but still want formal EARS requirements or board tracking — start with [Sofia](../agents/sofia-po.md) (`bmad-agent-po`) before handing off to [Amelia](../agents/amelia-dev.md) (`bmad-agent-dev`).
+For formal EARS requirements or board tracking, ask [Sofia](../agents/sofia-po.md) (`bmad-agent-po`) to create a standalone story. You can skip the initiative, epic and PRD.
 
-Sofia creates a standalone ticket under `_bmad-output/backlog/story-<slug>.md` (or your configured Obeya folder, such as `_bmad-obeya/backlog/`) with zero initiative, epic, or PRD overhead. Use it when you want to track the work on your Obeya board or hand a refined story directly to an interactive or headless (`auto`) Amelia session.
+Sofia saves the story as `backlog/story-<slug>.md` inside your [configured output folder](../reference/configuration.md#central-configuration-files). Hand the refined story to [Amelia](../agents/amelia-dev.md) (`bmad-agent-dev`) for an interactive or unattended (`auto`) build.
 
-:::note[Tracker and Obeya Sync]
-Amelia's local `spec-<slug>.md` and `*-result.md` result files stay strictly local and are never pushed to an external tracker (Jira, Linear, or GitHub Issues). Creating a standalone ticket file through Sofia is how a quick change appears in your Obeya board and syncs to your configured tracker alongside Amelia's local result file; see [Map Your Tracker to the Ticket Tree](../reference/map-your-tracker.md).
+:::note[What syncs to a tracker]
+A standalone ticket appears on the local board. If you use an [external tracker](../reference/map-your-tracker.md), Sofia can publish the ticket when authorized. Amelia’s `spec-<slug>.md` and `*-result.md` files stay local.
 :::
 
-| Route | Best for | Artifacts created | Tracker / Obeya sync |
+| Route | Best for | Artifacts created | Tracking |
 | --- | --- | --- | --- |
-| **Straight to Amelia** (`bmad-agent-dev`) | Clear fix or single-slice feature you want specified and built without board tracking | Code, tests, and local commit (plus `spec-<slug>.md` and `spec-<slug>-result.md` when drafting a spec) | None (local files are never pushed to external trackers) |
-| **Sofia Standalone Ticket → Amelia** (`bmad-agent-po` → `bmad-agent-dev`) | Quick change you want formally refined in `backlog/`, tracked on a board, or handed to `auto` mode | `_bmad-output/backlog/story-<slug>.md` (or your Obeya folder) plus Amelia's local `<story-stem>-result.md` | Tracked in your Obeya board; synced to Jira, Linear, or GitHub Issues via Sofia when an external tracker is configured |
-| **Full Epic / Initiative Route** | Multi-feature work with shared UX, architecture, or cross-story dependencies | Initiative or epic spec, `tickets.toml`, refined story files, and per-story result files | Yes — full hierarchy synced to your configured tracker |
+| **Straight to Amelia** | One clear fix or feature | Code, tests and, when needed, a spec and result file | No ticket required |
+| **Sofia, then Amelia** | A small change you want to refine or track | A story in `backlog/` and its local result file | One ticket |
+| **Epic or initiative** | Features that share design, architecture or dependencies | A spec and the tickets and results for each agreed delivery | One whole epic or an agreed split |
 
 ## Skip Ahead When
 

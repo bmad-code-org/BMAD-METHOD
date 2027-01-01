@@ -43,8 +43,10 @@ from config_utils import (  # noqa: E402
     MODEL_TIERS,
     ConfigError,
     activation_config,
+    active_work_path,
     central_config_layers,
     config_lock,
+    drop_inherited_selection,
     find_bmad_roots,
     find_project_root,
     find_worktree_boundary,
@@ -61,6 +63,7 @@ from config_utils import (  # noqa: E402
     resolve_capabilities,
     resolve_knowledge_sources,
     resolve_models,
+    resolve_output_folder,
     staging_path,
     toml_equal,
     validate_artifact_destination_partial,
@@ -983,6 +986,7 @@ def _write_single_target(
                 raise ConfigError(f"TOML layer did not parse to a table: {target}")
         else:
             existing = load_toml(seed_fallback) if seed_fallback is not None else {}
+            drop_inherited_selection(existing)
         core = existing.get("core")
         if "active_initiative" in update:
             require_private_config(target)
@@ -1079,9 +1083,10 @@ def write_profile(
             output = settings.get("core.output_folder")
             if not isinstance(output, str) or not output:
                 raise ConfigError("Set up the output folder before choosing an initiative.")
-            folder = (project_root / output.replace("{project-root}", str(project_root))).resolve()
-            if not (folder / update["active_initiative"]).resolve().is_relative_to(folder):
-                raise ConfigError("The selected initiative is outside the output folder.")
+            folder, _ = resolve_output_folder(output, project_root)
+            target = active_work_path(folder, update["active_initiative"])
+            if target.exists() and not target.is_dir():
+                raise ConfigError("Select a folder. A named file applies only to the current request.")
         project_target = project_user_config_path(project_root)
         _write_with_scope(project_target, update, "project")
         return 0, {

@@ -98,7 +98,7 @@ To build custom personas, themed casts, or reusable focus groups, ask `bmad-part
 
 ## Shared Project Configuration
 
-Shared project settings, such as the output folder and module setup answers, are initialized by `bmad setup` (writing team defaults to `_bmad/config.toml` and personal choices to `_bmad/custom/config.user.toml`). To set or switch your active initiative, ask the BMad Agent. To override central or module settings afterward — including team overrides in `_bmad/custom/config.toml`, personal overrides in `_bmad/custom/config.user.toml`, or defaults declared in `[bmod.config_defaults]` — ask `bmad-customize` or `bmad`, without editing `_bmad/config.toml` manually.
+Shared project settings, such as the output folder and module setup answers, are initialized by `bmad setup` (writing team defaults to `_bmad/config.toml` and personal choices to `_bmad/custom/config.user.toml`). To switch [active work](../reference/configuration.md#active-work), ask the BMad Agent. To override central or module settings afterward — including team overrides in `_bmad/custom/config.toml`, personal overrides in `_bmad/custom/config.user.toml`, or defaults declared in `[bmod.config_defaults]` — ask `bmad-customize` or `bmad`, without editing `_bmad/config.toml` manually.
 
 ## How Configuration Layers Work
 

@@ -176,12 +176,11 @@ def main() -> int:
             project_root = candidates[0] if candidates else None
             if project_root is not None:
                 warn_on_masked_override(project_root, candidates[1:], skill_dir.name)
+        start = project_root if args.project_root else Path.cwd()
         if project_root is None:
             roots: tuple[Path, ...] = ()
-        elif not include_workspace:
-            roots = (project_root,)
         else:
-            roots = find_bmad_roots(project_root) or (project_root,)
+            roots = find_bmad_roots(start, include_workspace=include_workspace) or (project_root,)
         if args.check:
             report = check_customization(roots, skill_dir)
             write_json_stdout(report)
@@ -201,7 +200,7 @@ def main() -> int:
                 )
         if args.with_guidance:
             guidance = activation_guidance(Path(args.skill).absolute(), roots, tuple(args.root), args.known_guidance)
-            settings = activation_config(roots, tuple(args.root), args.config_key)
+            settings = activation_config(roots, tuple(args.root), args.config_key, start=start)
     except (ConfigError, OSError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 1

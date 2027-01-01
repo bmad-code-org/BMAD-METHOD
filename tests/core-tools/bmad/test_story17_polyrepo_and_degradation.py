@@ -311,7 +311,7 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         )
         _write(
             skill_dir / "workflow.md",
-            "PROJ={{ config.core.project_name }}|INIT={{ config.core.active_initiative }}"
+            "PROJ={{ config.core.project_name }}|INIT={{ initiative_folder }}"
             "|TEAM={{ config.modules.demo.shared_override }}|FACTS={{ workflow.persistent_facts | join(',') }}\n",
         )
 
@@ -338,7 +338,7 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
         self.assertEqual(res_cfg.returncode, 0, res_cfg.stderr)
         cfg_data = json.loads(res_cfg.stdout)
         self.assertEqual(cfg_data["core.project_name"], "app-team")
-        self.assertEqual(cfg_data["core.active_initiative"], "ws-init")
+        self.assertNotIn("core.active_initiative", cfg_data)  # app-out is a different store.
         self.assertEqual(
             cfg_data["modules.demo"],
             {
@@ -384,7 +384,10 @@ class Story17PolyrepoAndDegradationTests(unittest.TestCase):
             env=self.env,
         )
         self.assertEqual(res_render.returncode, 0, res_render.stdout + res_render.stderr)
-        self.assertIn("PROJ=app-team|INIT=ws-init|TEAM=repo-team|FACTS=shipped,ws-fact,", res_render.stdout)
+        self.assertIn(
+            f"PROJ=app-team|INIT={(repo / 'app-out').as_posix()}|TEAM=repo-team|FACTS=shipped,ws-fact,",
+            res_render.stdout,
+        )
         self.assertTrue((repo / "_bmad" / "render" / "demo-skill").is_dir())
         self.assertFalse((ws / "_bmad" / "render").exists())
 

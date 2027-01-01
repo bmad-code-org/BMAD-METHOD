@@ -81,7 +81,7 @@ You do not need to edit config files to switch between initiatives, programs, or
 /bmad switch active initiative to initiative-room-analytics
 ```
 
-When no active initiative is set yet, Sofia offers to create the folder and select it for you automatically. Your active initiative setting is personal to you and is not committed to your team's repository.
+Sofia can create a folder and work in it directly. Ask to make it your default for this checkout. That choice stays in your ignored personal configuration.
 
 :::tip[One workspace, many projects]
 If one parent workspace holds unrelated projects, add a short note to `AGENTS.md` telling coding agents which repositories belong to each initiative so they ignore unrelated folders when you switch active work. See [Configuration](../reference/configuration.md) for how active initiative settings resolve.

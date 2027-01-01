@@ -48,5 +48,5 @@ tour_highlights = [
 # Asked by `bmad setup`. Skills read the answer as modules.method.repo_topology.
 [[bmod.config_questions]]
 key = "repo_topology"
-prompt = "Is this workspace a single repo (`monorepo`: everything in this one repository) or one repo of several (`polyrepo`: sibling repositories that together make up the product)? Inspect first for clues, such as other `.git` repositories in the parent folder, a workspace file, or a sibling `_bmad-output` or `_bmad-obeya` folder, and propose what you find for the user to confirm."
+prompt = "Is this workspace a single repo (`monorepo`: everything in this one repository) or one repo of several (`polyrepo`: sibling repositories that together make up the product)? Inspect first for clues, such as other `.git` repositories in the parent folder, a workspace file, or a shared output folder, and propose what you find for the user to confirm."
 default = "monorepo"

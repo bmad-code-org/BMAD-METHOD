@@ -98,7 +98,7 @@ For an independent check, give [`bmad-code-review`](review-a-change.md) the resu
 
 ### 6. Result File, Commit, and Inspect
 
-Whenever building against a ticket, `spec-*.md`, or user intent file, Amelia writes a compact `<slug>-result.md` file (beside tickets or specs inside `{initiative_folder}/`, or under `{initiative_folder}/` for repo docs outside the output folder and remote inputs; resuming an existing `*-plan.md` updates that file cleanly):
+Amelia uses the result path attached to a BMad ticket. For a spec or intent file anywhere under `{output_folder}/`, she writes `<slug>-result.md` beside that file, even when another initiative is active. She resumes an existing plan or result in place. For outside files and remote inputs, results go in `{initiative_folder}/`.
 
 - **Frontmatter:** `title`, `ticket`, optional `source` (when unticketed), `status: built` (or `blocked` with `blocked_reason`), `interactive`, `review`, optional `review_model` (whenever a subagent reviewer target is used), and `baseline_revision`
 - **`## Verification & AC Proof`:** `| ID | Implementation (file:line) | Executed Test / Command | Observed Result |` citing every traced ID verbatim with post-edit evidence (marking unrun slow/external suites `NOT VERIFIED`)
@@ -123,7 +123,7 @@ To add dedicated API, E2E, or broader test suites after implementation, see [Tes
 
 Amelia fixes defects in the requested change, including older bugs that prevent it from meeting a requirement. A clean review needs no findings. If coding or review reveals a separate, verified problem, she shares the evidence and impact at closeout.
 
-In an interactive run, choose whether to include the fix now, defer it or leave it alone. Amelia verifies and reviews an approved fix, updates the results and follows the same commit setting. In `auto`, she reports the issue in the reply and any result file and continues without waiting. She writes to `{initiative_folder}/deferred-work.md` only when asked to defer, skipping existing entries for the same problem. The parent handles this once across workers.
+In an interactive run, choose whether to include the fix now, defer it or leave it alone. Amelia verifies and reviews an approved fix, updates the results and follows the same commit setting. In `auto`, she reports the issue in the reply and any result file and continues without waiting. Only on request, she records deferrals in `deferred-work.md` in the named work folder, falling back to `{initiative_folder}/` if needed. She skips duplicates. The parent handles this once across workers.
 
 ## When to Plan First
 

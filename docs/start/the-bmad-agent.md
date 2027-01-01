@@ -67,7 +67,9 @@ As your needs grow beyond software delivery, ask the BMad Agent what official mo
 
 ### Track and Switch Your Active Work
 
-In projects with more than one initiative, standalone epic, or multi-initiative program, the BMad Agent keeps track of which container is currently active so [John](../agents/john-pm.md), [Sofia](../agents/sofia-po.md), [Sally](../agents/sally-ux-designer.md), [Winston](../agents/winston-architect.md), and [Amelia](../agents/amelia-dev.md) save documents and tickets in the right folder. Ask it what is active, create a new initiative, switch between initiatives, or clear the active setting whenever you move to standalone work.
+Your [active folder](../reference/configuration.md#active-work) tells BMad where to resume. Ask BMad to select, switch or clear it. An initiative, an epic or an ordinary folder can be your starting point. If a folder has moved, name the new location.
+
+For one request, give the agent a ticket or path such as `backlog/bug-total.md`. A fresh chat can pick up the saved Journey, decisions and parent rules from that work. Name the file again in a new chat. Creating a document or working on one ticket leaves your active folder unchanged.
 
 ## How It Stays Grounded in Your Workspace
 

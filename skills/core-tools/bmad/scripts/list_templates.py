@@ -1227,10 +1227,11 @@ def main(argv: list[str]) -> int:
                         brief["guidance_module"] = module.code
         if args.activate and "blocked" not in result:
             cu = _load_config_utils()
-            projects = (cu.find_bmad_roots(project) or (project,)) if project else ()
+            start = project if args.project_root else Path.cwd()
+            projects = (cu.find_bmad_roots(start) or (project,)) if project else ()
             skill = args.activate.absolute()
             active = tuple(Path(root) for root in args.root)
-            config = cu.activation_config(projects, active)
+            config = cu.activation_config(projects, active, start=start)
             workflow = cu.load_customization_for_roots(projects, skill).get("workflow", {})
             # The installed base owns the template, even when a different skill requested it.
             result.update(activation=cu.private_guidance(projects), config=config, workflow=workflow)
