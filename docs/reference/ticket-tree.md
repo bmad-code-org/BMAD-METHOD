@@ -261,7 +261,7 @@ If your linked worktree relied on the main checkout's personal selection, [selec
 
 | Subcommand | Purpose |
 | --- | --- |
-| `context [path]` | Returns the selected or named work, direct records, guidance locations and problems. The request path is relative to the output folder. An epic lookup includes its existing result path without treating it as proof of completion. |
+| `context [path]` | Returns the selected or named work, direct records, guidance locations and problems. The request path is relative to the output folder. For an epic or a named `spec-*.md`, the lookup includes the adjacent result path when present. Check that evidence before relying on it. |
 | `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
 | `status [dir]` | Resolves every ticket, container metadata field, drift warning, and dependency flag (`unpinned_after`, `undeclared_after`, `order_conflict`) |
 | `trace [dir]` | Checks declared IDs, invariant and OKR mappings, local context files and citations in plans or results. Result bodies must cite the story’s `covers`, `invariants` and `okrs` IDs. |

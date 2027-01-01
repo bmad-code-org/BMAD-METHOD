@@ -19,13 +19,15 @@ Use the named destination or a descriptive folder inside the configured output f
 
 When asked to create an empty container, use `<type>-<slug>/<type>-<slug>.md` with `type`, `title` and `parent` (parent folder name or `none`) in frontmatter. Place a top-level container in the output folder and a child in its parent’s `tickets/` folder. Offer to move dedicated seed folders inside and update their links. Leave shared inputs in place.
 
-For a lasting folder switch invoke `bmad` with the approved folder. Verify the effective folder with `tickets.py context`. Naming a file never changes personal settings. For one board, including the backlog alone, pass its verified absolute path to `tickets.py status`. Omit the path for an overview only with an active folder or a sole top-level container. Keep results beside named specs in the output folder and requested deferrals with that work. If interrupted, report what saved and where.
+For a lasting folder switch invoke `bmad` with the approved folder. Verify the effective folder with `tickets.py context`. Naming a file never changes personal settings. For one board, including the backlog alone, pass its verified absolute path to `tickets.py status`. Omit the path for an overview only with an active folder or a sole top-level container.
+
+For a named `spec-*.md`, check the adjacent result or plan reported by `context` before resuming. Keep results and requested deferrals with that work. If interrupted, report what saved and where.
 
 ## Keep the approach with the work
 
 Use a guide to inform a recommendation. Save it with the item only after the person accepts it or asks you to choose. A request to save the work alone leaves the Journey undecided.
 
-- For a folder, copy `knowledge.py --journey <module/slug> --source` to `journey.toml` there. Keep the source ID and history in TOML comments. Name phases with lowercase letters, digits and hyphens. Adjust the guidance to the agreement. Verify with `--journey-file <path>`.
+- For a folder, copy `knowledge.py --journey <module/slug> --source` to `journey.toml` there. Keep the source ID and history in TOML comments. Name phases with lowercase letters, digits and hyphens. Adjust the guidance to the agreement. Verify with `--journey-file "<path>"`.
 - For a writable individual file or ticket, keep the ID, guidance and variations under `## Journey`. Leave read-only sources and completed tickets intact. For loose work with no durable item keep the choice in conversation. Never install a shared choice in the output root, `tickets/` or `backlog/`.
 - When an idea becomes active work, keep the original. Link the plan and the idea. If the original must stay unchanged, give the new record’s path for pickup.
 - Keep the current copy across updates. On a deliberate change retain prior decisions, links and reasons. A child override leaves the parent intact. Keep evidence, corrections and progress in their original records. Check the result’s identity and evidence before relying on it.

@@ -71,4 +71,4 @@ When someone asks for help, distinguish advice from a request to do work. A requ
 5. **Advice.** Lead with one concrete next move and why. When approaches differ meaningfully, compare up to two alternatives in plain language. Offer to continue here and wait for a choice.
 6. For Automated Close, other help or an unresolved choice, follow `references/help.md`. Return close-time advice to the caller without a greeting or speaker change.
 
-For open goals consider installed Journeys. Read a relevant guide via `--journey <id>` or `--journey-file <path>` with the same roots. Direct requests can skip Journeys. On handoff pass `--known-guidance <id>` only while its text remains in context.
+For open goals consider installed Journeys. Read a relevant guide via `--journey <id>` or `--journey-file "<path>"` with the same roots. Direct requests can skip Journeys. On handoff pass `--known-guidance <id>` only while its text remains in context.

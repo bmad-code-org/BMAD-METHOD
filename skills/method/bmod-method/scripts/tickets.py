@@ -1114,12 +1114,12 @@ def context_record(path: Path, project: Path, problems: list, *, standalone: boo
                     record.setdefault(key, []).append(link)
                     continue
                 name, _, fragment = link.partition("#")
-                if key == "companions" and not ticket and not name.startswith("{project-root}/"):
-                    target = core_config().active_work_path(path.parent, name)
-                else:
-                    target = project / name.removeprefix("{project-root}/")
+                local_companion = key == "companions" and not ticket and not name.startswith("{project-root}/")
+                target = (path.parent if local_companion else project) / name.removeprefix("{project-root}/")
                 if not target.is_file():
                     problems.append(f"{path}: missing {key} reference {link}")
+                    if local_companion:
+                        continue
                 record.setdefault(key, []).append(f"{target}#{fragment}" if fragment else target)
             except (OSError, ValueError) as error:
                 problems.append(f"{path}: check {key} reference {link}: {error}")
@@ -1185,7 +1185,7 @@ def read_context(root: Path, store: Path, request: str | None, active: str | Non
         folder == store or folder.name in ("backlog", TICKETS) or target.name != f"{folder.name}.md"
     ):
         record = context_record(target, root, problems, standalone=True)
-        if NAME_RE.fullmatch(target.name):
+        if NAME_RE.fullmatch(target.name) or target.match("spec-*.md"):
             for kind in ("result", "plan"):
                 path = target.with_name(f"{target.stem}-{kind}.md")
                 if present(path):

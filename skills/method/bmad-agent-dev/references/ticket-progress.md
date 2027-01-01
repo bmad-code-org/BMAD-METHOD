@@ -1,6 +1,6 @@
 # Ticket progress
 
-Run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"`. Pass the verified absolute folder path (including for `backlog`) after each subcommand. For a named ticket, use its own board. Use `find [<folder>] <ref>` for a ticket and `status [<folder>]` for an epic. Check `store`, `state` and `problems`. Respect closed tickets.
+Run `uv run "{project-root}/_bmad/method/scripts/tickets.py"`. Pass the verified absolute folder path (including for `backlog`) after each subcommand. For a named ticket, use its own board. Use `find [<folder>] <ref>` for a ticket and `status [<folder>]` for an epic. Check `store`, `state` and `problems`. Respect closed tickets.
 
 ## Shared work
 

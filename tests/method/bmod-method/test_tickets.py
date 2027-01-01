@@ -2986,6 +2986,20 @@ class ContextTests(TreeCase):
         self.assertEqual(len(out["problems"]), 1)
         self.assertIn("missing sources reference brief.md", out["problems"][0])
 
+    def test_document_companions_keep_absolute_paths_and_resolve_beside_document(self):
+        folder = self.output / "design"
+        folder.mkdir()
+        chart = folder / "chart.csv"
+        chart.write_text("count\n7\n")
+        policy = self.root / "team policy.md"
+        policy.write_text("# Terms")
+        (folder / "brief.md").write_text(
+            f'---\ncompanions: ["./chart.csv", "{policy.resolve().as_posix()}#Terms"]\n---\n# Brief'
+        )
+        out = self.current("design/brief.md")
+        self.assertEqual(out["problems"], [])
+        self.assertEqual(out["records"][0]["companions"], [str(chart.resolve()), f"{policy.resolve()}#Terms"])
+
     def test_ticket_sources_and_companions_use_the_same_project_path(self):
         source = self.root / "docs/delivery-windows.csv"
         source.parent.mkdir()
@@ -3029,6 +3043,18 @@ class ContextTests(TreeCase):
         self.assertIn("sources", out["problems"][0])
         self.assertEqual(out["records"][0]["companions"], [str(shared.resolve())])
         self.assertEqual(out["records"][0]["context"], [str(shared.resolve())])
+
+    def test_named_spec_reports_its_adjacent_result_without_reading_or_assuming_status(self):
+        spec = self.epic / "spec-checkout.md"
+        spec.write_text("# Checkout")
+        request = spec.relative_to(self.output).as_posix()
+        self.assertNotIn("result", self.current(request)["records"][0])
+        result = self.epic / "spec-checkout-result.md"
+        result.write_bytes(b"\xff")
+        out = self.current(request)
+        self.assertEqual(out["problems"], [])
+        self.assertEqual(out["records"][0], {"file": str(spec.resolve()), "result": str(result.resolve())})
+        self.assertFalse(any("result" in record for record in out["records"][1:]))
 
     def test_epic_result_only_appears_for_the_requested_epic(self):
         request = self.epic.relative_to(self.output).as_posix()

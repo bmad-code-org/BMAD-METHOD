@@ -35,6 +35,6 @@ At handoff, offer to continue here or in a fresh session. Link the work. Include
 For lookups, reuse available guidance or run `uv run "{project-root}/_bmad/scripts/knowledge.py" --root "<skills folder>"` with one `--root` per active skills folder, project first. Append the relevant option.
 
 - `--digest` for capabilities, `--template-index` for local template descriptions, `--templates --query "<terms>"` for boundaries or `--journeys` for available paths.
-- `--journey <module/slug>` for installed Journeys or `--journey-file <path>` for saved copies. Read inline Journey sections directly.
+- `--journey <module/slug>` for installed Journeys or `--journey-file "<path>"` for saved copies. Read inline Journey sections directly.
 - `--topic method/active-work` before establishing work, switching folders or saving a Journey or its outcome.
 - `--topic method/consultation` before consulting another specialist, leading their facilitation or handing over.

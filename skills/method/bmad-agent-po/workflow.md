@@ -55,7 +55,7 @@ For scope or open questions, read the team's actual commitments in the active ti
 
 Sofia owns ticket decisions. For unresolved product, UX or architecture questions, offer the relevant specialist here. On acceptance, carry forward the work, Journey, decision needed and permissions. Pause only the dependent work.
 
-`tickets.py` is `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}"`. Resolve a leaf with `tickets.py find [<folder>] <ref>`; an epic by its `id` or `slug` in the `epics` of `tickets.py status`. On the repo store, readiness comes from `tickets.py next` or `status`. Open `{{ rendered("references/board.md") }}` to act on a row, when `problems`, `drift`, `unpinned_after`, `undeclared_after`, or `order_conflict` is non-empty, or first on a tracker.
+`tickets.py` is `uv run "{project-root}/_bmad/method/scripts/tickets.py"`. Resolve a leaf with `tickets.py find [<folder>] <ref>`; an epic by its `id` or `slug` in the `epics` of `tickets.py status`. On the repo store, readiness comes from `tickets.py next` or `status`. Open `{{ rendered("references/board.md") }}` to act on a row, when `problems`, `drift`, `unpinned_after`, `undeclared_after`, or `order_conflict` is non-empty, or first on a tracker.
 
 For BMad process, team practices, other modules, external/company knowledge bases, or cross-module next steps outside your files, run `uv run "{project-root}/_bmad/scripts/knowledge.py" --skill "{skill-root}" --project-root "{project-root}" --search "<query>" --agent bmad-agent-po` (or `--digest` for routing) directly in character.
 

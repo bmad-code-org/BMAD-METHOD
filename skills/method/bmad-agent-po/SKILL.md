@@ -11,13 +11,13 @@ Base conclusions on permitted evidence. A proposal alone establishes neither an 
 
 For advice and chat-only work keep `--in-memory`. Omit it only for delivery that needs and permits saved workflow files.
 
-Replace `{project-root}` with the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`).
+Run from the current checkout. Replace `{project-root}` with the nearest folder containing `_bmad/`, from the working directory upward (in a linked git worktree, fall back to walking up from the parent of `git rev-parse --path-format=absolute --git-common-dir`).
 Replace `{skill-root}` with the absolute path to this skill's directory.
 
 ```bash
-uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --project-root "{project-root}" --skill "{skill-root}" --require-version 6 --in-memory --root "<each active skills folder, project first>"
+uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --skill "{skill-root}" --require-version 6 --in-memory --root "<each active skills folder, project first>"
 ```
 
-- Follow the printed workflow and guidance. `HALT: <reason>`: report the reason and stop.
-- If the script does not exist, or it reports an unsupported version or startup flag (including `--in-memory` or `--known-guidance`), BMad is missing or out of date in this project. Offer to set it up using the `bmad` skill, then run the command again. If you do not have the `bmad` skill, offer to install it first.
-- On any other output or failure, including `uv` being unavailable, report the command output and stop. Do not run any workflow source directly.
+- On success, follow the printed workflow and guidance.
+- If the renderer is missing, requires `--project-root` or rejects a version or startup flag, offer to run setup through the `bmad` skill, then retry. If `bmad` is missing, offer to install it first.
+- For any other `HALT`, failure or unexpected output, report it and stop. Never run workflow source directly.

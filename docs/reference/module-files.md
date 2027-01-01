@@ -275,7 +275,7 @@ Inspect a guide from a configured project. Repeat `--root` for other skill folde
 uv run _bmad/scripts/knowledge.py --root .agents/skills --journeys
 uv run _bmad/scripts/knowledge.py --root .agents/skills --journey studio/rehearsal
 uv run _bmad/scripts/knowledge.py --root .agents/skills --journey studio/rehearsal --source
-uv run _bmad/scripts/knowledge.py --root .agents/skills --journey-file ./talk/journey.toml
+uv run _bmad/scripts/knowledge.py --root .agents/skills --journey-file "./talk/journey.toml"
 ```
 
 The detail view resolves current skill and template availability, agent names and menu descriptions. If an agent name, menu description or target skill has the wrong type, the affected suggestion appears as unavailable. Check the agent customization or use another suggestion. The `--source` option prints the selected TOML for copying without expanding anyone's private settings. None of these lookups start a skill or change the project.

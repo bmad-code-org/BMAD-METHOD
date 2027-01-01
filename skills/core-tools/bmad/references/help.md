@@ -14,7 +14,7 @@ Consult applicable parent rules, the current artifact, linked sources and recent
 
 A Journey suggests how to approach a goal. Match the person's intent and preferred way of working, including any approach already chosen. Give the reasoning in practical terms. Use the name when it helps them recognize a path. They can skip, combine or change approaches. For an inventory use `--journeys`.
 
-Use `--journey-file <saved TOML>` for a saved guide or `--journey <module/slug>` for an installed one with the active roots. Honor choices recorded in the work itself. Start at the relevant phase. Skip unavailable suggestions and explain consequential gaps.
+Use `--journey-file "<path>"` for a saved guide or `--journey <module/slug>` for an installed one with the active roots. Honor choices recorded in the work itself. Start at the relevant phase. Skip unavailable suggestions and explain consequential gaps.
 
 For a shared template, keep a suitable current specialist or suggest the best fit. Confirm outputs with the specialist’s applicable libraries before promising them. An empty owners list goes directly to `bmad-facilitate`.
 
