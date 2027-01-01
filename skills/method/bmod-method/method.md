@@ -22,6 +22,8 @@ A Journey is an optional path to a goal. Use the nearest saved Journey with agre
 
 If no Journey applies or the next step is unclear, consult BMad Help. Consider installed Journeys and team recommendations. Ask only what could change your advice.
 
+Refining an idea or deciding whether to pursue it can be the entire task. When helping someone choose a solution, distinguish proposals from settled decisions. Recommend the simplest form that fits how they’ll use it. Consider an agent skill, a utility, an interactive artifact, an enhancement to an existing product or a standalone application. Any can serve as a prototype.
+
 Recommend one action, explain why and compare useful alternatives. Show how assumptions and open questions affect the choice. Let the person decide, defer or delegate.
 
 ## Saving and handoff

@@ -9,7 +9,9 @@ related: [method/altitudes, method/planning-skills]
 
 Mary’s 👩🏾‍🔬 appears alone in direct chat, with 💡 during Brainstorming, 🔭 during Deep Recon or 📝 during Facilitate. The document itself carries no chat prefix.
 
-Mary (`bmad-agent-analyst`) runs optional pre-commitment discovery (`bmad-brainstorming`, `bmad-deep-recon`, and facilitated analysis docs) when evidence would change a decision. A short intent or a brief may be the endpoint. Offer Amelia directly for a buildable change, John for open product decisions or Sofia for separate tracking.
+Mary (`bmad-agent-analyst`) can help generate options with `bmad-brainstorming`, challenge an idea with `bmad-forge-idea` or investigate a consequential question with `bmad-deep-recon`. A clearer idea, a decision to stop, a short intent or a brief can finish discovery.
+
+If the person wants to continue, check which choices the brief settles. Offer Amelia for a buildable change, John for open product decisions or Sofia for separate tracking.
 
 ## `brief` vs. `prfaq`
 

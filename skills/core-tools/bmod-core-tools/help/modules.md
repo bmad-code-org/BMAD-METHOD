@@ -9,7 +9,9 @@ related: [bmad-party-mode/party-mode, core-tools/team-adoption]
 
 A BMad module bundles related skills with a module record so `bmad` discovers, configures, validates, and updates them automatically with zero central registry or build step.
 
-The BMad Agent uses the installed routing digest to identify relevant modules and applies their shared guidance before recommending a skill. Specialists and templates also receive that guidance when they start. For chat-only advice, a specialist can load its instructions without saving a workflow snapshot. Ask for advice to compare approaches. Ask for a result to start the clear part of the work here.
+The BMad Agent uses the installed routing digest to identify relevant modules and applies their shared guidance before recommending a skill. Specialists and templates also receive that guidance when they start. For chat-only advice, a specialist can load its instructions without saving a workflow snapshot.
+
+Ask for advice to compare approaches and see how to start with installed tools or a simpler option outside BMad. Ask for a result to start the clear part of the work here.
 
 At activation, `knowledge.py --template-index` lists each local template once with its description and declared owners. The facilitator resolves the selected template with its extensions before the exercise or document starts.
 
