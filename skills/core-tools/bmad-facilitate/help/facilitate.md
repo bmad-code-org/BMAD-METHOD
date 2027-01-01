@@ -21,6 +21,10 @@ Say “just talk, no notes” to keep work in the conversation. Say “stop savi
 
 When an exercise ends, your coach returns to the previous voice. Your corrections and limits on saving still apply. A new task needs its own permission.
 
+## Templates and people
+
+An offering can have one, several or no suggested leads. Any agent can use an installed template. Start with the current agent’s offerings, then show other relevant choices once each. Follow its module’s guidance for expert input. Keep the current speaker until the person asks to switch.
+
 ## Listing available templates
 
 If a chosen library is unavailable, repair it or agree on a different source. Exact files use guidance beside the symlink target. Approve each outside file or remote URL reached from a local template separately, including nested guidance. The resolver accepts one `--allow-resource` per approved file or remote guidance URL declared locally. Output names must be distinct even without case and cannot include `.bmad-save.lock`.
@@ -87,10 +91,9 @@ For a single decision, ask for just that record. For several deliverables, `outp
 - Add shared folders or pinned GitHub URLs to `workflow.template_libraries` via `bmad-customize`.
 - **Template settings.** Templates support `guidance:`, `rubric:`, `companions:`, `forbid_id_prefixes:`, `lint:` (script or command run at Finalize), `view:` (`offer|always|never`), and `style:`.
 
-## Wrapping up
-
-At wrap-up you get the result first. If meaningful questions remain, the facilitator lists them and offers to work through them. No reply is required. Say “just the result” to skip that offer or “stop” to end the exchange.
-
 - `bmad-facilitate.toml` sets `visuals`, `style`, and `view` (`never` disables HTML globally).
 - `modules.core-tools.design_system` (set in `bmad setup`) steers HTML artifacts across modules unless a template's own `layout` defines a bespoke aesthetic.
-- Ask for next steps after a successful interactive document close to get suggestions from `bmad`. A stop ends the experience without this lookup.
+
+## Wrapping up
+
+At wrap-up you get the result and the impact of any open questions. A nested document or exercise returns you to the original task. For standalone work, the facilitator follows your chosen Journey or consults BMad Help to recommend a next step. You decide whether to continue here or start a fresh chat with a specialist. Say “just the result” to skip suggestions or “stop” to end the exchange.

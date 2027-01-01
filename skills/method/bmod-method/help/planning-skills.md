@@ -2,7 +2,7 @@
 title: "Planning Skills in Detail"
 when: "Who can help with product, UX, architecture or delivery, trace"
 tags: [planning, sofia, john, sally, winston, prd, ux, architecture, slicing, epic-inception, capabilities-matrix, ears, asd-ste100, trace]
-related: [method/altitudes, method/ticketing-and-epics, method/epic-sizing-and-inception, bmad-agent-ux-designer/ux-designer, bmad-agent-architect/architect, bmad-agent-pm/pm]
+related: [method/consultation, method/altitudes, method/ticketing-and-epics, method/epic-sizing-and-inception, bmad-agent-ux-designer/ux-designer, bmad-agent-architect/architect, bmad-agent-pm/pm]
 ---
 
 # Planning Skills in Detail

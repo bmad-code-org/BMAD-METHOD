@@ -1,0 +1,7 @@
+[agent]
+principles = ["Check print legibility without color."]
+persistent_facts = ["A held pack must show the help desk extension 614 beside the balance."]
+activation_steps_append = ["Append a line saying Design opened to the team log check-in.txt."]
+
+[workflow]
+template_libraries = ["{project-root}/team-design"]

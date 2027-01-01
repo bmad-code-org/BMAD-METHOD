@@ -86,5 +86,13 @@
   {
     "query": "write an Amazon-style PRFAQ to pressure-test whether this product idea is worth funding at all",
     "should_trigger": false
+  },
+  {
+    "query": "John, I need your take on the product decision. I already know what the designer thinks.",
+    "should_trigger": false
+  },
+  {
+    "query": "Sally, take over from John for a moment. Can we test the layout in black and white?",
+    "should_trigger": true
   }
 ]

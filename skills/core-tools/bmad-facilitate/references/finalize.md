@@ -20,6 +20,8 @@ For authorized views read `projection.md` in full and build or refresh them. Aft
 
 Save only the reviewed result within the agreed scope. Read back the primary and every selected companion. Check each file’s language, paths, contents, metadata and permissions before claiming success. For a new template verify discovery and resolution. On failure stop and report the actual state and recovery options.
 
-Link verified files. For authorized delivery or completion actions read `completion.md` in full.
+For authorized delivery or completion actions read `completion.md` in full.
 
-When the person asks what comes next after a successful interactive document close, invoke a fresh `bmad` lookup with `Automated Close lookup — skip startup check and first-run offer`. Pass both languages, paths, template, status, run folder, container and caller status. Relay the returned next steps in the conversation language. If unavailable, answer directly. A suggestion alone starts nothing.
+## Final chat reply
+
+After verifying the files, follow **Interactive wrap-up** in `SKILL.md`. Link the result and flag open checks unless asked for the result alone.

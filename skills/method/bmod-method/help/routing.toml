@@ -4,8 +4,8 @@ not_for = "Creative writing, startup finance or skill authoring."
 status_script = 'uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" context'
 docs_url = "https://docs.bmad-method.org/"
 rules = [
-  "Status covers only named or active work unless a wider review is explicit.",
-  "Compare planning with experimenting when both fit. Honor direct requests.",
+  "Check named or active work. Widen only on request.",
+  "Honor direct requests. Compare plans and experiments when both fit.",
 ]
 
 [[routes]]

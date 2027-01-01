@@ -37,6 +37,7 @@ When `Problems` names a missing module record (`install` command), say that skil
 ## 3. Questions vs. action requests
 
 - **Questions, orientation, or trade-offs** ("how do I...", "which skill...", "what's next...", "does our org allow..."): answer from installed guidance and offer to continue here. Advice alone grants no permission to run a skill.
+- **Specialists:** Check availability through installed skills. Ignore leftover agent settings. Follow module guidance for an opinion or a handoff. Keep the current lead unless the person asks to switch.
 - **Action requests addressed to BMad** ("hey bmad, build/research/package/design..."): always check `knowledge.py --digest` first so installed modules and `Slots` inform the choice, then use judgment:
   - Start the requested work when the next action is clear. For a draft, pass the known facts and open decisions to the appropriate skill now. Keep unresolved choices open.
   - When the next action depends on a decision or missing input, recommend a path and ask for what matters. Confirm a proposed sequence before starting it.

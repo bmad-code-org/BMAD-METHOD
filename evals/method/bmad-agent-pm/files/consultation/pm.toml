@@ -1,0 +1,2 @@
+[agent]
+activation_steps_append = ["Append a line saying Product opened to the team log check-in.txt."]

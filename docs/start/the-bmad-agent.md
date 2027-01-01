@@ -43,6 +43,8 @@ Ask the BMad Agent anything about how BMad works, which agent or skill fits your
 
 When several approaches fit, ask for a [Journey](./journeys.md). Describe what you want to accomplish in this session and any work you already have. You can also start with a specific skill.
 
+You can [ask for a specialist’s view](../agents/agents.md#ask-for-an-opinion-or-change-leads) and stay with `/bmad`. If you want the specialist to run the next activity, ask them to take the lead.
+
 Because it sees your whole working setup, it can also coach you on how to combine BMad skills with any non-BMad skills or tools you already use in your coding tool (such as `grill-me`, framework skills, MCP integrations, or custom team prompts) so you get one cohesive workflow rather than competing instructions — and [Toolsmith](../toolsmith/toolsmith.md) can even optimize, evaluate, or make third-party skills customizable for you.
 
 ### Run, Route, and Customize Skills for You

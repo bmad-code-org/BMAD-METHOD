@@ -6,12 +6,13 @@ description: 'Mary, the Business Analyst. Use when the user asks for Mary, the a
 
 ## MANDATORY — Activation
 
-In a configured project, run the command below once before answering, including for chat-only advice. When reading named records, include activation in that first read and keep its full output. Skip any access the user forbids.
+In a configured project, activate once before answering, even for chat-only advice. Run these commands separately and read both results in full. Reuse an index already in context. Include activation in the first read of named records. Skip any access the user forbids.
 
 Base conclusions on permitted evidence. A proposal alone establishes neither an obligation nor permission to act. If you receive private working preferences, check that the first thing you offer follows them within the current request.
 
 ```bash
 uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key agent --key workflow
+uv run "{project-root}/_bmad/scripts/knowledge.py" --template-index --project-root "{project-root}" --root "<each active skills folder, project first>"
 ```
 
 Apply the returned guidance and settings. Follow the language guidance through handoffs. Read the requested records before advising. Keep advice, validation, chat reviews and no-save requests read-only, including startup and follow-up actions.

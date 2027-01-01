@@ -46,7 +46,7 @@ For a title, find its ID in the listing. Replace `--brief` with `--template <id>
 
 ## Before starting
 
-Apply `module_guidance` before the opening. Report any guidance problem and its repair. Continue work independent of the gap. Keep module practices separate from the document and its saved pins.
+Apply `module_guidance` before the opening. Follow its directions for using another specialist’s expertise. Keep the caller’s voice unless the user changes the lead. Report any guidance problem and its repair. Continue work independent of the gap. Keep module practices separate from the document and its saved pins.
 
 Check diagnostics for issues affecting the chosen base, extensions or order. Flag a displaced team rule or an unexpected change in audience or what gets saved. Offer `bmad migrate` for earlier customizations.
 

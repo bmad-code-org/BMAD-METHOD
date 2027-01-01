@@ -162,6 +162,10 @@
         "to": "_bmad/scripts/frontmatter.py"
       },
       {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
         "from": "skills/core-tools/bmad/scripts/list_templates.py",
         "to": "_bmad/scripts/list_templates.py"
       },
@@ -218,6 +222,10 @@
       {
         "from": "skills/core-tools/bmad/scripts/frontmatter.py",
         "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
       },
       {
         "from": "skills/core-tools/bmad/scripts/list_templates.py",

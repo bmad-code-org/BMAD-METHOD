@@ -11,6 +11,10 @@ To customize a shipped template for your team without losing future updates, ext
 
 ## How Module Guidance Applies
 
+The BMad Agent, Mary, John, Sally and Winston load a compact index of local templates when they start. They can use a template another specialist offers while staying in the conversation. Sofia and Amelia can look up templates when needed. The facilitator applies project extensions even when you work entirely in chat.
+
+To inspect the same index, run `uv run "_bmad/scripts/knowledge.py" --template-index --project-root . --root .agents/skills` from a configured project. Use your active skills folders, repeating `--root` in project-first order. The index groups descriptions by module and declared owners. It skips remote libraries. Use `--templates` for a full listing with selection criteria.
+
 When you start with a template, the facilitator uses the installed base template's [module guidance](module-files.md#shared-guidance) before advising. An extension keeps that owner. A custom copy with the same ID or agent name has no such claim.
 
 For authors, `list_templates.py --brief --with-guidance` identifies the relevant modules. With `--resolve`, the owning module’s `module_guidance` arrives automatically alongside the template’s `resolved.guidance`. The facilitator can add `--activate <skill-folder>` on the first listing or resolution to load its settings and private preferences for the conversation. Exact pins, extension order and resource approvals still apply. The facilitator keeps module instructions out of saved pins and documents.

@@ -130,5 +130,13 @@
   {
     "query": "analyze the results of last week's A/B test export in this csv",
     "should_trigger": false
+  },
+  {
+    "query": "John, I need your take on the product decision. I already know what the designer thinks.",
+    "should_trigger": true
+  },
+  {
+    "query": "Sally, take over from John for a moment. Can we test the layout in black and white?",
+    "should_trigger": false
   }
 ]
