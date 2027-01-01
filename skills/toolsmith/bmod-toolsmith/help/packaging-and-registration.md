@@ -33,3 +33,7 @@ When several skills need the same practices from the first recommendation, ship 
 - **Distribution & versioning:** Organize skills cleanly under the repository's `skills/` directory, validate before tagging a release, bump the module version per release, and ship retirement/migration descriptors when breaking changes land. For exact manifest fields and CLI steps, consult `bmad-toolsmith` or the [Module Files Reference](https://docs.bmad-method.org/reference/module-files/).
 
 Use matching versions of BMad core and Toolsmith for installed validation. Verify the release parent, required dependencies, help discovery, roster and template merge in a separate install. A partial install can reveal undeclared settings. Check unused settings with all members present. Test a previous answer and personal override after updating. Keep a nonconforming skill independent if the owner declines renaming it.
+
+## Journeys
+
+A module can offer a way to approach a goal through `journeys/<slug>.toml` beside its record. Use a Journey for choices across skills and templates. Keep direct skill recommendations in Help. Ask Smithy to check the approach against the installed catalog, including missing optional contributors.

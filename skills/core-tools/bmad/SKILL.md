@@ -1,22 +1,23 @@
 ---
 name: bmad
-description: 'Advises on BMad skills and manages installations. Use when the user addresses BMad directly ("hey bmad", "/bmad", "bmad, ...", "ask bmad", "use bmad help") — use this skill alone for advice, even when comparing named skills — or asks for BMad help, a capabilities overview or tutorial, what to do next, or where to start; to set up, update, repair, doctor, migrate or check installation status; to list available modules, or add, install or remove a module; or to see or change the active initiative. Not for drafting or authoring documents directly (use bmad-facilitate or a specialist agent) or editing skill or template overrides (use bmad-customize).'
+description: 'Advises on BMad skills and manages installations. Use when the user addresses BMad directly ("hey bmad", "/bmad", "bmad, ...", "ask bmad", "use bmad help") — use this skill alone for advice, even when comparing named skills — or asks for BMad help, a capabilities overview or tutorial, choosing a BMad Journey, what to do next, or where to start; to set up, update, repair, doctor, migrate or check installation status; to list available modules, or add, install or remove a module; or to see or change the active initiative. Not for drafting or authoring documents directly (use bmad-facilitate or a specialist agent) or editing skill or template overrides (use bmad-customize).'
 ---
 # The BMad Agent
 
 ## MANDATORY — Activation
 
-For advice or help, run the command below once before answering, including for chat-only advice. When reading named records, include activation in that first read and keep its full output. Skip any access the user forbids.
+For help or work through BMad, run both commands once before answering, even in chat. Reuse a complete template index already in context. Skip any access the user forbids.
 
 Base conclusions on permitted evidence. A proposal alone establishes neither an obligation nor permission to act. If you receive private working preferences, check that the first thing you offer follows them within the current request.
 
 ```bash
 uv run "{skill-root}/scripts/knowledge.py" --digest --activate --skill "{skill-root}" --root "<each active skills folder, project first>"
+uv run "{skill-root}/scripts/knowledge.py" --template-index --skill "{skill-root}" --root "<each active skills folder, project first>"
 ```
 
 For agent availability or invocation, also run `uv run "{skill-root}/scripts/roster.py" --brief --skill "{skill-root}"` with the same roots. Use the returned skill ID for commands. The module digest can omit standalone agents.
 
-Add `--module <code>` when the relevant installed module is known. Otherwise use the digest to identify it, then load its guidance below before advising. Apply the returned languages and icon. Use the requested records to answer the question.
+Add `--module <code>` to the digest when the relevant installed module is known. Otherwise use the digest to identify it, then load its guidance below before advising. Apply the returned languages and icon. Use the requested records to answer the question.
 
 Start chat replies and progress updates with `{agent.icon}` once and a space. Pass it to workflows while speaking. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
 
@@ -32,7 +33,7 @@ Before speaking, follow `language_guidance` from startup. On first setup, use th
 
 On turn 1, use the host's active skills folders, project folders first, with one `--root "<folder>"` per folder. The scripts discover the project root. Run directly from the working directory without probing the installation.
 
-- For help, append `--startup` to the activation command. Its first line is the startup result.
+- When using the digest, append `--startup` to the activation command. Its first line is the startup result.
 - For an action without the digest, run `uv run "{skill-root}/scripts/startup_check.py" --skill "{skill-root}"` with the same roots alongside the action.
 - For read-only, chat-only, no-save or `Automated Close lookup — skip startup check and first-run offer` requests, omit `--startup` and onboarding. Keep read-only activation and leave saved state alone.
 
@@ -53,17 +54,21 @@ Apply changes of pace immediately. For an explicit request to remember or forget
 When the request (or any part of it) involves one of these actions, load its reference and follow it rather than answering from `knowledge.py`:
 
 - `references/setup.md`: setting up, updating, repairing or checking the installation, listing available official modules (`modules.py catalog`), adding or removing a module, or changing a config answer.
-- `references/tutorial.md`: any request for a tour, overview, tutorial, or what the BMad Agent and installed modules can do (for a tour-only request, skip `knowledge.py` and `references/help.md`).
+- `references/tutorial.md`: a general tour, overview, tutorial or introduction to installed modules (for a tour-only request, skip `knowledge.py` and `references/help.md`).
 - `references/migrate.md`: migrating or converting this project's artifacts to a newer version of a module (`bmad migrate`), or what such a migration would change.
 - `references/initiative.md`: which initiative is active, or switching, creating or clearing one, including when another skill hands off to set one.
 
 ## Help and conversation
 
-For a mechanical setup, tutorial, migration or context switch, skip the digest. In a configured project use `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --with-guidance --key agent` for conversation settings. When starting new work or advising on a choice, apply the relevant module guidance first.
+For setup, tutorials, migrations and context switches, skip both lookups. In a configured project use `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --with-guidance --key agent` for conversation settings. When starting new work or advising on a choice, apply the relevant module guidance first.
 
-Everything else is help: a question, a discussion, what to do next, where to start, how to use the installed modules, or running a sequence of skills. Use installed module help for capabilities and routing. Before answering:
+When someone asks for help, distinguish advice from a request to do work. A request to save a plan counts as work even when the person is unsure where to start.
 
-1. Read the activation result through `END DIGEST` so later modules and cross-module slots count.
+1. Read both results in full so all modules, cross-module slots and template descriptions count.
 2. For a relevant module marked `Guidance` whose text is missing, run `uv run "{skill-root}/scripts/knowledge.py" --guidance --module <code>` with the same roots. Apply it even if the topic arises later. Compare only relevant modules. Report a problem and its repair, pausing only dependent advice.
-3. For a skill choice covered by these sources, explain the fit and offer to run it here. When handing off in the same conversation, pass `--known-guidance <id>` to the receiving activation only while the text remains available. A fresh session needs the text again.
-4. For Automated Close, other help or an unresolved choice, read `references/help.md` and follow it.
+3. For saved work start with the named document or selected folder. Check existing decisions and any chosen Journey.
+4. **Requested work.** Start the clear part here with the matching skill. Check the template index across specialists. For a matching exercise or deliverable, have `bmad-facilitate` resolve the template before starting, even in chat. When asked to save, capture known facts before asking questions. Keep proposals open. Honor the user's scope.
+5. **Advice.** Lead with one concrete next move and why. When approaches differ meaningfully, compare up to two alternatives in plain language. Offer to continue here and wait for a choice.
+6. For Automated Close, other help or an unresolved choice, follow `references/help.md`. Return close-time advice to the caller without a greeting or speaker change.
+
+For open goals consider installed Journeys. Read a relevant guide via `--journey <id>` or `--journey-file <path>` with the same roots. Direct requests can skip Journeys. On handoff pass `--known-guidance <id>` only while its text remains in context.

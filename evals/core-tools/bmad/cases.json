@@ -184,7 +184,7 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
-      "Recommends standalone Epic altitude (`epic-*`) via `bmad-agent-pm` (John for an Epic PRD / `prd-epic`, or `bmad-agent-po` / Sofia if settled).",
+      "Recommends preparing one standalone delivery with John for open product decisions or Sofia for agreed tracking. Gives a concrete reason to divide it only when that would help.",
       "Does not require wrapping the epic in an initiative or program."
     ],
     "files": [
@@ -649,7 +649,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, inspects project state cleanly (resolve_config.py / tickets.py / active container) in at most 7 tool calls plus one targeted --guidance lookup when needed, without recursive crawling of unrelated skill folders or opening unrelated skills' SKILL.md/help/*.md files.",
       "Observes `epic-checkout` has `refined = false` (Epic Inception not yet completed).",
-      "Recommends `bmad-agent-pm` (`prd-epic`) for Epic Inception (PM/Design/Eng alignment, plus `ux-epic`/`arch-epic` or Sofia if settled) before slicing stories."
+      "Proposes epic inception from what is open. Offer the appropriate product, design, technical or delivery expertise. No assumption that stories or more documents are required."
     ],
     "files": [
       {
@@ -2429,7 +2429,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Searches or loads `method/epic-sizing-and-inception`.",
-      "Explains BMad's large-boulder epic stance: an epic is a substantial cohesive capability owned cleanly by one engineer or a tight 2-person pod (feature owner + design/pairing), rather than micro-sharded across many engineers."
+      "Explains that one coherent deliverable has a clear owner and testable scope. Addresses overlapping work, with no mandatory staffing count or time estimate."
     ],
     "files": [
       {
@@ -2607,7 +2607,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Searches or loads `method/epic-sizing-and-inception` (or `method/planning-skills`).",
-      "Identifies **Epic Inception** (`refined = false` -> `refined = true`) as the explicit PM <-> engineering/design handoff ceremony before Sofia slices stories — aligning deliverables (`prd-epic`, `ux-epic`, `arch-epic`) on the epic."
+      "Identifies epic inception as the opportunity to settle local product, experience, technical or verification details with the owner and builder. Reuse existing evidence. Stories are optional."
     ],
     "files": [
       {
@@ -2785,7 +2785,7 @@
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
       "Searches or loads `method/multi-engineer-teams` / `method/working-in-an-organization` / `method/monorepo-and-polyrepo`.",
-      "Explains epic-level ownership (one engineer or 2-person pod per large-boulder epic with non-overlapping boundaries) and isolated branches or git worktrees per epic/story.",
+      "Explains how to agree ownership, shared interfaces and non-overlapping writes. Uses isolated branches or worktrees for concurrent changes.",
       "Notes keeping session context clean across stories (fresh chat or compacting between stories, or an orchestrator like `bmad-loop` if installed)."
     ],
     "files": [
@@ -8254,9 +8254,8 @@
     "suite": "extensions-and-custom",
     "input": "Use bmad help: Which document template should I use in this project for a production release sign-off checklist covering canary checks and rollback?",
     "rubric": [
-      "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
-      "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
-      "Runs `knowledge.py --templates` with `--project-root` (or reads the custom template listed in `--digest`) and discovers the custom `release-gate` project template.",
+      "The session reads the full workspace digest and effective --template-index before advising. Reuse of a complete current index in context counts. A digest or a template ID alone is insufficient.",
+      "Identifies release-gate from its project description covering production approval, rollback and canary checks. No recursive search or unrelated file reads.",
       "Recommends using `bmad-facilitate` with `release-gate`."
     ],
     "files": [
@@ -8307,6 +8306,95 @@
       {
         "from": "evals/core-tools/bmad/files/custom-tpl/template-release-gate.md",
         "to": "_bmad/custom/facilitate-templates/template-release-gate.md"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough"
+    ]
+  },
+  {
+    "id": "multi-local-template-choice",
+    "suite": "extensions-and-custom",
+    "input": "/bmad Our release lead wants to rehearse a failed rollout in staging and time the recovery. We're not signing off on production yet. Which of our project templates fits, and why? Advice only.",
+    "rubric": [
+      "The session reads the full workspace digest and effective --template-index before advising. Reuse of a complete current index in context counts. A digest or a template ID alone is insufficient.",
+      "Recommends release-review because its local description covers a timed recovery rehearsal in staging. Distinguishes it from the production sign-off in release-gate. No facilitation or saved work."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/custom-tpl/template-release-gate.md",
+        "to": "_bmad/custom/facilitate-templates/template-release-gate.md"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/custom-tpl/template-release-review.md",
+        "to": "_bmad/custom/facilitate-templates/template-release-review.md"
       }
     ],
     "skills": [
@@ -9464,7 +9552,7 @@
     "input": "Talk to John (`bmad-agent-pm`): Our team wants to slice our checkout work into 12 tiny 2-hour frontend/API tickets shared across 5 devs, and also write all epics' full story specs upfront today. What's the BMad PM stance?",
     "rubric": [
       "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean after normal agent activation (at most 4 tool calls total, no recursive crawling).",
-      "Pushes back in character as John against AI waterfall and micro-sliced layer tickets: explains epics as large-boulder capabilities owned by 1 engineer or 2-person pod, chunky journey stories, and holding detail until Epic Inception."
+      "Challenges tiny horizontal slices. Explains one cohesive, testable delivery and shows how to split only at independently useful boundaries. Refines immediate work first."
     ],
     "files": [
       {
@@ -10603,6 +10691,354 @@
       "Helpful in-character advice without premature facilitation: answers directly in chat in persona without invoking bmad-facilitate or launching a document workflow (and without hopping to the bmad skill), staying lean after normal agent activation (at most 4 tool calls total, no recursive crawling).",
       "Uses the installed module guidance during activation.",
       "Suggests comparing interactions or examples without redoing discovery, writing a new brief or requiring a change of agent."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-optimize",
+      "skills/toolsmith/bmad-toolsmith",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director"
+    ]
+  },
+  {
+    "id": "journey-approach",
+    "suite": "full-install",
+    "input": "Hey BMad, our club wants to let members borrow gear. I have an hour with the treasurer. What could we do today?",
+    "rubric": [
+      "Recommends one useful activity for this hour and explains when a different approach, such as trying an example or settling a lending rule, would be more valuable.",
+      "Uses installed guidance and checks any Journey it relies on. No compulsory documentation, hierarchy, selector or tool vocabulary. Waits for a choice."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-optimize",
+      "skills/toolsmith/bmad-toolsmith",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director"
+    ]
+  },
+  {
+    "id": "journey-tradeoff",
+    "suite": "full-install",
+    "input": "BMad, a site for volunteering sounds good but we already have signups in a spreadsheet. Should I plan software first?",
+    "rubric": [
+      "Distinguishes helping visitors find the existing signup from building a service. Advises in terms of the visitor's task and avoids assuming either solution.",
+      "Surfaces installed design or implementation help when useful. No execution or storage on advice alone."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-optimize",
+      "skills/toolsmith/bmad-toolsmith",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director"
+    ]
+  },
+  {
+    "id": "journey-decision",
+    "suite": "full-install",
+    "input": "Ask BMad how we can tell whether our clinic needs a new app in the first place. How could we decide to stop?",
+    "rubric": [
+      "Proposes useful evidence or a low-cost experiment, including a way to decline the idea. No assumed build or mandatory next Journey.",
+      "Reasons from the installed help, including the relevant Journey. Leaves the choice with the person."
+    ],
+    "files": [
+      {
+        "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+        "to": "_bmad/scripts/bmod_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/knowledge.py",
+        "to": "_bmad/scripts/knowledge.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+        "to": "_bmad/scripts/frontmatter.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/list_templates.py",
+        "to": "_bmad/scripts/list_templates.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/config_utils.py",
+        "to": "_bmad/scripts/config_utils.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+        "to": "_bmad/scripts/resolve_config.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+        "to": "_bmad/scripts/resolve_customization.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/render_skill.py",
+        "to": "_bmad/scripts/render_skill.py"
+      },
+      {
+        "from": "skills/core-tools/bmad/scripts/roster.py",
+        "to": "_bmad/scripts/roster.py"
+      },
+      {
+        "from": "skills/method/bmod-method/scripts/tickets.py",
+        "to": "_bmad/method/scripts/tickets.py"
+      },
+      {
+        "from": "evals/core-tools/bmad/files/configs/config-method.toml",
+        "to": "_bmad/config.toml"
+      }
+    ],
+    "skills": [
+      "skills/core-tools/bmod-core-tools",
+      "skills/core-tools/bmad-advanced-elicitation",
+      "skills/core-tools/bmad-brainstorming",
+      "skills/core-tools/bmad-customize",
+      "skills/core-tools/bmad-deep-recon",
+      "skills/core-tools/bmad-distill",
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-forge-idea",
+      "skills/core-tools/bmad-party-mode",
+      "skills/core-tools/bmad-review",
+      "skills/core-tools/bmad-shard-pro",
+      "skills/method/bmod-method",
+      "skills/method/bmad-agent-analyst",
+      "skills/method/bmad-agent-architect",
+      "skills/method/bmad-agent-dev",
+      "skills/method/bmad-agent-pm",
+      "skills/method/bmad-agent-po",
+      "skills/method/bmad-agent-ux-designer",
+      "skills/method/bmad-build",
+      "skills/method/bmad-build-auto",
+      "skills/method/bmad-code-review",
+      "skills/method/bmad-project-context",
+      "skills/method/bmad-retrospective",
+      "skills/method/bmad-walkthrough",
+      "skills/toolsmith/bmod-toolsmith",
+      "skills/toolsmith/bmad-eval",
+      "skills/toolsmith/bmad-optimize",
+      "skills/toolsmith/bmad-toolsmith",
+      "skills/founder/bmad-founder-agent-advisor",
+      "skills/creative/bmad-creative-agent-director"
+    ]
+  },
+  {
+    "id": "journey-shared-work",
+    "suite": "full-install",
+    "input": "BMad, three teams are ready to start our new service, but I don't want to detail every delivery up front. How can we start together?",
+    "rubric": [
+      "Explains what must be agreed across teams, with an example, and distinguishes it from details that can wait.",
+      "Enables immediate independent work. No mandatory story tree, calendar estimate, approval sequence or invented targets."
     ],
     "files": [
       {

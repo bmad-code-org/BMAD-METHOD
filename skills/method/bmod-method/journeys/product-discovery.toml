@@ -1,0 +1,20 @@
+name = "Product Discovery"
+when = "Unsure what to build or whether to invest."
+why = "Test the choice before committing."
+next = ["method/guided-prototyping", "method/quick-build", "method/greenfield"]
+
+[explore]
+suggest = ["bmad-agent-analyst", "bmad-brainstorming", "bmad-forge-idea", "bmad-creative-agent-director"]
+guidance = "Start with the evidence and ideas in hand. Explore alternatives if the shortlist is thin. Include doing nothing when it is a real option."
+
+[investigate]
+suggest = ["bmad-deep-recon", "bmad-distill"]
+guidance = "Research what could change the choice. Distill scattered notes with links to the original evidence and later corrections."
+
+[challenge]
+suggest = ["opportunity", "prfaq", "experiment", "validation-experiment", "bmad-advanced-elicitation"]
+guidance = "Test the assumption most likely to overturn the favorite. For commercial uncertainty, consider willingness to pay."
+
+[decide]
+suggest = ["brief"]
+guidance = "A decision to stop, a short intent or a brief can finish the work. If they want to continue, recommend a next approach based on what is still uncertain. Carry evidence and corrections forward."

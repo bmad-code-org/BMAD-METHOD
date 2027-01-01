@@ -79,6 +79,40 @@ if __name__ == "__main__":
     unittest.main()
 
 
+def test_template_index_is_local_effective_and_separate_from_digest(tmp_path, capsys):
+    root = tmp_path / "skills"
+    record = root / "bmod-demo"
+    coach = root / "coach"
+    write(record / "bmod.toml", f'[bmod]\ncode="demo"\nversion="1.0.0"\nupdate_source="{SOURCE}"\nskills=["coach"]\n')
+    write(coach / "SKILL.md", "---\nname: coach\ndescription: Coach.\n---\n")
+    write(coach / "bmod.toml", f'[skill]\nbmod="bmod-demo"\nsource="{SOURCE}"\n')
+    write(coach / "customize.toml", '[agent]\nname="Coach"\n')
+    library = record / "doc-templates"
+    write(library / "joint.md", template("template", "joint", "agents: [coach, writer]"))
+    write(library / "solo.md", template("template", "solo"))
+    write(library / "offer.md", template("template", "offer", "agents: [coach]"))
+    local = tmp_path / "_bmad/custom/facilitate-templates"
+    write(local / "offer.md", "---\ntemplate: offer\ndescription: Local replacement\n---\nPrivate exercise.")
+    write(
+        local / "joint.md",
+        "---\nextends: joint\noverride: [description]\ndescription: Team workshop\n---\nOther content.",
+    )
+    args = ["--root", str(root), "--project-root", str(tmp_path)]
+
+    assert knowledge.main([*args, "--template-index"]) == 0
+    compact = capsys.readouterr().out.strip()
+    assert "demo · coach, writer\njoint | Team workshop" in compact
+    assert "demo · bmad-facilitate\nsolo | When to use it" in compact
+    assert "custom:project · coach\noffer | Local replacement" in compact
+    assert compact.count("joint |") == compact.count("offer |") == 1
+    assert "Private exercise" not in compact and "Other content" not in compact
+    assert knowledge.main([*args, "--digest", "--activate", "--skill", str(coach)]) == 0
+    activation = capsys.readouterr().out
+    assert "joint" in activation and "Team workshop" not in activation
+    assert knowledge.main([*args, "--template-index", "--skill", str(coach)]) == 0
+    assert compact == capsys.readouterr().out.strip()
+
+
 def test_help_and_execution_use_the_same_libraries_and_owners(tmp_path, capsys):
     import json
 
@@ -180,6 +214,9 @@ def test_search_reports_a_blocked_catalog_and_keeps_other_hits(tmp_path, capsys)
     assert "No documents matched" not in output
     assert knowledge.main([*args, "--templates"]) == 1
     assert str(library) in capsys.readouterr().err
+    assert knowledge.main([*args, "--template-index"]) == 1
+    failed = capsys.readouterr()
+    assert str(library) in failed.err and not failed.out
 
 
 def test_search_identifies_a_rejected_template_and_keeps_its_sibling(tmp_path, capsys):
@@ -204,14 +241,21 @@ def test_search_warns_about_an_unchecked_library_without_fetching_it(tmp_path, c
 
     monkeypatch.setattr(list_templates, "fetch_url", offline)
     remote = "https://example.invalid/team.md"
+    signed = "https://user:pass@private.invalid/team.md?token=sample#secret"
     skill = tmp_path / "skills/bmad-facilitate"
     write(skill / "SKILL.md", "---\nname: bmad-facilitate\ndescription: Coach.\n---\n")
-    write(skill / "customize.toml", f'[workflow]\ntemplate_libraries=["{remote}"]\n')
+    write(skill / "customize.toml", f'[workflow]\ntemplate_libraries=["{remote}", "{signed}"]\n')
     write(skill / "assets/brief.md", template("template", "brief"))
     assert knowledge.main(["--root", str(skill.parent), "--project-root", str(tmp_path), "--search", "brief"]) == 0
     output = capsys.readouterr().out
     assert "[template] `brief`" in output
     assert remote in output and "incomplete" in output
+    assert knowledge.main(["--root", str(skill.parent), "--project-root", str(tmp_path), "--template-index"]) == 0
+    local = capsys.readouterr()
+    assert "brief | When to use it" in local.out and remote in local.err
+    for diagnostic in (output, local.err):
+        assert "private.invalid" in diagnostic
+        assert all(part not in diagnostic for part in ("user:pass", "token=sample", "#secret"))
 
 
 def test_first_root_wins_and_standalone_agent_is_discoverable(tmp_path, capsys):

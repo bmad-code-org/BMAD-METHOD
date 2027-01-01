@@ -56,6 +56,7 @@ A **multi-skill module** adds a sibling record folder named `bmod-<code>` beside
 | --- | --- |
 | `SKILL.md` | Tells anyone who invokes the record directly to run `bmad setup <code>` |
 | `bmod.toml` | Code, version, update source, member list, dependencies, setup questions, and install messages |
+| `journeys/<slug>.toml` | Optional guidance for a goal that benefits from a choice of approaches |
 | `help/routing.toml` | Compact module rules, entry/state routes, and optional cross-module `[[slots]]` for Turn-1 routing |
 | `help/<topic>.md` | Frontmatter-indexed deep topic guides retrieved on demand via `--search` or `--topic` |
 | `customize.toml` (optional) | Named parties shared by the module |
@@ -105,13 +106,15 @@ Put module settings with sensible defaults in `[bmod.config_defaults]` so `bmad 
 
 ## Write the Help
 
-On the first help turn, the `bmad` skill runs its own `knowledge.py --digest --startup`. The command prints startup status followed by the routing digest. Direct lookups and automated handoffs use `--digest` alone. Use `--search`, `--topic` or `--templates` for further detail.
+For Help, `bmad` runs `knowledge.py --digest --activate --skill <agent-folder>` and reads `--template-index` with the same skill roots. It can reuse a complete index already in the conversation. The first interactive lookup adds `--startup` unless the request is read-only. Automated closing advice skips startup. Use `--search`, `--topic` or `--templates` for further detail.
 
 Write enough in the digest for someone to choose a skill without opening the full topic. Keep schema internals and installation steps out of help files.
 
 - **Skill-owned (`[skill.help]` in each `bmod.toml` + optional `<skill>/help/<topic>.md`):** Each skill's `phase`, concise `when`, optional `not_when`, `writes`, and `after`, plus skill-specific deep guides.
 - **Module-owned (`help/routing.toml` + cross-cutting `help/<topic>.md`):** Module `role`, `not_for`, `rules`, decision-first `[[routes]]`, optional cross-module `[[slots]]` and external `[[sources]]`, plus cross-cutting domain topics.
 - **Project custom knowledge:** Plain `.md` guides in `_bmad/custom/knowledge/` (same frontmatter: `title`, `when`, `tags`, `related`) and `[core.knowledge_sources.<id>]` entries in `_bmad/custom/config.toml` or `_bmad/custom/config.user.toml` index alongside shipped help automatically.
+
+Use a [Journey](../reference/module-files.md#journey-files) when a person needs help choosing a path through several capabilities. Keep module rules in routing, the choice of approach in the Journey and instructions for doing the work in the relevant skills. Test both a full installation and one missing an optional contributor.
 
 ## Depend on Other Skills
 

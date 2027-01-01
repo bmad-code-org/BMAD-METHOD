@@ -1,127 +1,100 @@
 [module]
-role = "Plan, build and verify software from an idea, a spec or tracked work."
-not_for = "Creative writing/talks (creative), startup finance (founder), or skill authoring (toolsmith)."
+role = "Plan, build and verify software."
+not_for = "Creative writing, startup finance or skill authoring."
 status_script = 'uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" status'
 docs_url = "https://docs.bmad-method.org/"
 rules = [
-  "Initiatives write to {output_folder}/{active_initiative}/ (else {output_folder}/).",
-  "Consider installed modules and custom templates.",
-  "Stop once intent, checks and review are settled.",
+  "Use selected work or the output root. Reuse existing evidence.",
+  "When planning and experimenting would both fit, explain the trade-off. Honor direct requests.",
 ]
 
 [[routes]]
 kind = "entry"
-when = "Typo, config tweak, or line edit"
-recommend = "Direct edit (no skill)"
+when = "Typo or line edit"
+recommend = "Direct edit"
 why = "Skip skill overhead."
 
 [[routes]]
 kind = "entry"
-when = "Story, feature, bugfix, refactor, debug, test or address PR comments"
+when = "Ready story, change, defect, tests or PR feedback"
 recommend = "bmad-agent-dev"
-alt = ["bmad-agent-po (backlog/)"]
-why = "Quick spec, build, verify, review (auto/orchestrate)."
+why = "Build or diagnose and verify."
 topic = "method/implementation-skills"
 
 [[routes]]
 kind = "entry"
-when = "Refine a selected epic"
-recommend = "bmad-agent-pm (prd-epic)"
-alt = ["bmad-agent-po (settled)"]
-why = "Clarify remaining behavior and checks."
-topic = "method/altitudes"
+when = "Explore before deciding"
+recommend = "bmad-agent-analyst"
+why = "Compare ideas or prototype the uncertainty."
+topic = "method/prototyping"
 
 [[routes]]
 kind = "entry"
-when = "Plan a product or agree on shared outcomes"
+when = "Plan a product or agree on outcomes"
 recommend = "bmad-agent-pm"
-alt = ["bmad-agent-analyst", "bmad-agent-ux-designer (ux-system)", "bmad-agent-po (settled)"]
-why = "Keep one spec at the requested depth. Use prd for an epic map when wanted."
+why = "Set shared rules. Detail immediate work."
 topic = "method/altitudes"
 
 [[routes]]
 kind = "entry"
-when = "Multiple initiatives under one goal (program-*)"
-recommend = "bmad-agent-pm (prd-program) + bmad-agent-architect (arch-enterprise)"
-alt = ["bmad-agent-analyst", "bmad-agent-po"]
-why = "Scale by cross-initiative coupling."
+when = "Coupled initiatives"
+recommend = "prd-program or arch-enterprise"
+why = "Resolve shared choices."
 topic = "method/altitudes"
 
 [[routes]]
 kind = "state"
-when = "Unadopted runs or open contradictions"
+when = "Unadopted work, conflicts, tracking or requested split"
 recommend = "bmad-agent-po"
-why = "Reconciles companions and surfaces conflicts."
+why = "Reconcile, preserve IDs and split on approval."
 topic = "method/ticketing-and-epics"
 
 [[routes]]
 kind = "state"
-when = "User wants separately managed work"
+when = "Unrefined epic"
 recommend = "bmad-agent-po"
-alt = ["bmad-agent-ux-designer (ux-system)", "bmad-agent-architect (arch-spine/enterprise)"]
-why = "Propose a split and preserve existing IDs on approval."
-topic = "method/planning-skills"
-
-[[routes]]
-kind = "state"
-when = "Epic refined: false (Epic Inception)"
-recommend = "bmad-agent-pm (prd-epic)"
-alt = ["bmad-agent-po", "bmad-agent-ux-designer (ux-epic)", "bmad-agent-architect (arch-epic)"]
-why = "Settle what the next builder needs."
+alt = ["prd-epic", "ux-epic", "arch-epic"]
+why = "Sofia for delivery. Start with the specialist for any open decision."
 topic = "method/epic-sizing-and-inception"
 
 [[routes]]
 kind = "state"
-when = "User wants separate stories for a refined epic"
-recommend = "bmad-agent-po"
-why = "Propose independently verifiable stories."
-topic = "method/ticketing-and-epics"
-
-[[routes]]
-kind = "state"
-when = "Refined/ready stories exist"
-recommend = "bmad-agent-dev"
-why = "Build and verify the authorized work."
-topic = "method/implementation-skills"
-
-[[routes]]
-kind = "state"
-when = "Blocked ticket or requirement pivot"
+when = "Blocked or changed scope"
 recommend = "bmad-agent-po (REPLAN)"
-why = "Maps blast radius, routes invalidated PRD/UX/arch updates (John/Sally/Winston), and re-slices unstarted work."
+why = "Check affected work."
 topic = "method/working-in-an-organization"
 
 [[routes]]
 kind = "state"
-when = "All epic stories built, done, or dropped"
+when = "Epic delivered"
 recommend = "bmad-retrospective"
-why = "Improve checks and rules, record a verdict, then Sofia closes the epic."
+why = "Offer learning before closure."
 topic = "method/validation-skills"
 
 [[routes]]
 kind = "intent"
-when = "Review PRs or changes, audit existing code"
+when = "Review changes or code"
 recommend = "bmad-code-review"
-why = "Verify issues and offer fixes."
+why = "Verify issues."
 topic = "method/review-choices"
 
 [[routes]]
 kind = "intent"
-when = "UX-first strategy, brand kit, website, UI audit, or Figma/Stitch/Claude Design"
+when = "UX, branding, public site or UI audit"
 recommend = "bmad-agent-ux-designer"
-why = "Standalone UX templates; feeds Sofia/Amelia when ready."
+why = "Design, then offer a build from approved screens."
 topic = "bmad-agent-ux-designer/ux-designer"
 
 [[routes]]
 kind = "intent"
-when = "Repo docs for agents (AGENTS.md, CONTRIBUTING.md, REVIEW.md)"
+when = "Repo guidance for agents"
 recommend = "bmad-project-context"
-why = "Lean trigger-gated index to repo standards & gates."
+why = "Capture standards."
 topic = "method/preparing-a-repo-for-agents"
 
 [[routes]]
 kind = "intent"
-when = "v6 project (epics.md, sprint-status.yaml) or pre-tickets/"
+when = "v6 or pre-tickets project"
 recommend = "bmad migrate method"
-why = "Upgrades v6 artifacts into v7 ticket tree."
+why = "Upgrade artifacts."
 topic = "method/v6-to-v7"

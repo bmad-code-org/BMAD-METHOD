@@ -14,6 +14,7 @@ Use this page for the exact keys in a module's files. For what a module is and h
 | `bmod.toml` with `[bmod]` | In the `bmod-<code>` record folder | In the skill's folder |
 | `bmod.toml` with `[skill]` + `[skill.help]` | In each member's folder | The same file (`[skill]` empty unless declaring `scripts`) |
 | `help/routing.toml` | In the record folder | In the skill's folder |
+| `journeys/<slug>.toml` | In the record folder | In the skill's folder |
 | `help/<topic>.md` | Record folder (cross-cutting) or skill folder (skill-specific) | In the skill's folder |
 | `SKILL.md` | The record has a stub redirecting to `bmad setup <code>` | The skill's own |
 | `retired.toml`, `migration-<n>.toml` | In the record folder | Beside `bmod.toml` |
@@ -240,6 +241,46 @@ Help has two structured pieces read by the `bmad` skill via `knowledge.py`:
 
 - **`help/routing.toml`**: Module `role`, `not_for`, `rules`, optional `status_script` / `docs_url`, `[[routes]]` (`kind`, `when`, `recommend`, `alt`, `why`, `topic`), optional cross-module `[[slots]]` (`module` naming the target module extended, `when`, `recommend`, `why`), and optional `[[sources]]` (`id`, `when`, `how`, `tags`, `agents`) for external knowledge/tool pointers. Legacy modules shipping only `help/help.md` still fall back cleanly into `--digest` and `--search`.
 - **`help/<topic>.md`**: Deep topic guides (either in `bmod-<code>/help/` for cross-cutting guides or `<skill>/help/` for single-skill guides). Each file begins with YAML frontmatter containing `title`, crisp `when`, `tags`, and optional `related` (`<owner>/<topic>`). Teams and users can add their own frontmatter-indexed `.md` guides under `_bmad/custom/knowledge/`, and `[core.knowledge_sources.<id>]` entries in `_bmad/custom/config.toml` / `config.user.toml`. See [Write the Help](../toolsmith/modules.md#write-the-help).
+
+Use `knowledge.py --template-index` with the same skill roots as `--digest` for a compact list of usable local templates and their declared owners. Check any discovery warnings before relying on the list. Use `--templates` for full descriptions and selection criteria. Confirm shared template outputs with the selected specialist’s libraries.
+
+## Journey files
+
+A [Journey](../start/journeys.md) helps someone choose an approach. Put one UTF-8 TOML file per guide under `journeys/` beside the module record. Its ID combines the module code and filename. For example, `studio` can provide `studio/rehearsal` in `journeys/rehearsal.toml`.
+
+```toml
+name = "Rehearse a Talk"
+when = "The audience needs to understand a complex choice."
+why = "Learn which example makes the difference."
+next = ["studio/recording"]
+
+[prepare]
+suggest = ["speaking-notes", "studio-coach:PRACTICE"]
+guidance = "Start with the speaker's existing notes and a real audience question."
+
+[try]
+guidance = "Rehearse the opening aloud. Ask a listener to describe the choice."
+```
+
+- `name`, `when` and `why` are required single lines. Keep them short enough to compare at a glance. Optional `next` lists related Journey IDs. BMad offers installed matches when the outcome warrants it.
+- Add at least one phase table, in the order you suggest. Use lowercase letters, digits and single hyphens for filenames and phase names. Each phase needs `guidance`, `suggest` or both.
+- `suggest` lists installed skill IDs, `skill:CAPABILITY` menu codes or document template IDs. Only whole-skill suggestions include the skill’s `writes` hint. A template uses `bmad-facilitate` and can have zero, one or several specialists. Use `guidance` for choices within a skill, such as review effort, and for when to skip a phase.
+- The guide supplies suggestions. Keep prompts, detailed procedures and decisions in the skills, templates and work they belong to. Keep status in the existing work records.
+
+A team can add `_bmad/custom/journeys/studio/rehearsal.toml`. The same ID replaces the entire module guide. Workspace guides load before project guides. A different ID adds another choice. A malformed replacement reports a problem and withholds that ID until fixed. A change to a guide leaves previously saved copies intact.
+
+Inspect a guide from a configured project. Repeat `--root` for other skill folders in precedence order. Substitute your own ID and path.
+
+```bash
+uv run _bmad/scripts/knowledge.py --root .agents/skills --journeys
+uv run _bmad/scripts/knowledge.py --root .agents/skills --journey studio/rehearsal
+uv run _bmad/scripts/knowledge.py --root .agents/skills --journey studio/rehearsal --source
+uv run _bmad/scripts/knowledge.py --root .agents/skills --journey-file ./talk/journey.toml
+```
+
+The detail view resolves current skill and template availability, agent names and menu descriptions. If an agent name, menu description or target skill has the wrong type, the affected suggestion appears as unavailable. Check the agent customization or use another suggestion. The `--source` option prints the selected TOML for copying without expanding anyone's private settings. None of these lookups start a skill or change the project.
+
+Only a saved copy can include `confirmed_outcome`. Once the person confirms completion, put one nonempty line such as `confirmed_outcome = "Keep the shorter opening."` before the first phase. The `--journey-file` result includes that decision alongside the original phases and available follow-ons.
 
 ## Validate
 

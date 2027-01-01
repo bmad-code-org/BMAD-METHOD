@@ -1,0 +1,23 @@
+name = "Greenfield"
+when = "New product with shared decisions."
+why = "Let teams start while later scope stays open."
+
+[analysis]
+suggest = ["brief", "bmad-brainstorming", "bmad-deep-recon", "bmad-project-context"]
+guidance = "Reuse existing intent. Offer to capture known standards or link existing guidance once. For a single clear change, consider a direct build."
+
+[plan]
+suggest = ["prd", "ux-system", "arch-spine", "bmad-agent-po:TICKETS"]
+guidance = "For several deliveries, settle the outcome, constraints and interfaces needed across them. Offer a PRD with an epic map for independent value or ownership. Product, UX or architecture can lead. A single delivery can start at inception."
+
+[inception]
+suggest = ["prd-epic", "ux-epic", "arch-epic", "solution-design", "bmad-agent-po:SPEC", "bmad-agent-po:REFINE"]
+guidance = "For each epic entering delivery, inherit shared decisions. Turn local behavior, design, technical choices and acceptance examples into a buildable spec. Keep it whole or offer separately verifiable stories. Detail other epics when they start."
+
+[deliver]
+suggest = ["agent-readiness", "bmad-agent-dev:BUILD", "bmad-code-review"]
+guidance = "Check readiness if the repo is uncertain. For new setup, demonstrate a working check. Build and verify the agreed spec or each ready story. Independent deliveries can proceed in parallel."
+
+[learn]
+suggest = ["bmad-agent-po:VALIDATE", "bmad-retrospective"]
+guidance = "Check the integrated result with its owner. Offer a retrospective once per epic before closure. Carry lessons to the next inception and any affected parallel work."

@@ -1,5 +1,9 @@
 [
   {
+    "query": "Hey BMad, help me make a plan for the volunteers who pick up customer orders. Save the parts I already know, I’m unsure about late arrivals.",
+    "should_trigger": true
+  },
+  {
     "query": "what should I do next in this BMad project?",
     "should_trigger": true
   },
@@ -65,6 +69,22 @@
   },
   {
     "query": "Please translate the German paragraph in my README into Portuguese.",
+    "should_trigger": false
+  },
+  {
+    "query": "Which BMad Journey could help me decide if this is worth building?",
+    "should_trigger": true
+  },
+  {
+    "query": "What ways to get started has our team added to BMad? Show me the installed Journeys.",
+    "should_trigger": true
+  },
+  {
+    "query": "Map the customer journey from signup through the second visit in our product.",
+    "should_trigger": false
+  },
+  {
+    "query": "Rename the Journey column to Destination in this table.",
     "should_trigger": false
   }
 ]

@@ -40,6 +40,10 @@ In `bmod-<code>/`:
 
 In each member folder: `bmod.toml` from `shapes/module/assets/member-bmod-template.toml` with `bmod = "bmod-<code>"`, `source` matching the record's `update_source`, `[skill.help]` (`phase`, `when`, optional `not_when`, `writes`, `after`), and its own `required_skills`, `recommended_skills`, and `scripts` (paths under `scripts/` installed into `_bmad/<code>/scripts/`).
 
+## Optional Journeys
+
+For an approach a person might choose, add `journeys/<slug>.toml` beside the module record. Use lowercase words joined by hyphens. Write short top-level strings `name`, `when`, `why` and optional `next = ["module/slug"]`. Add phase tables like `[try]` in suggested order with `suggest = ["skill", "agent:CODE", "template-id"]`, `guidance` or both. Keep execution in the referenced skills. Check `knowledge.py --journeys` and `--journey <module/slug>` against the installation, including a missing optional choice.
+
 ## Shared rules
 
 - **Code & source:** `code` is the config namespace and `bmad setup <code>` name — short, lowercase, unused. `update_source` is where `npx skills add` fetches the module (`github:<owner>/<repo>` or `github:<owner>/<repo>/<path>`); point GitHub sources at the parent containing the installable folders. Verify the path against the pushed layout. Confirm the channel and actual source for URL or plugin installs.
@@ -63,6 +67,8 @@ When migrating a record’s `roster.toml`, convert all its characters and groups
 
 If the original skill still has a `roster.toml`, migrate it first or move it intact to the new record.
 
-Before a second skill joins, build `bmod-<code>/`: keep `code`, `version`, `update_source`, dependencies, `[bmod.config_defaults]`, and `[[bmod.config_questions]]` from `[bmod]` so installed answers still resolve; move `help/`, `doc-templates/`, and `migration-<n>.toml` into `bmod-<code>/`; rewrite the original skill's `bmod.toml` from `shapes/module/assets/member-bmod-template.toml`.
+Before a second skill joins, create `bmod-<code>/`. Keep `code`, `version`, `update_source`, dependencies, `[bmod.config_defaults]` and `[[bmod.config_questions]]` so installed answers still resolve.
+
+Move `help/`, `doc-templates/`, `journeys/` and `migration-<n>.toml` into that folder. Rewrite the original skill’s `bmod.toml` from `shapes/module/assets/member-bmod-template.toml`.
 
 Write filled templates directly into `{target}`, keeping `{if-...}...{/if-...}` blocks only when applicable, stripping conditional markers, keeping `{project-root}` literal, and leaving runtime placeholders untouched.

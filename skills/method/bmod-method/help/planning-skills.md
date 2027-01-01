@@ -1,6 +1,6 @@
 ---
 title: "Planning Skills in Detail"
-when: "Sofia, John, Sally, Winston roles, Capabilities Matrix, EARS, trace"
+when: "Who can help with product, UX, architecture or delivery, trace"
 tags: [planning, sofia, john, sally, winston, prd, ux, architecture, slicing, epic-inception, capabilities-matrix, ears, asd-ste100, trace]
 related: [method/altitudes, method/ticketing-and-epics, method/epic-sizing-and-inception, bmad-agent-ux-designer/ux-designer, bmad-agent-architect/architect, bmad-agent-pm/pm]
 ---
@@ -15,15 +15,11 @@ Your preferred way of working can shape where you start and when you review deci
 
 ## Sofia — Product Owner (`bmad-agent-po`)
 
-Sofia owns the **Minimal Altitude SOT** (`program-*.md`, `initiative-*.md`, `epic-*.md`), slicing, Epic Inception orchestration, Refined Story authoring, and board management (`method/ticketing-and-epics`).
-
-- **Reconciles & arbitrates:** Distills upstream inputs into atomic EARS requirements (`E0X-REQ-xx` / `REQ-NN`), `CAP-N` capabilities, and `INV-N` invariants, preserving upstream IDs verbatim and adopting `companions:` in one pass (legacy `R<n>`/`FR` trees stay readable).
-- **Verbatim maps & closed-loop OKRs:** Adopts `prd-program`, `prd`, and `prd-epic` Capabilities Matrix and Epic maps verbatim; on non-PRD inputs lacking a success measure, asks how production will measure success and maps every `OKR-N` to an owning epic and story measurement requirement or flags unmapped gaps.
-- **Writes:** `<type>-<slug>.md` (dedicated initiative, epic, and chunky EARS story templates; legacy `ticket_template` overrides still work), `.memlog.md`, `tickets/tickets.toml`, nested containers, `story-<slug>.md`, and `{output_folder}/backlog/`.
+Sofia helps prepare a delivery, track it and reconcile changes. She can keep a spec whole, work from an existing board or organize a split when agreed. Preserve approved maps and IDs. A capability list alone decides neither ticket structure nor the number of stories.
 
 ## John — Product Manager (`bmad-agent-pm`)
 
-John coaches product contracts (`prd-program`, `prd`, `prd-epic`, `srs`, `pitch`, `launch`, `prototype-plan`, `charter`, `experiment`) by blast radius and stakes (`bmad-agent-pm/pm`). Skip for single bounded stories (`bmad-agent-dev`) or light pre-commitment briefs (Mary `brief` → Sofia).
+John coaches product contracts (`prd-program`, `prd`, `prd-epic`, `srs`, `pitch`, `launch`, `prototype-plan`, `charter`, `experiment`) by blast radius and stakes (`bmad-agent-pm/pm`). A brief or clear request can go straight to Amelia for one change.
 
 ## Sally — UX Designer (`bmad-agent-ux-designer`)
 

@@ -19,10 +19,8 @@ Prototypes prove feasibility, expose unknowns, and test user value cheaply befor
 | Key screens and flows before code | Sally (`ux-quick` or `ux-system`) | Produces `DESIGN.md`, `EXPERIENCE.md`, and HTML mockups. |
 | Technical unknown from docs/code/history | `bmad-deep-recon` | Answers feasibility questions via research instead of code. |
 
-## After the prototype: decide explicitly
+## Learning from a prototype
 
-Never let a throwaway prototype accidentally become production code with no spec:
+Try the uncertain part with realistic, safe data. Compare distinct interactions for the same task. For a rule or state change, make the before and after visible and try a counterexample. Give the person a way to try it and decide.
 
-- **Throw away (default for enterprise/non-engineer prototypes):** Capture what worked, surprised you, and failed; hand those notes to Sofia (`initiative-*` or `epic-*`) or Mary (`brief`/`prfaq`) and build cleanly.
-- **Keep it:** Treat as brownfield (`method/greenfield-vs-brownfield`): run `bmad-project-context`, have Sofia write the container SOT, and have Winston ratify existing decisions before slicing remaining work.
-- **Drop:** Stop; the prototype did its job cheaply.
+They can iterate, stop or carry the findings into a real build. Retain their decisions, what changed and what still needs proof. A prototype may be disposable. If they want to keep code, assess the gaps against the intended use and verify it before treating it as ready.

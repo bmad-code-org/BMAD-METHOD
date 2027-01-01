@@ -1,0 +1,15 @@
+name = "Design First"
+when = "The interaction should shape the product."
+why = "Settle the experience before deciding scope."
+
+[understand]
+suggest = ["trigger-map", "ux-audit"]
+guidance = "Start with a real task and any existing screens, observations or design standards. Name the moment where the person needs a different experience."
+
+[design]
+suggest = ["design-direction", "ux-quick", "ux-system", "ux-epic"]
+guidance = "Use the smallest design that makes the decision visible. Compare alternatives on the same task. Include the relevant failure state and recovery. Preserve the person's choices and any evidence still missing."
+
+[handoff]
+suggest = ["prd", "bmad-agent-dev:BUILD"]
+guidance = "Offer a direct handoff for an agreed interaction. Bring in product planning only for unresolved scope or shared rules. An exploration can end with the design."

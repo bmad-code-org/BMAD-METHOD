@@ -1,0 +1,15 @@
+name = "Brownfield Enhancement"
+when = "Change spans existing behavior or interfaces."
+why = "Find what to preserve before editing."
+
+[trace]
+suggest = ["bmad-walkthrough", "bmad-deep-recon", "agent-readiness"]
+guidance = "Follow the affected path through current code, tests and repo guidance. Identify callers and a concrete example of what must keep working. Check readiness only if project gaps threaten delivery."
+
+[plan]
+suggest = ["prd", "solution-design", "ux-epic", "migration-plan", "bmad-agent-po:TICKETS"]
+guidance = "Describe the change against the baseline. Resolve compatibility, rollout or shared decisions where needed. Keep local details with each delivery. Offer a split only for independent outcomes or owners."
+
+[deliver]
+suggest = ["bmad-agent-dev:BUILD", "bmad-code-review", "bmad-retrospective"]
+guidance = "Verify the changed and preserved paths. Revisit dependent work if the change invalidated a shared assumption. Offer a retrospective for each completed epic."

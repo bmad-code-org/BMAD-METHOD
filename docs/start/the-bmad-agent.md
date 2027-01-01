@@ -41,11 +41,13 @@ Hey BMad, customize Amelia (bmad-agent-dev) to always check our API compatibilit
 
 Ask the BMad Agent anything about how BMad works, which agent or skill fits your situation, or what order to run things in. It reads the help of every BMad module installed in your project and checks your current project folder and active initiative so it can tell you the clearest next step and explain why.
 
+When several approaches fit, ask for a [Journey](./journeys.md). Describe what you want to accomplish in this session and any work you already have. You can also start with a specific skill.
+
 Because it sees your whole working setup, it can also coach you on how to combine BMad skills with any non-BMad skills or tools you already use in your coding tool (such as `grill-me`, framework skills, MCP integrations, or custom team prompts) so you get one cohesive workflow rather than competing instructions — and [Toolsmith](../toolsmith/toolsmith.md) can even optimize, evaluate, or make third-party skills customizable for you.
 
 ### Run, Route, and Customize Skills for You
 
-When you already know your goal and do not want to remember individual skill names, ask the BMad Agent to handle it. If one skill is the clear next move, it tells you whether to start a fresh chat or runs it for you on request. If your task takes a short sequence of skills, it walks through them one at a time and checks each result with you before moving on.
+When you already know your goal and do not want to remember individual skill names, ask the BMad Agent to handle it. For example, ask for a first draft and bring the facts you have. BMad can start it here and ask about decisions that change the result. Ask for advice alone to compare options before starting. If your task takes a short sequence of skills, it walks through them one at a time and checks each result with you before moving on.
 
 That includes customization: instead of hunting for configuration files or remembering `bmad-customize`, you can tell the BMad Agent in plain English how you want a skill, agent, or facilitation template to behave, and it routes straight to `bmad-customize` to apply and verify the change. See [Customize BMad](../customize/customize-bmad.md).
 

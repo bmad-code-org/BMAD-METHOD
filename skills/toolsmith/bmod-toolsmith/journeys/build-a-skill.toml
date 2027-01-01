@@ -1,0 +1,15 @@
+name = "Build a Skill"
+when = "Repeatable help from an agent."
+why = "Capture the practice and test real requests."
+
+[discover]
+suggest = ["bmad-deep-recon", "bmad-distill"]
+guidance = "For unclear intent, compare a successful example with a case the skill should leave alone. A deterministic task outside the agent may need only a utility. Take a clear request straight to Toolsmith."
+
+[build]
+suggest = ["bmad-toolsmith"]
+guidance = "Bring existing examples, constraints and the decision the next person needs to make."
+
+[verify]
+suggest = ["bmad-eval", "bmad-optimize"]
+guidance = "Compare realistic requests and near misses in the intended installation. Improve from observed behavior. Publishing is a separate choice."
