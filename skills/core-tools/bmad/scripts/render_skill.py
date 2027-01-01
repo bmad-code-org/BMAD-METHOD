@@ -759,6 +759,7 @@ def render(
     project_root: Path,
     skill_dir: Path,
     *,
+    start: Path | None = None,
     overrides: Path | None = None,
     assignments: list[str] | None = None,
     skill_roots: tuple[Path, ...] = (),
@@ -771,7 +772,7 @@ def render(
         raise RenderError(f"project root does not contain _bmad/: {project_root}")
 
     sources = _load_sources(skill_dir)
-    roots = (project_root,) if not include_workspace else (find_bmad_roots(project_root) or (project_root,))
+    roots = find_bmad_roots(start or project_root, include_workspace=include_workspace) or (project_root,)
     effective_root = roots[-1]
     discovered = tuple(discover_default_skill_roots(roots)) if not skill_roots else ()
     effective_skill_roots = tuple(
@@ -779,7 +780,7 @@ def render(
     )
     language_sources = {}
     central_layers = central_config_layers_for_roots(
-        roots, require_project=True, skill_roots=effective_skill_roots, language_sources=language_sources
+        roots, require_project=True, skill_roots=effective_skill_roots, language_sources=language_sources, start=start
     )
     central = apply_worktree_path_fallbacks(merge_layers(central_layers), effective_root)
     has_customization = bool(overrides is not None or assignments) or (skill_dir / "customize.toml").is_file()
@@ -1045,12 +1046,14 @@ def main() -> int:
                 )
         include_workspace = not args.no_workspace
         project_root = _resolve_project_root(args.project_root, include_workspace=include_workspace)
+        start = project_root if args.project_root else Path.cwd()
         roots = tuple(args.root)
         skill_dir = _resolve_skill_dir(args.skill, project_root, roots)
         report_owed_setup(skill_dir.resolve(), project_root.resolve(), roots)
         entry = render(
             project_root,
             skill_dir,
+            start=start,
             overrides=args.overrides,
             assignments=args.assignments,
             skill_roots=roots,
@@ -1072,7 +1075,7 @@ def main() -> int:
             workflow = entry.documents["workflow.md"]
         else:
             workflow = entry.read_text(encoding="utf-8")
-        projects = (find_bmad_roots(project_root) if include_workspace else ()) or (project_root,)
+        projects = find_bmad_roots(start, include_workspace=include_workspace) or (project_root,)
         guidance = activation_guidance(skill_dir, projects, roots, args.known_guidance)
         workflow = _conversation(workflow, guidance, entry)
     except (ConfigError, RenderError, OSError, UnicodeError, ValueError) as error:

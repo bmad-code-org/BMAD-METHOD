@@ -1,0 +1,15 @@
+name = "Quick Build"
+when = "One bounded request, design or ticket."
+why = "Reach a verified change directly."
+
+[clarify]
+suggest = ["bmad-deep-recon", "bmad-distill", "brief"]
+guidance = "Skip when clear. Investigate only a gap that affects the change. An intent.md with the change, a check and links can be the whole handoff. Stop there if asked."
+
+[build]
+suggest = ["bmad-agent-dev:BUILD"]
+guidance = "Reuse the current spec, issue, design or intent. Fill only missing behavior or verification details. A quick spec can stay with the builder. Verify the requested change against the actual example."
+
+[review]
+suggest = ["bmad-code-review"]
+guidance = "Offer independent review when useful, at high effort if agreed. Opening a PR requires separate permission."

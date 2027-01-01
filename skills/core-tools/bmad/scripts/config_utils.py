@@ -752,8 +752,26 @@ def resolve_worktree_path_fallback(raw: str, project_root: Path) -> Path | None:
     counterpart = _worktree_counterpart_root(resolved_root)
     if counterpart is None:
         return None
-    fallback = Path(os.path.normpath(str(counterpart / rel)))
+    fallback = _safe_resolve(counterpart / rel)
+    if fallback is None:
+        return None
     return fallback if _safe_exists(fallback) else None
+
+
+def _output_setting(raw: str) -> str:
+    """Keep ordinary relative paths portable in config and rendered instructions."""
+    value = raw.strip()
+    return expand_config_path(value) if value.startswith("~") else value
+
+
+def resolve_output_folder(raw: str, project_root: Path) -> tuple[Path, bool]:
+    """Return the output path and whether setup must leave a main-checkout fallback alone."""
+    value = _output_setting(raw)
+    fallback = resolve_worktree_path_fallback(value, project_root)
+    if fallback is not None:
+        return fallback, True
+    # Keep '..' until filesystem resolution so a preceding link is followed first.
+    return project_root / value.replace("{project-root}", project_root.as_posix()), False
 
 
 def apply_worktree_path_fallbacks(value: Any, project_root: Path) -> Any:
@@ -1294,6 +1312,8 @@ def _anchor_layer_paths(
             return out
         if isinstance(node, list):
             return [_walk(item, path_parts, is_path=is_path) for item in node]
+        if path_parts == ("core", "output_folder") and isinstance(node, str) and node.strip():
+            return resolve_output_folder(node, resolved_root)[0].resolve().as_posix()
         if isinstance(node, str) and (is_path or "{project-root}" in node):
             return _anchor_single_path(node, resolved_root)
         return node
@@ -1416,11 +1436,41 @@ def language_report(config: dict, sources: dict) -> dict:
     }
 
 
-def activation_config(roots: tuple[Path, ...], skill_roots: tuple[Path, ...], extra: Iterable[str] = ()) -> dict:
+def drop_inherited_selection(layer: dict) -> None:
+    """A new checkout can reuse personal preferences, never the source checkout's current assignment."""
+    core = layer.get("core")
+    if isinstance(core, dict):
+        core.pop("active_initiative", None)
+
+
+def active_work_path(folder: Path, name: str, *, allow_root: bool = False) -> Path:
+    """Resolve a portable selection without redirecting it through links, even to nearby work."""
+    if allow_root and name == ".":
+        return folder.resolve()
+    if (
+        not isinstance(name, str)
+        or not name.isprintable()
+        or ":" in name
+        or "\\" in name
+        or any(part.strip() != part or part in {"", ".", ".."} for part in name.split("/"))
+    ):
+        raise ConfigError("Choose a relative path inside the output folder.")
+    path = folder.resolve() / name
+    try:
+        if path.resolve() != path:
+            raise ConfigError("The selection is a link or outside the output folder.")
+    except RuntimeError as error:
+        raise ConfigError("The selection contains a link loop.") from error
+    return path
+
+
+def activation_config(
+    roots: tuple[Path, ...], skill_roots: tuple[Path, ...], extra: Iterable[str] = (), *, start: Path | None = None
+) -> dict:
     """Only the settings needed to start a conversation, using the normal project precedence."""
     sources = {}
     layers = central_config_layers_for_roots(
-        roots, require_project=False, skill_roots=skill_roots or None, language_sources=sources
+        roots, require_project=False, skill_roots=skill_roots or None, language_sources=sources, start=start
     )
     merged = merge_layers(layers)
     context = {"languages": language_report(merged, sources)}
@@ -1485,6 +1535,7 @@ def _check_core_preferences(core: dict, path: Path, errors: list, warnings: list
 def central_config_layers_for_roots(
     project_roots: Iterable[Path],
     *,
+    start: Path | None = None,
     require_project: bool = True,
     skill_roots: Iterable[Path] | None = None,
     include_module_defaults: bool = True,
@@ -1503,36 +1554,68 @@ def central_config_layers_for_roots(
         defaults_layer = load_module_defaults(skill_roots, project_roots=roots)
         if defaults_layer:
             layers.append(defaults_layer)
-    anchor_outer = len(roots) > 1
     inner_root = roots[-1] if roots else None
-    effective_merged: dict[str, Any] = merge_layers(layers) if (anchor_outer and layers) else {}
+    effective = merge_layers(layers) if len(roots) > 1 else {}
+    cores = []
+
+    def append(root, layer):
+        nonlocal effective
+        core = layer.get("core")
+        if isinstance(core, dict) and isinstance(core.get("output_folder"), str):
+            core["output_folder"] = _output_setting(core["output_folder"])
+        if len(roots) > 1:
+            if root != inner_root:
+                layer = _anchor_layer_paths(layer, root, prior_merged=effective)
+            effective = merge_layers((effective, layer))
+        layers.append(layer)
+        if isinstance(layer.get("core"), dict):
+            cores.append((root, layer["core"]))
+
     for root in roots:
         bmad_dir = root / "_bmad"
         for path in (bmad_dir / "config.toml", bmad_dir / "custom" / "config.toml"):
             layer = load_toml(path, required=require_project and root == inner_root and path.parent == bmad_dir)
             _filter_core_preferences(layer, path, language_sources)
-            if anchor_outer:
-                resolved_layer = (
-                    _anchor_layer_paths(layer, root, prior_merged=effective_merged) if root != inner_root else layer
-                )
-                effective_merged = merge_layers((effective_merged, resolved_layer))
-                layers.append(resolved_layer)
-            else:
-                layers.append(layer)
+            append(root, layer)
     for root in roots:
         path, fallback = _resolve_personal_custom_file(root, "config.user.toml")
         layer = {}
         if path is not None:
             layer = load_cross_boundary_toml(path) if fallback else load_toml(path)
+            if fallback:
+                drop_inherited_selection(layer)
             _filter_core_preferences(layer, path, language_sources)
-        if anchor_outer:
-            resolved_layer = (
-                _anchor_layer_paths(layer, root, prior_merged=effective_merged) if root != inner_root else layer
-            )
-            effective_merged = merge_layers((effective_merged, resolved_layer))
-            layers.append(resolved_layer)
-        else:
-            layers.append(layer)
+        append(root, layer)
+
+    def output(root):
+        value = next(
+            (
+                c["output_folder"]
+                for r, c in reversed(cores)
+                if (root == inner_root or r == root) and "output_folder" in c
+            ),
+            None,
+        )
+        if isinstance(value, str) and value.strip():
+            return resolve_output_folder(value, root)[0].resolve()
+        return None
+
+    selections = [(root, core) for root, core in cores if "active_initiative" in core]
+    if selections:
+        # A checkout without local setup can discover a different checkout's installation.
+        checkout = find_worktree_boundary(start or inner_root)
+        if (
+            start is None
+            and not checkout
+            and (caller := find_worktree_boundary())
+            and find_project_root() == inner_root
+        ):
+            checkout = caller
+        for root, core in selections:
+            if (checkout and not root.is_relative_to(checkout)) or (
+                root != inner_root and output(root) != output(inner_root)
+            ):
+                del core["active_initiative"]
     return tuple(layers)
 
 
@@ -2887,6 +2970,8 @@ def expand_config_path(raw: str, *, project_root: Path | None = None) -> str:
     candidate = Path(expanded)
     if not candidate.is_absolute() and project_root is not None:
         candidate = project_root / candidate
+    if candidate.is_absolute() and ".." in candidate.parts:
+        return candidate.resolve().as_posix()
     return Path(os.path.normpath(str(candidate))).as_posix()
 
 

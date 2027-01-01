@@ -1,0 +1,4 @@
+status = "accepted"
+
+[requirements]
+privacy = "Use fictitious customer details in demonstrations."

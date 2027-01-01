@@ -178,6 +178,7 @@ from config_utils import (
     ConfigError,
     _anchor_layer_paths,
     config_lock,
+    drop_inherited_selection,
     find_git_repo_root,
     find_linked_workspace_root,
     find_local_bmad_root,
@@ -188,7 +189,7 @@ from config_utils import (
     load_cross_boundary_toml,
     project_language_report,
     require_private_config,
-    resolve_worktree_path_fallback,
+    resolve_output_folder,
     staging_path,
     workspace_link_diagnostics,
     worktree_fallback_custom_file_path,
@@ -1048,6 +1049,7 @@ def load_seed_user_config(project_root: Path) -> tuple[str | None, dict]:
         raise ConfigError(f"cannot parse worktree user config seed {seed}: {error}") from error
     if not isinstance(parsed, dict):
         raise ConfigError(f"worktree user config seed did not parse to a table: {seed}")
+    drop_inherited_selection(parsed)
     return raw, parsed
 
 
@@ -3045,15 +3047,8 @@ def _output_folder_details(config_text: str, project_root: Path) -> tuple[Path, 
         if isinstance(value, str):
             folder = value
             is_external = layer_external
-    folder = folder or "_bmad-output"
-    root = project_root.resolve()
-    if is_external:
-        candidate = Path(folder)
-        return (candidate if candidate.is_absolute() else (root / candidate)), True
-    fallback = resolve_worktree_path_fallback(folder, root)
-    if fallback is not None:
-        return fallback, True
-    return root / folder.replace("{project-root}", root.as_posix()), False
+    path, fallback = resolve_output_folder(folder.strip() or "_bmad-output", project_root.resolve())
+    return path, is_external or fallback
 
 
 def output_folder(config_text: str, project_root: Path) -> Path:

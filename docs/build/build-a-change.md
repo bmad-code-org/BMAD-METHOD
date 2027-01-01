@@ -63,7 +63,7 @@ In `auto` mode, an ungrounded or ambiguous prompt with no ticket or spec halts c
 
 ### 4. Draft a Quick Spec (Interactive Only)
 
-When `references/spec.md` runs, Amelia never edits source or test files until you explicitly tell her to build:
+Amelia searches and drafts in the folder you name for this change. If you omit it, she uses the active folder or, if none is selected, the project output folder. She waits for your approval before editing source or tests.
 
 1. **Scope check & bug repro:** If recon shows the work needs deeper discovery, multi-story slicing, UX/design, architecture, or stress-testing first, she says so plainly and lets you choose between a fresh chat with a fitting installed specialist skill or scoping a single bounded slice with her. When speccing a reported bug, she confirms how it manifests and checks reproduction on `HEAD` at the closest real path first (stopping with observed evidence if expected behavior already holds, or asking whether to gather details, spec from indirect evidence, or stop when locally unreproducible).
 2. **Code-grounded clarification:** If no material decisions are open, she skips questions and writes a brief spec straight away; otherwise she asks only unblocked frontier decisions as a short numbered list with code-informed defaults, probing relevant boundary/failure classes and flagging any conflict with existing ADRs or reusable helpers.
@@ -98,7 +98,7 @@ For an independent check, give [`bmad-code-review`](review-a-change.md) the resu
 
 ### 6. Result File, Commit, and Inspect
 
-Whenever building against a ticket, `spec-*.md`, or user intent file, Amelia writes a compact `<slug>-result.md` file (beside tickets or specs inside `{initiative_folder}/`, or under `{initiative_folder}/` for repo docs outside the output folder and remote inputs; resuming an existing `*-plan.md` updates that file cleanly):
+Amelia uses the result path attached to a BMad ticket. For a spec or intent file anywhere under `{output_folder}/`, she writes `<slug>-result.md` beside that file, even when another initiative is active. She resumes an existing plan or result in place. For outside files and remote inputs, results go in `{initiative_folder}/`.
 
 - **Frontmatter:** `title`, `ticket`, optional `source` (when unticketed), `status: built` (or `blocked` with `blocked_reason`), `interactive`, `review`, optional `review_model` (whenever a subagent reviewer target is used), and `baseline_revision`
 - **`## Verification & AC Proof`:** `| ID | Implementation (file:line) | Executed Test / Command | Observed Result |` citing every traced ID verbatim with post-edit evidence (marking unrun slow/external suites `NOT VERIFIED`)
@@ -123,7 +123,7 @@ To add dedicated API, E2E, or broader test suites after implementation, see [Tes
 
 Amelia fixes defects in the requested change, including older bugs that prevent it from meeting a requirement. A clean review needs no findings. If coding or review reveals a separate, verified problem, she shares the evidence and impact at closeout.
 
-In an interactive run, choose whether to include the fix now, defer it or leave it alone. Amelia verifies and reviews an approved fix, updates the results and follows the same commit setting. In `auto`, she reports the issue in the reply and any result file and continues without waiting. She writes to `{initiative_folder}/deferred-work.md` only when asked to defer, skipping existing entries for the same problem. The parent handles this once across workers.
+In an interactive run, choose whether to include the fix now, defer it or leave it alone. Amelia verifies and reviews an approved fix, updates the results and follows the same commit setting. In `auto`, she reports the issue in the reply and any result file and continues without waiting. Only on request, she records deferrals in `deferred-work.md` in the named work folder, falling back to `{initiative_folder}/` if needed. She skips duplicates. The parent handles this once across workers.
 
 ## When to Plan First
 

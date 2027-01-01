@@ -33,6 +33,20 @@ Start the BMad Agent or any specialist in whichever style your AI coding tool su
 
 If you want to see everything an agent offers before starting, ask `"What can you help me with?"` and they will summarize their capabilities without dumping a wall of options.
 
+## Ask for an opinion or change leads
+
+You can stay with `/bmad` or your current specialist while you work. A template’s usual lead helps BMad suggest it. Other agents can use it too. Ask for a UX walkthrough while John helps with a product decision and he can guide it using the UX template and the designer’s professional principles.
+
+| Try saying | What happens |
+| --- | --- |
+| “John, should we show expired visits?” | John uses the decisions and project rules you already have. |
+| “What would Sally suggest? Keep going, John.” | John can consult the installed designer’s principles, relevant standing context and team templates in this chat. He keeps the lead. |
+| “John, guide me through Sally’s quick UX template.” | John stays in charge and uses the same team template libraries he consulted. |
+| “Sally, take over the design.” | Sally starts her skill, including permitted startup steps. She picks up the current work and corrections. |
+| “Back to John.” | John resumes the open decision without a second check-in. |
+
+An opinion here uses the same conversation. Request an independent review separately when you need one. If Sally isn't installed, John can still use the available templates and shared design guidance. For a new chat, give the next agent the saved work and the question you want answered.
+
 ## Working Together and Customizing Agents
 
 When a decision benefits from multiple viewpoints at once, you can gather several agents in the same room with [Run Multi-Agent Discussions](../customize/run-multi-agent-discussions.md) (`bmad-party-mode`) to debate trade-offs before you commit.

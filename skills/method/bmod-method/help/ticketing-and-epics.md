@@ -7,7 +7,9 @@ related: [method/ticketing-setup, method/altitudes, method/artifact-lifetime]
 
 # The Fractal Ticket Tree
 
-Sofia (`bmad-agent-po`) tracks work in one fractal tree under `{output_folder}/`. Top-level containers start at `program-*`, `initiative-*`, or standalone `epic-*`, with child containers and story breakdowns nested under `tickets/`.
+For work tracked locally, Sofia (`bmad-agent-po`) uses a tree under `{output_folder}/`. Top-level containers start at `program-*`, `initiative-*`, or standalone `epic-*`, with child containers and story breakdowns nested under `tickets/`.
+
+This example shows a fully split program. Start at the level that fits. A single spec can go directly to a builder without this structure.
 
 ```text
 {output_folder}/
@@ -41,7 +43,7 @@ For a readiness check, Sofia uses the board. For planning, she follows the ticke
 
 ## Rules
 
-- **Thin epics (`refined: false`):** Slicing creates thin epic stubs; Sofia refines each epic at Epic Inception before slicing stories (epics lacking `refined` count as refined).
+- **Thin epics (`refined: false`):** Slicing creates thin epic stubs; Sofia refines each epic at Epic Inception and slices stories only for an agreed split (epics lacking `refined` count as refined).
 - **Entries vs. Refined Stories vs. Result Files:** `tickets.toml` entries stay 1–2 outcome sentences (`verify`, `covers`, `okrs`, `invariants`, `context`). Sofia writes `story-<slug>.md` (atomic EARS requirements, binding `INV-N`, and verification; legacy `R<n>` / Given/When/Then trees stay valid) for immediate or parallel work and leaves later entries at `refine = true` for pickup. `story-<slug>-result.md` (and legacy `*-plan.md`) stays local (`built` → human/orchestrator `done`).
 - **Brownfield single-story flow:** A standalone bounded change goes straight to `bmad-agent-dev` or a single `backlog/story-<slug>.md` leaf (omitting `parent`) without an initiative or epic.
 - **Requirement IDs** can introduce text with a space or a period and a space, as in `REQ-01 Save the order` or `E01-REQ-01. Save the order`.

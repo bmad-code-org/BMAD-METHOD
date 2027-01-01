@@ -7,7 +7,8 @@ related: [method/ticketing-and-epics, method/monorepo-and-polyrepo, method/worki
 
 # Setting Up and Driving the Ticket Tree
 
-- **Store location:** `core.active_initiative` under `core.output_folder` (`_bmad-output` by default) accepts any container root (`program-*`, `initiative-*`, `epic-*`, or nested `program-x/tickets/initiative-y`). When unset, `tickets.py` falls back to the sole top-level container under `{output_folder}` (with 0 or 2+ containers it errors). Standalone tickets go in `{output_folder}/backlog/`.
+- **Resume.** `tickets.py context [path]` returns the named file or folder and direct parents, or the active folder if set. For new work use `context .`. No tracker or board lookup.
+- **Board.** Name the folder for a one-off request. With no folder, board commands use `core.active_initiative` under `core.output_folder`. When unset they can infer the sole top-level container for that command. This leaves personal settings alone. Standalone tickets go in `{output_folder}/backlog/`.
 - **Unadopted runs:** Place briefs, PRDs, UX (`DESIGN.md`, `EXPERIENCE.md`, mockups), and arch folders inside their container (`<epic>/ux-epic-<slug>/` for epics); Sofia reconciles them into `companions:`/`sources:` in one pass and flags conflicts.
 - **Trackers.** The git-versioned Markdown + `tickets.toml` repo store is the default. Ask `bmad-customize` or Sofia to set up the ticket store. Start with GitHub Issues, Jira, Linear, Notion, Trello or your own connection.
 

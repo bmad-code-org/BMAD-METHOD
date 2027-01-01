@@ -35,7 +35,7 @@ On approval, create each child under `tickets/initiative-<slug>/` (`type: initia
 {% else %}
 On approval, create each child under `tickets/initiative-<slug>/` (`type: initiative`) from `{{ workflow.initiative_ticket_template }}` with the program file in `sources:`.
 {% endif %}
-Do not invent or write a child initiative's requirements before its own discovery/PRD; when a child is taken up with open product questions, offer John (`prd`) unless the user explicitly skips. Commit; to work a child, set `core.active_initiative` to `<program-slug>/tickets/<initiative-slug>` per `workflow.md` (`tickets.py status` on the program rolls up every child).
+Leave each child’s requirements for its own discovery. Offer John (`prd`) for open product questions unless the user skips it. Commit. Use the child’s verified absolute folder for its board and the program’s for rollup. Switch the active folder only on request.
 
 ## Initiative into epics
 

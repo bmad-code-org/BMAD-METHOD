@@ -154,7 +154,7 @@ class ConcurrentTickets(TreeCase):
     def test_timeout_and_release(self):
         self.assert_contended(self.root, self.root)
 
-    def test_reader_waits_for_writer_and_reads_committed_tree(self):
+    def waiting_reader(self, *args):
         # The child has different HOME, XDG_STATE_HOME and LOCALAPPDATA from its parent.
         # Signal the first actual contention retry, even on a slow CI worker.
         probe = """
@@ -168,22 +168,16 @@ def waiting(seconds):
 time.sleep = waiting
 runpy.run_path(sys.argv[0],run_name="__main__")
 """
+        return subprocess.Popen(
+            [sys.executable, "-c", probe, str(self.installed), "--project-root", str(self.root), *args],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=self.env,
+        )
+
+    def test_reader_waits_for_writer_and_reads_committed_tree(self):
         with self.mod.store_locks([self.mod.physical_store(self.epic)]):
-            reader = subprocess.Popen(
-                [
-                    sys.executable,
-                    "-c",
-                    probe,
-                    str(self.installed),
-                    "--project-root",
-                    str(self.root),
-                    "next",
-                    str(self.epic),
-                ],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                env=self.env,
-            )
+            reader = self.waiting_reader("next", str(self.epic))
             signal = reader.stdout.readline().strip()
             (self.epic / "tickets").mkdir()
             (self.epic / "tickets/tickets.toml").write_text(
@@ -194,6 +188,22 @@ runpy.run_path(sys.argv[0],run_name="__main__")
             self.assertEqual(reader.returncode, 0, err)
             self.assertEqual(signal, b"waiting", err)
             self.assertEqual(json.loads(out)["ready_to_start"][0]["title"], "committed")
+
+    def test_context_waits_for_ticket_and_result_to_be_published_together(self):
+        (self.root / "_bmad/config.toml").write_text('[core]\noutput_folder="out"\n')
+        story = self.epic / "tickets/story-moved.md"
+        story.parent.mkdir()
+        result = story.with_name("story-moved-result.md")
+        with self.mod.store_locks([self.mod.physical_store(self.epic)]):
+            story.write_text("# Moved")
+            reader = self.waiting_reader("context", story.relative_to(self.root / "out").as_posix())
+            signal = reader.stdout.readline().strip()
+            result.write_text("# Complete")
+        with reader:
+            out, err = reader.communicate(timeout=10)
+            self.assertEqual(reader.returncode, 0, err)
+            self.assertEqual(signal, b"waiting", err)
+            self.assertEqual(json.loads(out)["records"][0]["result"], str(result))
 
     def test_stalled_stdin_does_not_lock(self):
         probe = """

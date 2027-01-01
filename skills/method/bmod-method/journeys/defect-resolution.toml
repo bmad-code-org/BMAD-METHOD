@@ -1,0 +1,11 @@
+name = "Defect Resolution"
+when = "Something broke or behaves unexpectedly."
+why = "Reproduce the symptom and guard the fix."
+
+[diagnose]
+suggest = ["bmad-agent-dev:DEBUG"]
+guidance = "Start from the report, current revision and failing example. Verify what actually goes wrong before treating a proposed cause as fact. If reproduction is blocked, identify the smallest missing input."
+
+[verify]
+suggest = ["bmad-agent-dev:TEST", "bmad-code-review"]
+guidance = "After the authorized fix, rerun the original scenario and nearby checks. Distinguish proof of the fix from general passing tests. Keep the existing issue if there is one."

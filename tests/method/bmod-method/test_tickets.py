@@ -10,6 +10,7 @@ import unicodedata
 import unittest
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[3] / "skills/method/bmod-method/scripts/tickets.py"
@@ -2913,6 +2914,284 @@ def load_tickets():
     module.frontmatter = importlib.util.module_from_spec(spec)  # main() loads the project's copy
     spec.loader.exec_module(module.frontmatter)
     return module
+
+
+class ContextTests(TreeCase):
+    def setUp(self):
+        super().setUp()
+        self.output = self.root / "out"
+        self.config = self.root / "_bmad/config.toml"
+        self.config.write_text('[core]\noutput_folder="out"\n')
+        self.personal = self.root / "_bmad/custom/config.user.toml"
+        self.agreement = self.output / "working-agreement.toml"
+
+    def current(self, *args):
+        result = run("context", *args, cwd=self.root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_ordinary_folder_unselected_root_and_missing_store(self):
+        self.assertEqual(self.current()["scope"], "unselected")
+        self.assertEqual(self.current(".")["scope"], "root")
+        folder = self.output / "weekend"
+        folder.mkdir()
+        self.assertEqual(self.current("weekend")["records"], [{"folder": str(folder.resolve())}])
+        self.config.write_text('[core]\noutput_folder="elsewhere"\n')
+        self.assertEqual(self.current(".")["scope"], "root")
+        self.assertEqual(self.current("missing")["scope"], "stale")
+        self.assertFalse((self.root / "elsewhere").exists())
+
+    def test_plain_plans_cite_people_but_ticket_sources_still_resolve(self):
+        folder = self.output / "pickup"
+        folder.mkdir()
+        for name in ("pickup.md", "desk-plan.md"):
+            with self.subTest(name=name):
+                path = folder / name
+                path.write_text('---\nsources: ["Front desk, 30 Dec", "Owner correction"]\n---\n# Pickup')
+                out = self.current(f"pickup/{name}")
+                self.assertEqual(out["problems"], [])
+                self.assertNotIn("sources", out["records"][0])
+        idea = self.output / "initiative-idea"
+        idea.mkdir()
+        (idea / "initiative-idea.md").write_text("---\ntype: idea\nsources: [Interview]\n---\n# Idea")
+        self.assertEqual(self.current("initiative-idea")["problems"], [])
+
+        leaf = self.output / "bug-pickup.md"
+        leaf.write_text("---\ntype: bug\nsources: [desk.md]\n---\n# Pickup")
+        out = self.current(leaf.name)
+        self.assertEqual(out["records"][0]["sources"], [str(self.root.resolve() / "desk.md")])
+        self.assertIn("missing sources reference desk.md", out["problems"][0])
+
+    def test_facilitation_citations_are_not_ticket_paths(self):
+        folder = self.output / "tablet"
+        folder.mkdir()
+        design = folder / "architecture.md"
+        design.write_text(
+            '---\ntemplate: architecture\nsources: ["Venue staff, 23 Dec", "brief.md", "../agreement.md"]\n'
+            "companions: [shared.md]\n---\n# Check-in\n"
+        )
+        companion = folder / "shared.md"
+        companion.write_text("# Shared behavior")
+        out = self.current("tablet/architecture.md")
+        self.assertEqual(out["problems"], [])
+        self.assertEqual(out["records"], [{"file": str(design.resolve()), "companions": [str(companion.resolve())]}])
+
+        # A ticket can use a template and still needs project-relative source checks.
+        epic = self.output / "epic-door"
+        epic.mkdir()
+        (epic / "brief.md").write_text("# A different brief")
+        (epic / "epic-door.md").write_text("---\ntype: epic\ntemplate: prd\nsources: [brief.md]\n---\n# Door")
+        out = self.current("epic-door")
+        self.assertEqual(out["records"][0]["sources"], [str(self.root.resolve() / "brief.md")])
+        self.assertEqual(len(out["problems"]), 1)
+        self.assertIn("missing sources reference brief.md", out["problems"][0])
+
+    def test_document_companions_keep_absolute_paths_and_resolve_beside_document(self):
+        folder = self.output / "design"
+        folder.mkdir()
+        chart = folder / "chart.csv"
+        chart.write_text("count\n7\n")
+        policy = self.root / "team policy.md"
+        policy.write_text("# Terms")
+        (folder / "brief.md").write_text(
+            f'---\ncompanions: ["./chart.csv", "{policy.resolve().as_posix()}#Terms"]\n---\n# Brief'
+        )
+        out = self.current("design/brief.md")
+        self.assertEqual(out["problems"], [])
+        self.assertEqual(out["records"][0]["companions"], [str(chart.resolve()), f"{policy.resolve()}#Terms"])
+
+    def test_ticket_sources_and_companions_use_the_same_project_path(self):
+        source = self.root / "docs/delivery-windows.csv"
+        source.parent.mkdir()
+        source.write_text("delay\n10\n")
+        (self.epic / "docs").mkdir()
+        (self.epic / "docs/delivery-windows.csv").write_text("unrelated\n")
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        external = Path(outside.name) / "external.md"
+        external.write_text("# External")
+        (self.epic / "epic-cart.md").write_text(
+            "---\ntype: epic\nsources: [docs/delivery-windows.csv]\n"
+            f'companions: [docs/delivery-windows.csv, "{external.as_posix()}#policy"]\n---\n# Cart'
+        )
+        out = self.current(self.epic.relative_to(self.output).as_posix())
+        self.assertEqual(out["problems"], [])
+        record = out["records"][0]
+        self.assertEqual(record["sources"], [str(source.resolve())])
+        self.assertEqual(record["companions"], [*record["sources"], f"{external}#policy"])
+
+    def test_bad_reference_does_not_hide_other_links_or_fields(self):
+        local = self.output / "chart.csv"
+        shared = self.root / "policy.md"
+        local.write_text("count\n7\n")
+        shared.write_text("# Policy")
+        (self.output / "plan.md").write_text(
+            '---\ntemplate: brief\ncompanions: ["../other", chart.csv, "{project-root}/policy.md#terms"]\n'
+            'context: ["https://example.org/source"]\n---\n# Plan'
+        )
+        out = self.current("plan.md")
+        self.assertEqual(len(out["problems"]), 1)
+        self.assertIn("../other", out["problems"][0])
+        record = out["records"][0]
+        self.assertEqual(record["companions"], [str(local.resolve()), f"{shared.resolve()}#terms"])
+        self.assertEqual(record["context"], ["https://example.org/source"])
+        (self.output / "story-fix.md").write_text(
+            "---\ntype: story\nsources: invalid\ncompanions: [policy.md]\ncontext: [policy.md]\n---\n# Fix"
+        )
+        out = self.current("story-fix.md")
+        self.assertEqual(len(out["problems"]), 1)
+        self.assertIn("sources", out["problems"][0])
+        self.assertEqual(out["records"][0]["companions"], [str(shared.resolve())])
+        self.assertEqual(out["records"][0]["context"], [str(shared.resolve())])
+
+    def test_named_spec_reports_its_adjacent_result_without_reading_or_assuming_status(self):
+        spec = self.epic / "spec-checkout.md"
+        spec.write_text("# Checkout")
+        request = spec.relative_to(self.output).as_posix()
+        self.assertNotIn("result", self.current(request)["records"][0])
+        result = self.epic / "spec-checkout-result.md"
+        result.write_bytes(b"\xff")
+        out = self.current(request)
+        self.assertEqual(out["problems"], [])
+        self.assertEqual(out["records"][0], {"file": str(spec.resolve()), "result": str(result.resolve())})
+        self.assertFalse(any("result" in record for record in out["records"][1:]))
+
+    def test_epic_result_only_appears_for_the_requested_epic(self):
+        request = self.epic.relative_to(self.output).as_posix()
+        self.assertNotIn("result", self.current(request)["records"][0])
+        result = self.epic / "epic-cart-result.md"
+        result.write_bytes(b"\xff")
+        for item in (request, f"{request}/epic-cart.md"):
+            out = self.current(item)
+            self.assertEqual(out["problems"], [])
+            self.assertEqual(out["records"][0]["result"], str(result.resolve()))
+            self.assertNotIn("status", out["records"][0])
+        self.add("story-other.md", "# Other")
+        child = self.current(f"{request}/tickets/story-other.md")
+        self.assertFalse(any("result" in record for record in child["records"]))
+
+    def test_one_off_child_reads_only_its_line_and_ignores_invalid_tracking_setup(self):
+        self.personal.write_text('[core]\nactive_initiative="another"\n')
+        other = self.output / "another"
+        other.mkdir()
+        (other / "another.md").write_text("# Other work")
+        (self.root / "_bmad/custom/ticketing-store-config.toml").write_text("broken = [")
+        self.pricing()
+        self.add("bug-a.md", ticket("", kind="bug"), self.add_backlog())
+        self.agreement.write_text('status = "accepted"\n[requirements]\nreview="Team lead"\n')
+        source = self.root / "evidence.md"
+        source.write_text("Evidence")
+        shared = self.root / "DESIGN.md"
+        shared.write_text("Shared")
+        epic = self.epic / "epic-cart.md"
+        epic.write_text(
+            '---\nsources: [evidence.md, "https://example.org/brief#terms"]\n'
+            'companions: [DESIGN.md, "{project-root}/DESIGN.md#check"]\n---\n# Cart'
+        )
+        for folder in (self.initiative, self.epic):
+            (folder / "journey.toml").write_text(f'# {folder.name}\nname = "Earlier copy"')
+        child = tk(self.epic) / "story-change.md"
+        child.write_text("# Change\n\n## Journey\n\nKeep it short.\n")
+        self.add("story-change-result.md", plan("wrong", "built"))
+        self.add("story-change-plan.md", plan("older"))
+        args = SimpleNamespace(
+            no_workspace=True, project_root=self.root, path=child.relative_to(self.output).as_posix()
+        )
+        tickets = load_tickets()
+        with patch.object(tickets, "read_text", wraps=tickets.read_text) as reads:
+            out = tickets.cmd_context(args)
+        self.assertEqual(
+            [call.args[0] for call in reads.call_args_list],
+            [p.resolve() for p in (self.agreement, child, epic, self.initiative / "initiative-checkout.md")],
+        )
+        self.assertEqual(out["agreement"]["status"], "accepted")
+        leaf, local, parent = out["records"]
+        self.assertEqual(leaf["journey"], f"{child.resolve()}#Journey")
+        self.assertEqual(leaf["result"].name, "story-change-result.md")
+        self.assertEqual(leaf["plan"].name, "story-change-plan.md")
+        self.assertNotIn("status", leaf)
+        self.assertEqual(local["journey"], self.epic.resolve() / "journey.toml")
+        self.assertEqual(parent["journey"], self.initiative.resolve() / "journey.toml")
+        self.assertEqual(local["sources"], [source.resolve(), "https://example.org/brief#terms"])
+        self.assertEqual(local["companions"], [shared.resolve(), f"{shared.resolve()}#check"])
+        self.assertEqual(out["problems"], [])
+        self.assertEqual(self.current(args.path)["target"], str(child.resolve()))
+        self.assertEqual(self.current()["target"], str(other.resolve()))
+
+    def test_named_file_under_backlog_root_or_nested_folder(self):
+        backlog = self.add_backlog()
+        (backlog / "journey.toml").write_text("unrelated = true")
+        for base, item in (
+            (".", "idea.md"),
+            (".", "story-mini.md"),
+            ("backlog", "bug-fix.md"),
+            ("initiative-checkout", "tickets/epic-cart/tickets/spike-review.md"),
+        ):
+            request = (Path(base) / item).as_posix()
+            path = self.output / base / item
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("# Test\n\n```md\n## Journey\n```\n")
+            self.assertNotIn("journey", self.current(request)["records"][0])
+            path.write_text("# Test\n\n## Journey\n\nAgreed variation.")
+            out = self.current(request)
+            self.assertEqual(out["scope"], "selected")
+            self.assertEqual(out["target"], str(path.resolve()))
+            self.assertEqual(out["records"][0]["journey"], f"{path.resolve()}#Journey")
+            self.assertEqual(len(out["records"]), 3 if base == "initiative-checkout" else 1)
+            self.assertFalse(self.personal.exists())
+            path.unlink()
+            self.assertEqual(self.current(request)["scope"], "stale")
+            self.assertEqual(self.current()["scope"], "unselected")
+
+    def test_agreement_states_and_legacy_locations_do_not_mutate_or_follow_the_work(self):
+        earlier = self.epic / "working-agreement.toml"
+        earlier.write_text('status="accepted"\n')
+        name = self.epic.relative_to(self.output).as_posix()
+        self.assertIn(str(earlier.resolve()), self.current(name)["problems"][0])
+        self.assertEqual(self.current(name)["agreement"]["status"], "unasked")
+        for raw, status in (
+            ('status="draft"', "draft"),
+            ('status="declined"', "declined"),
+            ('status="proposed"', "unconfirmed"),
+            ("", "unconfirmed"),
+            ("broken = [", "invalid"),
+        ):
+            self.agreement.write_text(raw)
+            out = self.current(name)
+            self.assertEqual(out["agreement"], {"file": str(self.agreement.resolve()), "status": status})
+            self.assertEqual(self.agreement.read_text(), raw)
+            self.assertEqual(earlier.read_text(), 'status="accepted"\n')
+        self.assertEqual(self.current(".")["problems"][0], f"Cannot read agreement at {self.agreement.resolve()}")
+
+    def test_named_document_uses_its_inline_journey_before_the_folder_default(self):
+        folder = self.output / "weekend"
+        folder.mkdir()
+        (folder / "journey.toml").write_text('name = "Folder approach"')
+        plan = folder / "weekend.md"
+        plan.write_text("# Plan\n\n## Journey\n\nStart with an experiment.")
+        self.assertEqual(self.current("weekend/weekend.md")["records"][0]["journey"], f"{plan.resolve()}#Journey")
+        self.assertEqual(self.current("weekend")["records"][0]["journey"], str(folder.resolve() / "journey.toml"))
+        (folder / "notes.md").write_text("# Notes")
+        self.assertEqual(
+            self.current("weekend/notes.md")["records"][1]["journey"], str(folder.resolve() / "journey.toml")
+        )
+        self.assertFalse(self.personal.exists())
+
+    def test_bad_paths_and_links_never_fall_back_to_other_work(self):
+        for bad in ("..", "/abs", "C:/abs", "a/./b", "a//b", "a/../b"):
+            self.personal.write_text(f'[core]\nactive_initiative="{bad}"\n')
+            self.assertEqual(self.current()["scope"], "stale")
+            self.assertEqual(self.current(".")["scope"], "root")
+        try:
+            (self.output / "alias").symlink_to(self.initiative, target_is_directory=True)
+            self.agreement.symlink_to(self.initiative / "initiative-checkout.md")
+            (self.epic / "journey.toml").symlink_to(self.initiative / "initiative-checkout.md")
+        except OSError as error:
+            self.skipTest(str(error))
+        self.assertEqual(self.current("alias")["scope"], "stale")
+        out = self.current(self.epic.relative_to(self.output).as_posix())
+        self.assertEqual(out["agreement"]["status"], "invalid")
+        self.assertNotIn("journey", out["records"][0])
 
 
 class FrontmatterTests(unittest.TestCase):

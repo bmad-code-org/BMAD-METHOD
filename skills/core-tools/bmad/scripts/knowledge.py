@@ -5,16 +5,20 @@
 # ///
 """Report and query the knowledge offered by installed BMad modules and skills.
 
-Supports three layers of single-source-of-truth help:
+Supports four layers of single-source-of-truth help:
 1. Module orchestration in `help/routing.toml` (falling back to legacy `help/help.md`).
 2. Skill self-help in `[skill.help]` inside `bmod.toml` + `SKILL.md` summary, plus
    optional `<skill>/help/*.md` guides.
 3. Cross-cutting `help/*.md` topics with YAML frontmatter (`title`, `when`, `tags`,
    `related`) and shipped templates (`doc-templates/` + `<skill>/assets/`).
+4. Module and project Journeys with suggestions resolved on demand.
 
 Usage:
+  uv run knowledge.py --root .agents/skills --journeys
+  uv run knowledge.py --root .agents/skills --journey <module/slug> [--source]
   uv run knowledge.py --root .claude/skills [--root ...] [--content]
   uv run knowledge.py --root .claude/skills [--project-root .] --digest
+  uv run knowledge.py --root .claude/skills [--project-root .] --template-index
   uv run knowledge.py --root .claude/skills --search "<query>" [--module M] [--limit 5]
   uv run knowledge.py --root .claude/skills --topic <owner/slug>[,...]
   uv run knowledge.py --root .claude/skills [--project-root .] --templates [--module M] [--agent A] [--query Q]
@@ -31,6 +35,7 @@ import sys
 import tomllib
 from collections import Counter
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # ruff: noqa: E402
 
@@ -43,6 +48,10 @@ if _SCRIPTS_DIR not in sys.path:
 import frontmatter  # noqa: E402
 from bmod_utils import (  # noqa: E402
     MANIFEST_NAME as MANIFEST_NAME,
+)
+from bmod_utils import (
+    MODULE_NAME,
+    module_guidance,
 )
 from bmod_utils import (
     READ_LIMIT as READ_LIMIT,
@@ -70,9 +79,6 @@ from bmod_utils import (
 )
 from bmod_utils import (
     manifest_problem as manifest_problem,
-)
-from bmod_utils import (
-    module_guidance,
 )
 from bmod_utils import (
     read_document as read_document,
@@ -213,7 +219,12 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument(
         "--topic", action="append", default=None, help="read one or more topics by <owner>/<slug> or <slug>"
     )
+    mode.add_argument("--journeys", action="store_true", help="list available Journeys")
+    mode.add_argument("--journey", metavar="MODULE/SLUG", help="resolve one Journey against this installation")
+    mode.add_argument("--journey-file", type=Path, metavar="TOML", help="resolve a saved Journey")
+    parser.add_argument("--source", action="store_true", help="return the original TOML of --journey")
     mode.add_argument("--templates", action="store_true", help="list templates with description and not_for")
+    mode.add_argument("--template-index", action="store_true", help="summarize local templates across all specialists")
 
     mode.add_argument("--guidance", action="store_true", help="read the selected module's installed guidance")
     parser.add_argument("--known-guidance", help="ID of module text still present in this conversation")
@@ -225,6 +236,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=5, help="maximum --search results (default 5)")
 
     args = parser.parse_args(argv)
+    if args.source and args.journey is None:
+        parser.error("--source requires --journey")
     if args.startup and not args.digest:
         parser.error("--startup requires --digest")
     if args.guidance and len(args.module or []) != 1:
@@ -280,7 +293,8 @@ def main(argv: list[str] | None = None) -> int:
                 if status:
                     return status
             if args.activate:
-                projects = (find_bmad_roots(project_root) or (project_root,)) if project_root else ()
+                start = project_root if args.project_root else Path.cwd()
+                projects = (find_bmad_roots(start) or (project_root,)) if project_root else ()
                 skill = args.skill.absolute()
                 activation = activation_guidance(
                     skill,
@@ -291,11 +305,48 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 context = {
                     "activation": activation,
-                    "config": activation_config(projects, tuple(roots)),
+                    "config": activation_config(projects, tuple(roots), start=start),
                     "agent": load_customization_for_roots(projects, skill).get("agent", {}),
                 }
                 print(json.dumps(context, ensure_ascii=False))
             print(render_digest(roots, project_root=project_root))
+            return 0
+        if args.template_index:
+            found = scan(roots)
+            problems = list(found.problems)
+            shipped, custom = _resolve_index_templates(found, problems, project_root=project_root)
+            for issue in problems:
+                print(issue["problem"], file=sys.stderr)
+                if issue.get("fatal"):
+                    return 1
+            print(render_template_index(shipped + custom))
+            return 0
+        if args.journeys or args.journey is not None or args.journey_file is not None:
+            found = scan(roots)
+            if args.journeys or args.source:
+                problems = list(found.problems)
+                guides = discover_journeys(found.modules, project_root, problems)
+            else:
+                index = build_index(roots, project_root=project_root, found=found)
+                guides = index["journeys"]
+                problems = index["problems"]
+            for issue in problems:
+                if issue["kind"] in ("root", "journey", "templates"):
+                    print(issue["problem"], file=sys.stderr)
+            if args.journeys:
+                print("\n".join(journey_lines(guides)) or "No Journeys available.")
+                return 0
+            if args.journey_file is not None:
+                guide = read_journey(args.journey_file, args.journey_file.parent, saved=True)
+            elif args.journey in guides:
+                guide = guides[args.journey]
+            else:
+                print(f"Unknown Journey {args.journey!r}. Check --journeys.", file=sys.stderr)
+                return 1
+            if args.source:
+                sys.stdout.write(guide["source"].replace("\r\n", "\n"))
+            else:
+                print(json.dumps(resolve_journey(guide, index, found, project_root), ensure_ascii=False, indent=2))
             return 0
         if args.search is not None:
             index = build_index(roots, project_root=project_root)
@@ -333,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
 
         print(json.dumps(collect(roots, include_content=args.content), ensure_ascii=False))
         return 0
-    except (OSError, ConfigError) as error:
+    except (OSError, ValueError, RuntimeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
 
@@ -888,6 +939,18 @@ def read_topic_entry(
     }
 
 
+def _library_label(source: str) -> str:
+    """Keep credentials and signed links out of offline discovery warnings."""
+    if "://" in source:
+        try:
+            url = urlsplit(source)
+            if url.username is not None or url.query or url.fragment:
+                return url.hostname or "external source"
+        except ValueError:
+            return "external source"
+    return source
+
+
 def _resolve_index_templates(
     found: Scan,
     problems: list[dict[str, object]],
@@ -933,12 +996,25 @@ def _resolve_index_templates(
         )
     for source in result["tool_sources"]:
         problems.append(
-            {"kind": "templates", "skill": "bmad-facilitate", "problem": f"External library not searched: {source}"}
+            {
+                "kind": "templates",
+                "skill": "bmad-facilitate",
+                "problem": f"External library not searched: {_library_label(source)}",
+            }
         )
     shipped, custom = [], []
     for tpl in result["templates"]:
         mod_code = source_meta.get(tpl["source"], "custom:project")
         tid = tpl["id"]
+        if errors := tpl["_order_errors"]:
+            problems.append(
+                {
+                    "kind": "templates",
+                    "skill": "bmad-facilitate",
+                    "problem": f"Cannot load template `{tid}`. Fix facilitation_order: {', '.join(errors)}",
+                }
+            )
+            continue
         agents = tpl["agents"]
         item: dict[str, object] = {
             "module": mod_code,
@@ -949,6 +1025,7 @@ def _resolve_index_templates(
             **({"not_for": str(tpl["not_for"])} if tpl.get("not_for") else {}),
             **({"category": str(tpl["category"])} if tpl.get("category") else {}),
             **({"agents": agents} if agents else {}),
+            **({"companions": tpl["companions"]} if tpl.get("companions") else {}),
         }
         if mod_code.startswith("custom:"):
             custom.append(item)
@@ -1044,15 +1121,174 @@ def collect_custom_knowledge(
     return sorted(topic_by_slug.values(), key=lambda item: str(item["id"])), sources
 
 
+_JOURNEY_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_JOURNEY_OFFER = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]*(?::[a-zA-Z0-9_-]+)?")
+_JOURNEY_LINK = re.compile(rf"[a-zA-Z0-9][a-zA-Z0-9_-]*/{_JOURNEY_SLUG.pattern}")
+
+
+def _journey_refs(data: dict, key: str, pattern: re.Pattern) -> list[str]:
+    values = data.get(key, [])
+    if not isinstance(values, list) or not all(isinstance(v, str) and pattern.fullmatch(v) for v in values):
+        raise ValueError(f"invalid {key} list")
+    return values
+
+
+def read_journey(path: Path, root: Path, *, saved: bool = False) -> dict:
+    """Keep the original TOML for a portable copy, without expanding private settings into it."""
+    text = read_document(path, root).decode("utf-8-sig")
+    phases = tomllib.loads(text)
+    guide = {"file": str(path), "source": text}
+    fields = ["name", "when", "why"]
+    if "confirmed_outcome" in phases:
+        if not saved:
+            raise ValueError("confirmed_outcome belongs only in a saved Journey")
+        fields.append("confirmed_outcome")
+    for key in fields:
+        value = phases.pop(key, None)
+        if not isinstance(value, str) or not value.strip() or len(value.splitlines()) != 1:
+            raise ValueError(f"expected one line for {key}")
+        guide[key] = value.strip()
+    guide["next"] = _journey_refs(phases, "next", _JOURNEY_LINK)
+    phases.pop("next", None)
+    if not phases:
+        raise ValueError("expected at least one phase")
+    for name, phase in phases.items():
+        if not _JOURNEY_SLUG.fullmatch(name) or not isinstance(phase, dict) or phase.keys() - {"suggest", "guidance"}:
+            raise ValueError(f"expected a phase with suggest or guidance for {name!r}")
+        advice = phase.get("guidance", "")
+        if not isinstance(advice, str) or not (_journey_refs(phase, "suggest", _JOURNEY_OFFER) or advice.strip()):
+            raise ValueError(f"empty or invalid guidance for {name!r}")
+    return {**guide, "phases": phases}
+
+
+def discover_journeys(modules: list[Module], project: Path | None, problems: list[dict]) -> dict[str, dict]:
+    """Module/slug is the stable ID. A nearer project can explicitly replace a whole guide."""
+    guides = {}
+    libraries = [(m.folder, m.code, m.folder / "journeys") for m in modules]
+    if project:
+        try:
+            roots = find_bmad_roots(project) or (project,)
+        except ConfigError as error:
+            problems.append({"kind": "journey", "problem": str(error)})
+            return {}
+        for root in roots:
+            directory = root / "_bmad" / "custom" / "journeys"
+            try:
+                if directory.is_dir():
+                    libraries.extend((root / "_bmad", p.name, p) for p in sorted(directory.iterdir()) if p.is_dir())
+            except OSError as error:
+                problems.append({"kind": "journey", "document": str(directory), "problem": str(error)})
+    for root, owner, directory in libraries:
+        try:
+            files = sorted(directory.glob("*.toml"))
+        except OSError as error:
+            problems.append({"kind": "journey", "document": str(directory), "problem": str(error)})
+            continue
+        for path in files:
+            key = f"{owner}/{path.stem}"
+            try:
+                if not MODULE_NAME.fullmatch(owner) or not _JOURNEY_SLUG.fullmatch(path.stem):
+                    raise ValueError("use module/short-name.toml")
+                guides[key] = read_journey(path, root)
+            except (OSError, ValueError, RuntimeError) as error:
+                # A broken team replacement must not silently offer the stock process.
+                guides.pop(key, None)
+                problems.append({"kind": "journey", "document": str(path), "problem": f"{path}: {error}"})
+    return dict(sorted(guides.items()))
+
+
+def journey_lines(guides: dict[str, dict]) -> list[str]:
+    return [f"- `{key}` {g['name']} · {g['when']} {g['why']}" for key, g in guides.items()]
+
+
+def resolve_journey(guide: dict, index: dict, found: Scan, project: Path | None) -> dict:
+    """Describe the available choices without executing prompts, startup steps or referenced files."""
+    roots = (find_bmad_roots(project) or (project,)) if project else ()
+    templates = {t["id"]: t for t in index["templates"] + index["custom_templates"]}
+    skills = {s["skill"]: s for s in index["skills"]}
+    installed = {k: p.resolve() for k, p in found.folders.items() if (p / "SKILL.md").is_file()}
+    for mod in found.modules:
+        if mod.folder.name not in mod.skills:
+            installed.pop(mod.folder.name, None)
+
+    agents = {}
+
+    def settings(key):
+        if key not in agents:
+            folder = installed[key]
+            agents[key] = (
+                load_customization_for_roots(roots, folder).get("agent", {})
+                if (folder / "customize.toml").is_file()
+                else {}
+            )
+        agent = agents[key]
+        if not isinstance(agent, dict) or not isinstance(agent.get("name", ""), str):
+            raise ValueError(f"Invalid agent settings for {key}")
+        return agent
+
+    def describe(ref):
+        name, _, code = ref.partition(":")
+        if not code and name in templates:
+            if name in installed:
+                return {"unavailable": "Ambiguous skill and template ID"}
+            if "bmad-facilitate" not in installed:
+                return {"unavailable": "Missing bmad-facilitate"}
+            tpl = templates[name]
+            owners = {o: settings(o).get("name", o) for o in tpl.get("agents", []) if o in installed}
+            option = {"template": tpl["label"], "via": "bmad-facilitate", "owners": owners}
+            if tpl.get("companions"):
+                option["companions"] = tpl["companions"]
+            return option
+        if name not in installed:
+            return {"unavailable": "No installed match"}
+        agent = settings(name)
+        option = {"agent": agent["name"]} if agent.get("name") else {"skill": name}
+        if code:
+            entries = agent.get("menu", [])
+            if not isinstance(entries, list) or not all(isinstance(m, dict) for m in entries):
+                raise ValueError(f"Invalid menu for {name}")
+            menu = next((m for m in entries if m.get("code") == code), None)
+            if not menu:
+                return {"unavailable": "Missing capability"}
+            if not all(isinstance(menu.get(field, ""), str) for field in ("skill", "prompt", "description")):
+                raise ValueError(f"Invalid menu entry for {ref}")
+            skill = menu.get("skill", "").strip()
+            prompt = menu.get("prompt", "").strip()
+            if bool(skill) == bool(prompt) or (skill and skill not in installed):
+                return {"unavailable": "Missing capability or target skill"}
+            option["capability"] = menu.get("description", code)
+            return option
+        writes = skills.get(name, {}).get("writes")
+        if writes:
+            option["writes"] = writes
+        return option
+
+    choices = {}
+    for phase in guide["phases"].values():
+        for ref in phase.get("suggest", []):
+            if ref not in choices:
+                try:
+                    choices[ref] = describe(ref)
+                except (ConfigError, OSError, ValueError) as error:
+                    choices[ref] = {"unavailable": str(error)}
+    fields = ("file", "name", "when", "why", "confirmed_outcome", "phases")
+    return {
+        **{key: guide[key] for key in fields if key in guide},
+        "options": choices,
+        "next": [key for key in guide["next"] if key in index["journeys"]],
+    }
+
+
 def build_index(
     roots: list[Path],
     *,
     project_root: Path | None = None,
     template_agent: str | None = None,
     remote_templates: bool = False,
+    found: Scan | None = None,
 ) -> dict[str, object]:
-    """Build the unified 3-layer knowledge index across modules, skills, topics, and templates."""
-    found = scan(roots)
+    """Index module help, Journeys, skills, topics and effective templates."""
+    found = found or scan(roots)
     problems = list(found.problems)
 
     manifests: dict[str, dict[str, object]] = {}
@@ -1192,6 +1428,7 @@ def build_index(
     migrations = [migration for module in found.modules for migration in module_migrations(module, problems)]
     return {
         "roots": [str(root) for root in roots],
+        "journeys": discover_journeys(found.modules, project_root, problems),
         "modules": sorted(modules_out, key=lambda item: str(item["code"])),
         "skills": skills_out,
         "topics": sorted(topics, key=lambda item: str(item["id"])),
@@ -1255,6 +1492,20 @@ def render_slot_row(slot: dict[str, str]) -> str:
     )
 
 
+def render_template_index(templates: list[dict[str, object]]) -> str:
+    """Keep each effective template together with all its declared owners."""
+    groups: dict[str, list[str]] = {}
+    for tpl in templates:
+        owners = ", ".join(tpl.get("agents", [])) or "bmad-facilitate"
+        heading = f"{tpl['module']} · {owners}"
+        description = _cell(tpl.get("description") or tpl["label"])
+        groups.setdefault(heading, []).append(f"{tpl['id']} | {description}")
+    lines = [f"## Local template index ({len(templates)})"]
+    for heading, entries in groups.items():
+        lines.extend(["", f"### {heading}", *entries])
+    return "\n".join(lines)
+
+
 def render_digest(roots: list[Path], *, project_root: Path | None = None) -> str:
     """Render the compact Turn-1 Markdown digest for `bmad` Help and Close-time lookup."""
     index = build_index(roots, project_root=project_root)
@@ -1287,6 +1538,9 @@ def render_digest(roots: list[Path], *, project_root: Path | None = None) -> str
         )
         for slot in slots:
             lines.append(render_slot_row(slot))
+
+    if index["journeys"]:
+        lines.extend(["", "## Journeys (`--journey <id>`)", *journey_lines(index["journeys"])])
 
     lines.extend(["", "## Installed Skills & Agents"])
     by_module: dict[str, list[dict[str, object]]] = {}
@@ -1384,6 +1638,8 @@ def search_index(
         if issue.get("kind") == "templates":
             warning = "Templates unavailable." if issue.get("fatal") else "Local template results may be incomplete."
             lines.append(f"{warning} {issue['problem']}")
+        elif issue.get("kind") in ("root", "journey"):
+            lines.append(f"Discovery incomplete. {issue['problem']}")
     q_tokens = list(dict.fromkeys(_tokenize(query)))
     if not q_tokens:
         return "\n".join([*lines, f'No searchable terms in query: "{query}".'])
@@ -1432,6 +1688,26 @@ def search_index(
                     "backlinks": [],
                 }
             )
+
+    for key, guide in index.get("journeys", {}).items():
+        owner = key.split("/")[0]
+        if mod_filter and owner.casefold() not in mod_filter:
+            continue
+        terms = _tokenize(f"{key} {guide['name']} {guide['when']} {guide['why']}")
+        docs.append(
+            {
+                "kind": "journey",
+                "id": key,
+                "module": owner,
+                "title": guide["name"],
+                "file": guide["file"],
+                "meta_tokens": set(terms),
+                "tokens": terms,
+                "body": f"{guide['when']} {guide['why']} See `--journey {key}`.",
+                "related": [],
+                "backlinks": [],
+            }
+        )
 
     for topic in index["topics"]:  # type: ignore[index]
         mod_code = str(topic["module"] or "")

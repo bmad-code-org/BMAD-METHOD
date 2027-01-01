@@ -7,27 +7,13 @@ related: [method/team-rollout, method/epic-sizing-and-inception, method/multi-en
 
 # Working in an Organization
 
-Use the full path (`prd`, `ux-system` if UI-bearing, `arch-spine`, Epic Inception, tracking) when external stakeholders must approve scope, multiple teams/epics share contracts, or compliance mandates named deliverables. Solo builders or aligned small teams skip straight to Sofia or `bmad-agent-dev`.
+Check accepted agreements, relevant standards and owner decisions. Explain any required deliverable or approval early. If a team needs product, design and architecture review, reuse existing evidence for each. Multiple teams alone impose no process.
 
-## Existing PRDs, trackers & Confluence
+## Reuse the team's work
 
-- **Existing PRD / docs:** Pass external PRDs to John (`bmad-agent-pm`) to `validate` read-only or reshape into an altitude-appropriate `prd` (tagging gaps `[ASSUMPTION]`). Never hand-edit generated `prd-*.md` files; update via John so diffs stay consistent.
-- **Sally & Winston:** Both inherit existing design systems, architecture docs, and live code rather than inventing greenfield stacks.
-- **Jira, Linear, GitHub Issues.** Keep Markdown as the working spec. Ask `bmad-customize` to map release or MVP fields in the shared `ticketing-store-config.toml`. Sofia's `publication` setting controls when tickets appear on the board.
+Start from the issue, shared design, PRD or repository in use. Ask for a link or an excerpt if access is missing. John can validate a PRD, Sally can check an interaction and Winston can assess a shared interface. Resolve conflicting constraints with the decision owner. Continue here or with a specialist.
 
-## Roles, personas, and document ownership
-
-Each artifact has one owning agent so downstream specs never conflict silently (one person can wear several hats — roles are clean context lenses, not required headcount):
-
-| Role | Skill | Owns |
-|---|---|---|
-| Analyst | `bmad-agent-analyst` | `brief`, `prfaq`, `opportunity`, `business-case`, `narrative`, `brd` |
-| Product manager | `bmad-agent-pm` | `prd-program`, `prd`, `prd-epic`, `srs`, `pitch`, `launch`, `prototype-plan` |
-| Designer | `bmad-agent-ux-designer` | `DESIGN.md`, `EXPERIENCE.md`, `BRAND.md`, mockups |
-| Architect | `bmad-agent-architect` | `arch-enterprise`, `arch-spine`, `arch-epic` (+ `contract.yaml`), RFCs, readiness, ADRs |
-| Epic / Board / Delivery | `bmad-agent-po`, `bmad-agent-dev`, `bmad-retrospective` | Container SOTs, ticket tree, stories, local result files, code, retrospectives |
-
-**Why distinct personas beat one orchestrator:** Separating Mary, John, Sally, Winston, Sofia, and Amelia keeps each session's context focused on one discipline's rubric (product discovery vs. architecture vs. verification) instead of blending conflicting goals in one long prompt.
+Use the configured connection to Jira, Linear or GitHub Issues. Ask `bmad-customize` to map release or MVP fields in the shared `ticketing-store-config.toml`. Check Sofia's publication setting and the user's authorization before sharing.
 
 ## Enforcing coding standards & `DESIGN.md`
 
@@ -36,8 +22,8 @@ Each artifact has one owning agent so downstream specs never conflict silently (
 - Customize `bmad-agent-dev` and `bmad-code-review` separately. Both accept `workflow.extra_review_lenses` and `workflow.review_levels`. Use `agent.persistent_facts` for Amelia and `workflow.persistent_facts` for standalone review.
 - **Faithful `DESIGN.md` builds:** Attach `DESIGN.md`, `EXPERIENCE.md`, and mockups as `companions:` on the initiative/epic via Sofia's reconcile pass, and let Sofia cite the relevant paths in each UI story's `context:` when slicing. `bmad-agent-dev` reads the story's `context:` contracts directly alongside repo-native `DESIGN.md` on UI edits.
 
-## Multi-team, multi-app & sign-off gates
+## Approvals and parallel work
 
-- **Multi-app / multi-team:** Put shared cross-app/API work in a `program-*` container (`prd-program` + `arch-enterprise` for coupled seams, or `narrative`/`charter` + rollup if loose) at the workspace root above repos (`method/monorepo-and-polyrepo`).
-- **Sign-off gates:** Mary's PRFAQ verdict → John's PRD validation → Winston's `arch-spine` review → Sofia's slicing approval at Epic Inception → `bmad-retrospective` verdict.
-- **Mid-flight changes:** Always start with Sofia (`bmad-agent-po` `REPLAN` — "this changed, what now"): she maps story, cross-epic, and companion blast radius, resolves contained changes in one pass, and routes only invalidated product (`John`), UX (`Sally`), or architecture (`Winston`) companions with focused briefs before a final reconcile pass (never rewriting built result files or legacy plans).
+Agree on the smallest shared contract that lets teams make progress. If account access rules affect every app, settle those rules and agree on a common test case. Each team can then design and build its own flows. For changes affecting several deliveries offer Sofia's replan. Keep verified results intact.
+
+When a checkpoint is required, identify what counts as evidence and who can decide. A missing approval blocks only the affected action. An accepted design may still require a separate decision to build.

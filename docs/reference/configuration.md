@@ -42,7 +42,7 @@ Running `bmad setup` writes prompted team answers and seeds `[bmod.config_defaul
 | `core.communication_language` | Personal only | Conversation, progress, questions and approval options |
 | `core.document_output_language` | Team / Personal | Prose in new documents, including drafts and companion files |
 | `core.project_name` | Team | Project name (defaults to the folder name) |
-| `core.active_initiative` | Personal | Active initiative, standalone epic, or child initiative under a program. Ask BMad to switch or clear it. Your other settings stay in place. |
+| `core.active_initiative` | Personal | Your default folder relative to `core.output_folder`. Ask BMad to switch or clear it. |
 | `core.standalone` | Team / Personal | Set to `true` in a repository's central config to ignore any outer parent or linked workspace `_bmad/` layer and resolve only that repository's own `_bmad/` |
 | `core.models` / `core.models.<harness>` | Personal | Ordered model preference lists per semantic tier (`quick`, `standard`, `deep`, optional `router` for System-1 decisioning/routing models such as Gemini Decision or Jev); entries may be plain model names or `{ model, tool }` tables for models delivered over a CLI or MCP; unlike generic list appends, a higher-priority layer or harness table replaces the list for that tier (and an explicit empty list `[]` clears it before fallback to `standard`, where empty `standard` means the active session model); tracks `seen_models` deltas per harness |
 | `core.capabilities` / `core.capabilities.<harness>` | Personal | Interactive harness flags (`subagents`, `inline_visuals`, `computer_use`, `browser_interaction`) with optional per-harness overrides |
@@ -104,6 +104,23 @@ BMad reads the note only from the personal layer. Shared values are ignored. The
 
 A linked worktree without its own `config.user.toml` can read the main checkout's file. Saving creates a local copy that keeps the other settings. A local file takes precedence as a whole. Independent installations start with their own preferences.
 
+### Active work
+
+Setup, switching and ticket lookup use the same output folder. `~/out` points to `out` in your home directory. Ordinary relative paths start at the project root. If an earlier setup created a literal `~` directory in the project, review its contents before switching. Existing files stay in place.
+
+Ask BMad to remember a folder such as `initiative-checkout` in the current checkout. BMad saves `core.active_initiative` in the ignored `_bmad/custom/config.user.toml`. The writer checks Git's ignore rules and refuses to write to a tracked personal file. The `--scope project` argument means this checkout’s personal settings.
+
+Naming a ticket or file for one request leaves your default alone. Two sessions in the same checkout use the same default. Linked worktrees can reuse preferences from the main checkout, but each chooses its own active folder. Switching branches in the same checkout keeps the setting. Select the actual folder under the output folder. A link to it cannot serve as a selection. Existing defaults explicitly set in a local project configuration still apply if no personal selection overrides them. Clear or reselect it after changing the output folder.
+
+From the project root, these commands select a folder and show the effective setting.
+
+```bash
+uv run _bmad/scripts/detect_env.py write --project-root . --scope project --input '{"active_initiative":"initiative-checkout"}'
+uv run _bmad/scripts/resolve_config.py --project-root . --key core.output_folder --key core.active_initiative
+```
+
+Use `{"active_initiative":null}` to clear your choice. For a single lookup, use [`tickets.py context`](./ticket-tree.md#ticketspy-subcommands) with the path relative to your output folder.
+
 ## Multi-Repo Workspaces, Worktrees, and Layer Stacking
 
 Read-only BMad config, customization, and ticket scripts discover `_bmad/` using the same three-phase lookup without requiring `--project-root` (`read_store.py` still needs it; mutating setup and onboarding commands stop at repository and worktree boundaries):
@@ -128,7 +145,7 @@ Priority 7 (base): <module>/bmod.toml [bmod.config_defaults]  (shipped unasked m
 
 `resolve_customization.py` and `read_store.py` stack the workspace's and the repository's own override files in the same order.
 
-Outer workspace layers expand `{project-root}` and relative path fields against the workspace root rather than the inner repository.
+Outer workspace layers expand `{project-root}` and relative paths against the workspace root. A nested project can use a workspace selection only when it shares the same output folder and checkout.
 
 - **Isolating a standalone repo:** Set `core.standalone = true` in a repo's `_bmad/config.toml`, `_bmad/custom/config.toml`, or `config.user.toml` to disable workspace inheritance, or pass `--no-workspace` for one-off isolation on `resolve_config.py`, `resolve_customization.py`, `render_skill.py`, `tickets.py`, or `read_store.py`.
 - **Write protection across boundaries:** Mutating setup and onboarding commands refuse to modify an outer parent workspace or linked `bmad.workspace` target unless you pass `--project-root <workspace>` explicitly.

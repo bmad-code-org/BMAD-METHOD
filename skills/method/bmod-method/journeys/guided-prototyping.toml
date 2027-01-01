@@ -1,0 +1,15 @@
+name = "Guided Prototyping"
+when = "Want to play with ideas or vibe code."
+why = "Learn by trying before planning."
+next = ["method/quick-build", "method/greenfield"]
+
+[choose]
+suggest = ["prototype-plan"]
+guidance = "Find the thing they want to see or try. Offer a concrete first experiment. A written hypothesis is useful when someone else must evaluate it. A quick experiment can start immediately."
+
+[try]
+suggest = ["ux-quick", "design-direction", "bmad-agent-dev:BUILD"]
+guidance = "Make the smallest runnable example with safe sample data. Compare genuinely different interactions for a design question. For a rule, show how actions change state and let the person try a counterexample. Explain how to try and reset it."
+
+[iterate]
+guidance = "Ask what surprised them. Try a change, keep a decision, drop the idea or stop. Distinguish observations from guesses and agreed behavior from disposable code. Check what needs hardening before reusing a prototype for real work."

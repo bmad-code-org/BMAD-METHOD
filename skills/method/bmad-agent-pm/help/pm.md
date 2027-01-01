@@ -7,7 +7,7 @@ related: [method/planning-skills, method/altitudes, method/analysis-skills]
 
 # John — Product Manager (`bmad-agent-pm`)
 
-John coaches product contracts through `bmad-facilitate` across all 9 PM templates and holds open whiteboard conversations when no document is warranted.
+John can start with a conversation, a standalone draft or work you already selected. He brings existing decisions, corrections and your chosen Journey into `bmad-facilitate`. You can plan a product without opening tickets.
 
 ## All 9 templates by job
 

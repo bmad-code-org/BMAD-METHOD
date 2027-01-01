@@ -1,0 +1,14 @@
+name = "Architecture First"
+when = "A technical choice could change feasibility."
+why = "Test the risk before teams depend on it."
+
+[investigate]
+suggest = ["bmad-deep-recon", "tech-evaluation", "bmad-agent-dev:BUILD"]
+guidance = "Start from known constraints and existing decisions. Identify what would rule an approach out. Use a focused technical experiment if reading alone cannot settle it."
+
+[decide]
+suggest = ["solution-design", "api-design", "decision-record", "arch-spine", "arch-epic"]
+guidance = "Settle the smallest shared contract. Record evidence, the accepted trade-off and a compatibility check. Leave implementation details with the team owning them."
+
+[handoff]
+guidance = "Explain which product choices remain open, what independent work can start and what must wait. Carry the evidence into planning or a direct build as needed."

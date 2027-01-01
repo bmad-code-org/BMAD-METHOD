@@ -34,7 +34,7 @@ Skip a PRD when one person makes the calls and the goal fits in a few paragraphs
 
 Ask for John by name, describe what you want to achieve and point him at any existing material such as a product brief, research notes or an existing PRD. For a PRD request, John chooses a fitting outline, tells you once that he’ll keep a local draft and saves the first useful facts. You can ask for a chat-only preview or say “no saving.”
 
-If no active initiative is set yet, John first offers to set one up with the `bmad` skill so the PRD and the initiative Sofia later writes share the same folder.
+John can start a standalone PRD without an initiative. Name a location for this draft or ask him to continue your [active work](../start/the-bmad-agent.md#track-and-switch-your-active-work). He carries the chosen Journey and applicable requirements into the draft.
 
 If you have more to add, John invites rough notes and decisions in any order. When a parent PRD already settles the broader plan, he asks only what this document adds. Even in step-by-step mode, he uses your answers wherever they apply, briefly acknowledges settled sections and asks about gaps that could change the plan. He updates the draft as you go.
 

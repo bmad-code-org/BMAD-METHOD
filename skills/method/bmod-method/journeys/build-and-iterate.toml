@@ -1,0 +1,13 @@
+name = "Build and Iterate"
+when = "Want a working first version to keep."
+why = "Grow it in small, usable changes."
+
+[build]
+suggest = ["bmad-agent-dev:BUILD"]
+guidance = "Choose one thing the person can really do end to end. Settle just enough to build it. Use the existing stack or recommend a minimal setup. Make the first version easy to run and check."
+
+[try]
+guidance = "Show how to use it. Let them try it before expanding the scope. Ask what to keep or change, then build the next useful improvement with a check for what already worked."
+
+[review]
+suggest = ["bmad-code-review"]

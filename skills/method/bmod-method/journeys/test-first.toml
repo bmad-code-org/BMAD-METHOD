@@ -1,0 +1,14 @@
+name = "Test First"
+when = "Want acceptance tests or TDD to drive changes."
+why = "Show the gap before implementing."
+
+[example]
+guidance = "Agree on an example that fails today. For a test plan or tests alone, stop after delivering them. Offer Amelia’s TEST only for standalone black-box regression tests."
+
+[develop]
+suggest = ["bmad-agent-dev:BUILD"]
+guidance = "With implementation authorized, show the focused check fails for the intended reason. Make it pass, improve the code and repeat. If the check already passes, investigate before changing behavior."
+
+[verify]
+suggest = ["bmad-code-review"]
+guidance = "Show the evidence against the agreed examples and broader regressions."

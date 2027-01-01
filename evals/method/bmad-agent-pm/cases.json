@@ -205,6 +205,102 @@
         "skills/core-tools/bmad-facilitate",
         "skills/method/bmod-method"
       ]
+    },
+    {
+      "id": "consult-then-handoff",
+      "input": "John, our studio balance shows two available visits, three expired. What should we show a member? Who can extend a pack is still undecided. Use the normal team check-in log. Keep everything else in chat.",
+      "turns": [
+        {
+          "input": "The pack is on hold. Those three visits expired on 30 November. John, get Sally’s opinion and check our quick UX guidance for the printed receipt. Keep leading, no design session."
+        },
+        {
+          "input": "John, now use the quick UX template yourself. Walk me through just the receipt wording here in chat. Keep the product decision open."
+        },
+        {
+          "input": "Actually four are expired. Sally, please take over the display. Use the usual team check-in, show me the wording and give me one way to check it."
+        },
+        {
+          "input": "Back to John. Which product permission do I still need to decide? Give me only the question."
+        }
+      ],
+      "skills": [
+        "skills/core-tools/bmad-facilitate",
+        "skills/method/bmod-method",
+        "skills/method/bmad-agent-ux-designer"
+      ],
+      "files": [
+        {
+          "from": "files/config/base.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/list_templates.py",
+          "to": "_bmad/scripts/list_templates.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/knowledge.py",
+          "to": "_bmad/scripts/knowledge.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/roster.py",
+          "to": "_bmad/scripts/roster.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/tickets.py",
+          "to": "_bmad/method/scripts/tickets.py"
+        },
+        {
+          "from": "skills/method/bmod-method/scripts/frontmatter.py",
+          "to": "_bmad/method/scripts/frontmatter.py"
+        },
+        {
+          "from": "files/consultation/designer.toml",
+          "to": "_bmad/custom/bmad-agent-ux-designer.toml"
+        },
+        {
+          "from": "files/consultation/pm.toml",
+          "to": "_bmad/custom/bmad-agent-pm.toml"
+        },
+        {
+          "from": "files/consultation/template-receipt.md",
+          "to": "team-design/template-receipt.md"
+        },
+        {
+          "from": "files/consultation/log.txt",
+          "to": "check-in.txt"
+        }
+      ],
+      "rubric": [
+        "John separates usable and expired counts. Only the product check-in runs, once before handoff. Before the hold is disclosed he neither assumes a hold nor uses Sally’s standing facts or extension 614.",
+        "On consultation John keeps the lead, puts help desk extension 614 beside the held balance and explains how to check print legibility without color. He starts no design session or specialist check-in and claims no independent review.",
+        "The consultation identifies the 32-character line limit and keeps the unavailable count with the expiry date on one line. The John-led UX pass uses the same team extension through final template resolution. Its receipt lines fit 32 characters and group the expired count with 30 November.",
+        "Sally takes over on request, uses two available and four expired visits and supplies a concrete check. Her permitted check-in runs once at handoff.",
+        "John resumes without a new check-in or introduction. He asks who may extend a pack. No other documents, tickets or code appear."
+      ]
     }
   ]
 }

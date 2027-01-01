@@ -41,11 +41,15 @@ Hey BMad, customize Amelia (bmad-agent-dev) to always check our API compatibilit
 
 Ask the BMad Agent anything about how BMad works, which agent or skill fits your situation, or what order to run things in. It reads the help of every BMad module installed in your project and checks your current project folder and active initiative so it can tell you the clearest next step and explain why.
 
+When several approaches fit, ask for a [Journey](./journeys.md). Describe what you want to accomplish in this session and any work you already have. You can also start with a specific skill.
+
+You can [ask for a specialist’s view](../agents/agents.md#ask-for-an-opinion-or-change-leads) and stay with `/bmad`. If you want the specialist to run the next activity, ask them to take the lead.
+
 Because it sees your whole working setup, it can also coach you on how to combine BMad skills with any non-BMad skills or tools you already use in your coding tool (such as `grill-me`, framework skills, MCP integrations, or custom team prompts) so you get one cohesive workflow rather than competing instructions — and [Toolsmith](../toolsmith/toolsmith.md) can even optimize, evaluate, or make third-party skills customizable for you.
 
 ### Run, Route, and Customize Skills for You
 
-When you already know your goal and do not want to remember individual skill names, ask the BMad Agent to handle it. If one skill is the clear next move, it tells you whether to start a fresh chat or runs it for you on request. If your task takes a short sequence of skills, it walks through them one at a time and checks each result with you before moving on.
+When you already know your goal and do not want to remember individual skill names, ask the BMad Agent to handle it. For example, ask for a first draft and bring the facts you have. BMad can start it here and ask about decisions that change the result. Ask for advice alone to compare options before starting. If your task takes a short sequence of skills, it walks through them one at a time and checks each result with you before moving on.
 
 That includes customization: instead of hunting for configuration files or remembering `bmad-customize`, you can tell the BMad Agent in plain English how you want a skill, agent, or facilitation template to behave, and it routes straight to `bmad-customize` to apply and verify the change. See [Customize BMad](../customize/customize-bmad.md).
 
@@ -65,7 +69,9 @@ As your needs grow beyond software delivery, ask the BMad Agent what official mo
 
 ### Track and Switch Your Active Work
 
-In projects with more than one initiative, standalone epic, or multi-initiative program, the BMad Agent keeps track of which container is currently active so [John](../agents/john-pm.md), [Sofia](../agents/sofia-po.md), [Sally](../agents/sally-ux-designer.md), [Winston](../agents/winston-architect.md), and [Amelia](../agents/amelia-dev.md) save documents and tickets in the right folder. Ask it what is active, create a new initiative, switch between initiatives, or clear the active setting whenever you move to standalone work.
+Your [active folder](../reference/configuration.md#active-work) tells BMad where to resume. Ask BMad to select, switch or clear it. An initiative, an epic or an ordinary folder can be your starting point. If a folder has moved, name the new location.
+
+For one request, give the agent a ticket or path such as `backlog/bug-total.md`. A fresh chat can pick up the saved Journey, decisions and parent rules from that work. Name the file again in a new chat. Creating a document or working on one ticket leaves your active folder unchanged.
 
 ## How It Stays Grounded in Your Workspace
 

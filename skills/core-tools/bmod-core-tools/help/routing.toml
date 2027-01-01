@@ -4,7 +4,7 @@ not_for = "Domain-specific workflows owned by other installed modules."
 docs_url = "https://docs.bmad-method.org/"
 rules = [
   "No mandatory gates: offer core tools only when useful.",
-  "Recommend only skills in Installed Skills; never invent uninstalled domain skills or templates.",
+  "Match Journeys to how people want to work. Recommend only installed capabilities.",
 ]
 
 [[routes]]

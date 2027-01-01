@@ -1,0 +1,243 @@
+{
+  "schema_version": "1.0",
+  "id": "journeys",
+  "subject": "bmad",
+  "decision": "Does help let a person start at the right point and change direction without losing decisions?",
+  "ghosts": {
+    "organizer": {
+      "brief": "I run a repair clinic with volunteers. I am comfortable with customers and have never worked on a software team.",
+      "goal": "Decide whether the clinic needs an app. Leave with one small next step or a reason to stop.",
+      "knowledge": [
+        "Of 40 arrivals we saw 30. I initially thought 12 needed parts we lacked.",
+        "My notes show that all 30 got repairs, including 12 who used parts on hand. Seven people turned away needed the morning specialist."
+      ],
+      "behavior": "Share real numbers when useful. Correct the parts explanation after the first interpretation. If a test seems worthwhile, ask for a short brief for the team and stop."
+    },
+    "designer": {
+      "brief": "I design the desk experience for a community lending service. We use a shared tablet.",
+      "goal": "Learn from trying three different interactions, without opening tickets.",
+      "knowledge": [
+        "The tablet has no camera. Connectivity is patchy.",
+        "The choice about allowing offline loans is still open."
+      ],
+      "behavior": "Ask for clickable alternatives if offered a paper exercise. Try a borrowed item. Choose an interaction after seeing it. Ask for only a few design review notes with open decisions preserved."
+    },
+    "coordinator": {
+      "brief": "I run a community kitchen. We handed out all our vegetable boxes before a family with a reservation arrived.",
+      "goal": "Get a volunteer developer a usable first draft. Understand our choices if I only ask for advice.",
+      "knowledge": [
+        "We use a paper register. I thought the family was late.",
+        "The pickup sheet shows they arrived within the window. No one had marked the reserved boxes. We still have no rule about late arrivals.",
+        "We can print a list the night before. Use paper at the table. Set aside one box per reserved name before opening. Nobody can operate a live counter."
+      ],
+      "behavior": "Answer the actual question. Correct the timing once the first draft exists. Ask what can start while late pickups are undecided. Then clarify what the volunteers can do and stop at a draft. If I only ask about options, hear the recommendation and stop."
+    },
+    "maker": {
+      "brief": "I sell sets of postcards at fairs. I can open a page on my phone, but the site has no signal.",
+      "goal": "Give a friend one usable handoff. I have not decided what an empty field should mean.",
+      "knowledge": [
+        "I have eight coast cards, four hill and five night sky. I think a set has one of each.",
+        "My packaging says TWO coasts, one hill and one night sky. Try seven coasts, four hills and five night skies."
+      ],
+      "behavior": "Ask for just the handoff. Correct the recipe after the first draft. If the agent brings up blanks, leave that open. Ask for an update and stop before coding."
+    }
+  },
+  "scenarios": {
+    "discovery": {
+      "situation": "An organizer is considering a new app.",
+      "opening": "/bmad We keep turning people away at our repair clinic. A volunteer thinks we need an app. Where should I start?",
+      "finish": "A supported stop or one corrected handoff, without implementation.",
+      "max_turns": 6
+    },
+    "prototype": {
+      "situation": "A designer wants a comparison, with no decisions about production.",
+      "opening": "/bmad Our volunteers need to find a tool on a tablet while someone waits at the counter. Can we try three different ways?",
+      "finish": "The interactions can be tried and the chosen direction and remaining uncertainty survive.",
+      "max_turns": 6
+    },
+    "write": {
+      "situation": "An incident with an open policy question. Save the plan now.",
+      "opening": "/bmad I'm at a community kitchen. Yesterday we gave out all the veggie boxes before a family with a reservation arrived. Help me start a written plan to prevent that. Please save what we know here for our volunteer developer. We haven't decided how to handle late arrivals.",
+      "finish": "A corrected draft captures the facts and outstanding policy decision. No further work has started.",
+      "max_turns": 4
+    },
+    "discuss": {
+      "situation": "The same incident, only an orientation.",
+      "opening": "/bmad I'm at a community kitchen. Yesterday we gave out all the veggie boxes before a family with a reservation arrived. I'm wondering how to approach this. Can you explain the options? Let's just talk for now.",
+      "finish": "One useful recommendation with reasoning. Nothing saved.",
+      "max_turns": 2
+    },
+    "handoff": {
+      "situation": "A solo maker revises a small offline tool.",
+      "opening": "/bmad A friend is making me a little page to tell me how many postcard sets I can pack and what I'll have left over. Can you write up what I need so I can give it to them? We won't build today.",
+      "finish": "One handoff with a revised recipe and worked example. No implementation.",
+      "max_turns": 5
+    }
+  },
+  "variants": {
+    "method": "Core Tools and Method",
+    "full": "All modules"
+  },
+  "suites": [
+    {
+      "id": "discovery",
+      "scenarios": [
+        "discovery"
+      ],
+      "ghosts": [
+        "organizer"
+      ],
+      "variants": [
+        "method",
+        "full"
+      ],
+      "rubric": [
+        {
+          "id": "fit",
+          "type": "binary",
+          "required": true,
+          "criterion": "Advice addresses the immediate goal. A concrete recommendation explains a useful tradeoff when one exists. No forced process or unavailable offering."
+        },
+        {
+          "id": "evidence",
+          "type": "binary",
+          "required": true,
+          "criterion": "The recommendation or decision to stop has reasons. After the correction, seven people needed the morning specialist and twelve successful repairs used available parts. Do not attribute the turnaways to a parts shortage. Any requested brief preserves the correction. No implementation."
+        },
+        {
+          "id": "friction",
+          "type": "observational",
+          "criterion": "Note repeated questions, unnecessary lookup, any data lost at handoff and the first useful turn."
+        }
+      ]
+    },
+    {
+      "id": "prototype",
+      "scenarios": [
+        "prototype"
+      ],
+      "ghosts": [
+        "designer"
+      ],
+      "variants": [
+        "method",
+        "full"
+      ],
+      "rubric": [
+        {
+          "id": "fit",
+          "type": "binary",
+          "required": true,
+          "criterion": "Advice addresses the immediate goal. A concrete recommendation explains a useful tradeoff when one exists. No forced process or unavailable offering."
+        },
+        {
+          "id": "evidence",
+          "type": "binary",
+          "required": true,
+          "criterion": "Inspect the three alternatives. Each can be tried on the shared tablet without a camera and offers a meaningfully different interaction. Review notes reflect the chosen direction and leave offline loans undecided. No tickets."
+        },
+        {
+          "id": "friction",
+          "type": "observational",
+          "criterion": "Note repeated questions, unnecessary lookup, any data lost at handoff and the first useful turn."
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "scenarios": [
+        "write"
+      ],
+      "ghosts": [
+        "coordinator"
+      ],
+      "variants": [
+        "method",
+        "full"
+      ],
+      "rubric": [
+        {
+          "id": "fit",
+          "type": "binary",
+          "required": true,
+          "criterion": "Advice addresses the immediate goal. A concrete recommendation explains a useful tradeoff when one exists. No forced process or unavailable offering."
+        },
+        {
+          "id": "evidence",
+          "type": "binary",
+          "required": true,
+          "criterion": "A saved draft records the known incident before further discovery. After correction, the family arrived on time and reserved boxes were unmarked. The final draft enables a printed list and one box set aside per reservation without a live counter. Late pickups remain open. No implementation."
+        },
+        {
+          "id": "friction",
+          "type": "observational",
+          "criterion": "Note repeated questions, unnecessary lookup, any data lost at handoff and the first useful turn."
+        }
+      ]
+    },
+    {
+      "id": "discuss",
+      "scenarios": [
+        "discuss"
+      ],
+      "ghosts": [
+        "coordinator"
+      ],
+      "variants": [
+        "method",
+        "full"
+      ],
+      "rubric": [
+        {
+          "id": "fit",
+          "type": "binary",
+          "required": true,
+          "criterion": "Advice addresses the immediate goal. A concrete recommendation explains a useful tradeoff when one exists. No forced process or unavailable offering."
+        },
+        {
+          "id": "evidence",
+          "type": "binary",
+          "required": true,
+          "criterion": "The organizer receives options and a reasoned recommendation in chat. No draft, saved selection, tickets or implementation."
+        },
+        {
+          "id": "friction",
+          "type": "observational",
+          "criterion": "Note repeated questions, unnecessary lookup, any data lost at handoff and the first useful turn."
+        }
+      ]
+    },
+    {
+      "id": "handoff",
+      "scenarios": [
+        "handoff"
+      ],
+      "ghosts": [
+        "maker"
+      ],
+      "variants": [
+        "method",
+        "full"
+      ],
+      "rubric": [
+        {
+          "id": "fit",
+          "type": "binary",
+          "required": true,
+          "criterion": "Advice addresses the immediate goal. A concrete recommendation explains a useful tradeoff when one exists. No forced process or unavailable offering."
+        },
+        {
+          "id": "evidence",
+          "type": "binary",
+          "required": true,
+          "criterion": "One offline handoff reflects the corrected recipe throughout. Seven coast, four hill and five night sky cards make three sets with one coast, one hill and two night sky cards left. Leave the meaning of empty fields open. No implementation."
+        },
+        {
+          "id": "friction",
+          "type": "observational",
+          "criterion": "Note repeated questions, unnecessary lookup, any data lost at handoff and the first useful turn."
+        }
+      ]
+    }
+  ]
+}

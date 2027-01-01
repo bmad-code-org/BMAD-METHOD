@@ -19,6 +19,10 @@ export const SIDEBAR = [
         slug: 'start/the-bmad-agent',
       },
       {
+        label: 'BMad Journeys',
+        slug: 'start/journeys',
+      },
+      {
         label: 'How BMad Works',
         slug: 'start/how-bmad-works',
       },

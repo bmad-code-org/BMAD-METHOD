@@ -74,7 +74,7 @@ my coach and tell me which line changed the conversation.
 
 New templates without output definitions default to conversation. Use `capture: chat` for feedback here or `capture: none` to keep a possible output in reserve. A top-level `## Output` section or `outputs` list defaults to `capture: artifact`. Headings in code examples have no effect. Browsing a template alone never starts a draft.
 
-At wrap-up, the facilitator lists meaningful open questions and offers to work through them. You can leave them open. Ask for just the result to skip the offer, or say “stop” to end the conversation immediately.
+At the end of a conversation or document, the facilitator explains the result and what any open questions affect. It uses your [Journey](../start/journeys.md) or asks BMad Help for a useful next step. You can continue here, start a fresh chat with a specialist or stop. A short exercise inside a larger task returns you to that task. Ask for just the result to skip suggestions.
 
 ## Saving, resuming and checking work
 

@@ -4,4 +4,4 @@
 {% else %}
 - Include the finding in the result when written. Leave the fix for a separate decision and continue without waiting.
 {% endif %}
-- Write to `{{ initiative_folder }}/deferred-work.md` only if the user asks to defer. Check for the same root cause first and skip duplicates. In orchestration the parent handles this once across workers.
+- Only on request, defer to `deferred-work.md` in the verified work folder. With no work folder, use `{{ initiative_folder }}/deferred-work.md`. Check for the same root cause first and skip duplicates. In orchestration the parent handles this once across workers.

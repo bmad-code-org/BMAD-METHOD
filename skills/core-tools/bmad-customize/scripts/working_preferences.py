@@ -20,12 +20,15 @@ sys.dont_write_bytecode = True
 KEY = "working_preferences"
 
 
-def edited(data: bytes, value: str | None) -> bytes:
-    from config_utils import toml_equal
+def edited(data: bytes, value: str | None, *, inherited: bool = False) -> bytes:
+    from config_utils import drop_inherited_selection, toml_equal
 
     text = data.decode("utf-8-sig")
     expected = tomllib.loads(text)
     document = tomlkit.parse(text)
+    if inherited:
+        drop_inherited_selection(expected)
+        drop_inherited_selection(document)
     if "core" not in document:
         document.add("core", tomlkit.table())
     if not isinstance(expected.setdefault("core", {}), dict):
@@ -52,7 +55,7 @@ def save(project: Path, previous: str | None, value: str | None) -> dict:
     sys.path.insert(0, str(scripts))
     import config_utils as config
 
-    if not hasattr(config, "preference_source"):
+    if not hasattr(config, "drop_inherited_selection"):
         raise SystemExit("Refresh this project's shared scripts with bmad setup.")
     worktree = config.find_worktree_boundary()
     if worktree and not project.is_relative_to(worktree):
@@ -79,7 +82,7 @@ def save_locked(config, project: Path, target: Path, previous: str | None, value
         return {"saved": False, "removed": False, "effective_source": scope}
     if source != target and original is not None and KEY in tomllib.loads(original.decode("utf-8-sig")).get("core", {}):
         config.require_private_config(source)
-    result = edited(original or b"", value)
+    result = edited(original or b"", value, inherited=source != target)
     target.parent.mkdir(parents=True, exist_ok=True)
     with config.staging_path(target) as temporary:
         fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)

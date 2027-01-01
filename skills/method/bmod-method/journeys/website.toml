@@ -1,0 +1,15 @@
+name = "Build a Website"
+when = "A public site, landing page, docs or portfolio."
+why = "Design around the visitor’s goal."
+
+[design]
+suggest = ["website-design", "trigger-map", "brand-identity", "design-direction", "bmad-creative-agent-director"]
+guidance = "Start with Website Design or reuse approved pages and copy. Clarify what visitors should do. Linking to a service can keep the site simple. If the team needs to run that service too, offer a prototype or broader product plan."
+
+[build]
+suggest = ["bmad-agent-dev:BUILD", "bmad-agent-architect"]
+guidance = "Use the agreed pages, design files and mockups. Involve architecture only for consequential choices. Verify the main visitor action on a phone and desktop."
+
+[check]
+suggest = ["ux-audit", "bmad-code-review"]
+guidance = "Offer a usability or independent code review when useful. Preserve an agreed earlier review. Publishing is a separate decision."

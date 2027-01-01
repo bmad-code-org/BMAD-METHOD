@@ -50,7 +50,7 @@ A `program-<slug>/` (`type: program`) nests child `initiative-*` folders under `
 
 On a program or parent initiative container:
 
-- `tickets.py find`, `pull`, `mark`, `mirror`, `note`, `add`, and `move` exit with an error stating that the container holds initiatives. Point `core.active_initiative` at a child initiative (for example, `program-shop/tickets/initiative-checkout`) before building stories.
+- `tickets.py find`, `pull`, `mark`, `mirror`, `note`, `add`, and `move` exit with an error stating that the container holds initiatives. Pass the absolute path to the child board you want, such as the folder ending in `program-shop/tickets/initiative-checkout`. Your default stays the same unless you ask to switch.
 - `tickets.py next` reports `initiatives`, `order_conflict`, and `ready`.
 - `tickets.py status` reports `initiatives[]` and recursively rolls up open child initiatives into aggregate `counts`, `unrefined_epics` (`<child>/<epic>`), and `ready_entries` (`<child>/<ref>`) (`done` and `dropped` children contribute only to `counts`, and `waiting_on`-blocked children are omitted from `ready_entries`).
 - `tickets.py trace` rolls up child initiative traces and verifies parent declared IDs and governing invariants across children.
@@ -71,7 +71,7 @@ Each container file (`program-*.md`, `initiative-*.md`, `epic-*.md`) is the spec
 | References | Companion documents downstream skills read beside the ticket (such as UX docs and `arch-spine` / `arch-epic`) | Sofia |
 | Notes | `Assumption:`, `Open question:`, dated `Decision:`, and `Dropped:` lines | Sofia |
 
-The container's frontmatter lists the inputs Sofia used in `sources:`. It lists the documents the team needs to build or verify the work in `companions:`. An approved customer flow that serves both purposes belongs in both lists, whatever its format.
+The container's frontmatter lists the inputs Sofia used in `sources:`. It lists the documents the team needs to build or verify the work in `companions:`. An approved customer flow that serves both purposes belongs in both lists, whatever its format. Both resolve from the project root. External files can use absolute paths or URLs. In other planning documents, companions resolve beside the document unless prefixed with `{project-root}/`.
 
 Sofia puts the material a builder needs for one story in its `context:` and cites the relevant sections in References. For example, a checkout story could link to a design in the repo and a signed price schedule in a shared folder. Use a project-relative path for the design. Give the schedule an absolute path or a stable link because `../` can point somewhere else in another worktree.
 
@@ -244,12 +244,24 @@ For document links, read `sources:` and `companions:` from the container ticket.
 
 `tickets.py` is installed at `_bmad/method/scripts/tickets.py` and prints one JSON object per call. Sofia and the build skills invoke it automatically. When called without a folder argument, `next`, `status`, `trace`, `find`, `body`, `mark`, `reconcile`, `mirror`, and `note` resolve `core.active_initiative` — or fall back to the sole top-level container under `{output_folder}` when unset, reporting `"active_initiative_source": "only-container"` (`next`, `status`, and `trace` also report `backlog/`).
 
+For a focused lookup, use `context`. It locates one target and its direct parents, the working agreement and saved Journeys. It leaves the active selection unchanged and skips the tracker.
+
+```bash
+uv run _bmad/method/scripts/tickets.py --project-root . context
+uv run _bmad/method/scripts/tickets.py --project-root . context backlog/bug-total.md
+```
+
+Without a path, `context` uses the selected folder or reports `unselected` even when the store contains just one board. Pass `.` for the output root. Missing or invalid selections return `stale`. Check `problems` before relying on a reference. A result file alone does not prove completion.
+
 :::note[Upgrading scripts from 7.3]
+If your linked worktree relied on the main checkout's personal selection, [select the folder locally](./configuration.md#active-work) or pass a folder to the command.
+
 `tickets.py status` no longer returns `has_spec`, `unadopted_runs`, `companions` or `open_questions_count`. Read declared `companions:` from the ticket and ask Sofia to check planning documents and open decisions. If your scripts called Sofia's private `scripts/read_store.py`, use [`_bmad/method/scripts/read_store.py`](./map-your-tracker.md#change-the-mapping).
 :::
 
 | Subcommand | Purpose |
 | --- | --- |
+| `context [path]` | Returns the selected or named work, direct records, guidance locations and problems. The request path is relative to the output folder. For an epic or a named `spec-*.md`, the lookup includes the adjacent result path when present. Check that evidence before relying on it. |
 | `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
 | `status [dir]` | Resolves every ticket, container metadata field, drift warning, and dependency flag (`unpinned_after`, `undeclared_after`, `order_conflict`) |
 | `trace [dir]` | Checks declared IDs, invariant and OKR mappings, local context files and citations in plans or results. Result bodies must cite the story’s `covers`, `invariants` and `okrs` IDs. |

@@ -2,7 +2,7 @@
 
 Add deterministic end-to-end, API, or browser regression tests without altering product behavior (except minimal test hooks such as `data-testid`, listed in the report).
 
-1. **Scope scenarios:** Read any named ticket (`uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" find <ref>`) or feature code while keeping ticket files and ticket status read-only (never `pull` or `mark`, because black-box verification does not own ticket lifecycle). List plain-English user-visible scenarios tagged with verbatim traced IDs (`REQ`/`INV`/`OKR`), noting existing coverage.
+1. **Scope scenarios:** Read any named ticket (`uv run "{project-root}/_bmad/method/scripts/tickets.py" find <ref>`) or feature code while keeping ticket files and ticket status read-only (never `pull` or `mark`, because black-box verification does not own ticket lifecycle). List plain-English user-visible scenarios tagged with verbatim traced IDs (`REQ`/`INV`/`OKR`), noting existing coverage.
 {% if workflow.interactive %}
    Confirm the scenario list with the user before writing tests.
 {% endif %}

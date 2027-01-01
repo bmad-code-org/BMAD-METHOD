@@ -88,7 +88,7 @@ Every installation starts with the Core Tools module (`core-tools`), which provi
 
 ### bmad
 
-The BMad Agent. Ask a question in plain English and it answers from your installed modules, recommends prioritized next steps based on your active initiative and existing artifacts, and routes to or runs skills for you on request (including asking it to customize skills through `bmad-customize`). It also handles `bmad setup`, `bmad status`, `bmad migrate method`, adding and removing modules, a tour of what is installed, and active initiative switching.
+The BMad Agent. Ask a question in plain English and it answers from your installed modules, recommends prioritized next steps based on your active work and existing artifacts, and routes to or runs skills for you on request (including asking it to customize skills through `bmad-customize`). It also handles `bmad setup`, `bmad status`, `bmad migrate method`, adding and removing modules, a tour of what is installed, and active initiative switching.
 
 **Input:** A plain-language question, a request to run or customize a skill, or a management command (`bmad setup`, `bmad status`, `bmad migrate`). **Output:** Prioritized guidance, the delegated skill run, or the command's result.
 

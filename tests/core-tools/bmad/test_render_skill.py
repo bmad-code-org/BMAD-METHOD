@@ -917,7 +917,7 @@ class RenderSkillTests(unittest.TestCase):
         snap = self._assert_rendered(rs.render(ws.project, skill), ws.project, "bmad-agent-dev")
         markdown = _markdown(snap)
         folder = (ws.project.resolve() / "_bmad-output" / "initiative-checkout").as_posix()
-        self.assertIn(f"{folder}/spec-<slug>.md", markdown)
+        self.assertIn(f"`{folder}`", (snap / "references" / "spec.md").read_text(encoding="utf-8"))
         self.assertIn(f"{folder}/<slug>-result.md", markdown)
         self.assertNotIn("no active ticket tree", markdown)
 
@@ -1520,20 +1520,39 @@ class RenderSkillTests(unittest.TestCase):
         self.assertEqual(file_err.returncode, 1)
         self.assertIn("HALT: skill path is not a directory", file_err.stdout)
 
+    def _activation_command(self, ws, skill):
+        text = (skill / "SKILL.md").read_text(encoding="utf-8")
+        fenced = re.search(r"```bash\n(.*?)```", text, re.S)
+        self.assertIsNotNone(fenced, f"{skill.name}: SKILL.md ships no bash command")
+        return fenced.group(1).strip().replace("{project-root}", str(ws.project)).replace("{skill-root}", str(skill))
+
+    def test_linked_checkout_reuses_installed_renderer_without_inheriting_selected_work(self):
+        ws = self._workspace()
+        (ws.bmad / "custom/config.user.toml").write_text('[core]\nactive_initiative="east"\n', encoding="utf-8")
+        linked = ws.outer / "linked project"
+        linked.mkdir()
+        gitdir = ws.project / ".git/worktrees/linked"
+        gitdir.mkdir(parents=True)
+        (gitdir / "commondir").write_text("../..\n", encoding="utf-8")
+        (linked / ".git").write_text(f"gitdir: {gitdir}\n", encoding="utf-8")
+        for name in ("bmad-agent-dev", "bmad-agent-po", "bmad-build", "bmad-build-auto"):
+            with self.subTest(name):
+                command = self._activation_command(ws, self._skill(ws, name))
+                if "--in-memory" not in command:
+                    command += " --in-memory"
+                for cwd, selection in ((ws.project, '"east"'), (linked, "null")):
+                    result = subprocess.run(
+                        command, cwd=cwd, shell=True, text=True, encoding="utf-8", capture_output=True
+                    )
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn(f'"active_initiative": {selection}', result.stdout)
+
     def test_skill_md_command_dispatches_for_every_rendered_skill(self):
         for name in RENDERED_SKILLS:
             with self.subTest(name):
                 ws = self._workspace()
                 skill = self._skill(ws, name)
-                text = (skill / "SKILL.md").read_text(encoding="utf-8")
-                fenced = re.search(r"```bash\n(.*?)```", text, re.S)
-                self.assertIsNotNone(fenced, f"{name}: SKILL.md ships no bash command")
-                command = (
-                    fenced.group(1)
-                    .strip()
-                    .replace("{project-root}", str(ws.project))
-                    .replace("{skill-root}", str(skill))
-                )
+                command = self._activation_command(ws, skill)
                 self.assertNotIn("{", command)
 
                 def invoke(cmd, project=ws.project):
@@ -1612,14 +1631,15 @@ class RenderSkillTests(unittest.TestCase):
             "    sys.exit(1)\n"
         )
         (ws.bmad / "scripts" / "render_skill.py").write_text(stale, encoding="utf-8")
-        text = (skill / "SKILL.md").read_text(encoding="utf-8")
-        fenced = re.search(r"```bash\n(.*?)```", text, re.S)
-        command = fenced.group(1).strip().replace("{project-root}", str(ws.project)).replace("{skill-root}", str(skill))
-        res = subprocess.run(command, cwd=ws.project, shell=True, text=True, encoding="utf-8", capture_output=True)
-        self.assertEqual(res.returncode, 1)
-        self.assertIn("HALT:", res.stdout)
-        self.assertIn("--require-version", res.stdout)
-        self.assertNotIn("{{ rendered(", res.stdout)
+        command = self._activation_command(ws, skill)
+        for flags, reason in (("", "--project-root"), (f' --project-root "{ws.project}"', "--require-version")):
+            res = subprocess.run(
+                command + flags, cwd=ws.project, shell=True, text=True, encoding="utf-8", capture_output=True
+            )
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("HALT:", res.stdout)
+            self.assertIn(reason, res.stdout)
+            self.assertNotIn("{{ rendered(", res.stdout)
         self.assertFalse((ws.bmad / "render").exists())
 
 

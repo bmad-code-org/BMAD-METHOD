@@ -49,11 +49,7 @@ Session facts (follow plain entries as written; read any `file:` paths or globs 
 
 ## Environment
 
-{% if initiative_folder == config.core.output_folder %}
-- Output folder for specs, result files, and deferred work: `{{ config.core.output_folder }}` (no active ticket tree).
-{% else %}
-- Active ticket tree and output folder: `{{ initiative_folder }}`
-{% endif %}
+Default output folder: `{{ initiative_folder }}`. For saved work use the Method’s scoped `context` lookup. The user’s explicit target takes precedence. Keep the current spec and agreed Journey through handoff.
 {% if workflow.interactive %}
 {% if agent.icon %}
 Start chat replies and progress updates with `{{ agent.icon }}` once and a space. Pass it to workflows while speaking. Skip empty or disabled icons, artifacts, headless runs and exact outputs.

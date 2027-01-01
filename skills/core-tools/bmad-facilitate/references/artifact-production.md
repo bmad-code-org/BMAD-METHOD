@@ -12,16 +12,16 @@ Read `## Output` and the relevant `outputs[].definition` before asking about eac
 
 ## Prepare
 
-In a configured project read the output settings.
+In a configured project, read the output settings from the current checkout.
 
 ```bash
 uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow
-uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder --key core.active_initiative --key modules.core-tools.design_system
+uv run "{project-root}/_bmad/scripts/resolve_config.py" --resolve-languages --key core.output_folder --key core.active_initiative --key modules.core-tools.design_system
 ```
 
 Use shipped defaults without setup. If settings fail, disclose skipped overrides and resolve any uncertainty about the destination or permissions before saving. Unresolved actions stay off.
 
-Use the existing path for Resume or Update. Otherwise prefer the participant's destination, caller path, template `output`, then `workflow.output`. Use an explicitly named file as given. Expand configured paths and omit an unset `{active_initiative}`.
+Use the existing path for Resume or Update. Otherwise prefer the participant's destination, caller path, template `output`, then `workflow.output`. Use an explicitly named file as given. Expand paths using the agreed scope. Omit `{active_initiative}` when unset. A named source never implies permission to overwrite it.
 
 For an HTML view use the caller, then `workflow.view`, then template default, else `offer`. Global `never` disables views. Respect single-file requests. Include an `always` view within authorized scope. For `offer`, include it only on acceptance. Read `projection.md` in full only when producing a view.
 
@@ -31,7 +31,7 @@ Write the first draft, revisions and companions in the document language. Locali
 
 Inside the chosen run folder, use declared output paths as given. If the primary has no filename, use `<id>-<slug>.md` with a short lowercase hyphenated slug. Keep legacy companions beside the primary.
 
-Check each destination before writing. Preserve permissions. Reject paths that escape the chosen folder, link elsewhere or collide.
+Recheck the checkout, output folder, selection and destination before writing. A conflicting switch pauses the affected write. Report what already saved and where. Preserve permissions. Reject paths that escape the chosen folder, link elsewhere or collide.
 
 Create only at vacant paths. Offer Resume for a draft, Update for an existing result or a fresh path. Protect finals, unmarked files and companions outside the authorized edit. Use one writer per file.
 
