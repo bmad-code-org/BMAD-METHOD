@@ -13,7 +13,7 @@ Hey BMad, I want people to book classes at my studio. I have an hour today and w
 
 If the question is whether visitors understand the booking choices, try **Guided Prototyping**. Ask Sally for two clickable versions of the booking step. If you already have a booking service and need a public page, **Build a Website** can help visitors find the right class. With approved page designs, you can take them straight to Amelia.
 
-A few words can change the recommendation. “I need to decide if prepaid classes are worth offering” calls for different help than “Build from this ticket and show me how to test it.”
+You can stop with a clearer idea or a decision about whether prepaid classes are worth offering. If you want to try them, BMad can help you compare a small change to your booking service with a separate app. Tell BMad which decisions you’ve already made so it can pick up from there.
 
 ## Pick a starting point
 

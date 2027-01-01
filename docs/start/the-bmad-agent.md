@@ -39,7 +39,7 @@ Hey BMad, customize Amelia (bmad-agent-dev) to always check our API compatibilit
 
 ### Answer Questions and Coach Your Next Step
 
-Ask the BMad Agent anything about how BMad works, which agent or skill fits your situation, or what order to run things in. It reads the help of every BMad module installed in your project and checks your current project folder and active initiative so it can tell you the clearest next step and explain why.
+Describe your goal and ask where to start. The BMad Agent recommends a next step, explains why it fits, and shows how to get started with the tools you have installed. If a simpler approach would work without BMad, it says so.
 
 When several approaches fit, ask for a [Journey](./journeys.md). Describe what you want to accomplish in this session and any work you already have. You can also start with a specific skill.
 
