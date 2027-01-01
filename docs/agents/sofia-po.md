@@ -34,7 +34,7 @@ For each story, Sofia writes clear acceptance criteria in plain language (concre
 
 ### Track progress and tell you what is next
 
-Ask Sofia to resume your [active work](../start/the-bmad-agent.md#track-and-switch-your-active-work) or name a board for a status check. She can show which tickets need decisions, which are ready to build and which are blocked.
+Ask Sofia to resume your [active work](../start/the-bmad-agent.md#track-and-switch-your-active-work) or name a board for a status check. She can show which tickets need decisions, which are ready to build and which are blocked. For a combined overview with the backlog, select a folder or have a single top-level container. You can always ask for the backlog alone.
 
 ### Handle changes mid-project
 

@@ -63,7 +63,7 @@ In `auto` mode, an ungrounded or ambiguous prompt with no ticket or spec halts c
 
 ### 4. Draft a Quick Spec (Interactive Only)
 
-When `references/spec.md` runs, Amelia never edits source or test files until you explicitly tell her to build:
+Amelia searches and drafts in the folder you name for this change. If you omit it, she uses the active folder or, if none is selected, the project output folder. She waits for your approval before editing source or tests.
 
 1. **Scope check & bug repro:** If recon shows the work needs deeper discovery, multi-story slicing, UX/design, architecture, or stress-testing first, she says so plainly and lets you choose between a fresh chat with a fitting installed specialist skill or scoping a single bounded slice with her. When speccing a reported bug, she confirms how it manifests and checks reproduction on `HEAD` at the closest real path first (stopping with observed evidence if expected behavior already holds, or asking whether to gather details, spec from indirect evidence, or stop when locally unreproducible).
 2. **Code-grounded clarification:** If no material decisions are open, she skips questions and writes a brief spec straight away; otherwise she asks only unblocked frontier decisions as a short numbered list with code-informed defaults, probing relevant boundary/failure classes and flagging any conflict with existing ADRs or reusable helpers.

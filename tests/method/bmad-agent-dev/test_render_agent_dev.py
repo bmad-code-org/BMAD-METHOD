@@ -220,7 +220,8 @@ class DevAgentRenderTests(unittest.TestCase):
         self.assertNotIn("no active ticket tree", wf_text)
         self.assertIn(f"`{expected}/<slug>-result.md`", finalize_text)
         self.assertIn(f"`{expected}/deferred-work.md`", finalize_text)
-        self.assertIn(f"`{expected}/spec-<slug>.md`", spec_text)
+        self.assertIn(f"`{expected}`", spec_text)
+        self.assertNotIn(f"{expected}/spec-<slug>.md", spec_text)
 
     def test_empty_personal_icon_hides_default(self):
         custom = self.project / "_bmad/custom/bmad-agent-dev.user.toml"

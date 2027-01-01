@@ -7,7 +7,7 @@ related: [method/review-choices, method/ticketing-and-epics, method/preparing-a-
 
 # Implementation Skills in Detail
 
-Use Amelia (`bmad-agent-dev`) for new development. She builds from a ticket, spec or explicit request to apply review patches. For interactive work without settled intent, she drafts a quick spec first. She can also coordinate stories (`ORCHESTRATE`), fix bugs (`DEBUG`), refactor (`REFACTOR`), simplify a diff (`SIMPLIFY`) or write black-box E2E tests (`TEST`).
+Use Amelia (`bmad-agent-dev`) for new development. She builds from a ticket, spec or explicit request to apply review patches. For interactive work without settled intent, she drafts a quick spec first. A folder named for this change takes precedence for research and drafting. She can also coordinate stories (`ORCHESTRATE`), fix bugs (`DEBUG`), refactor (`REFACTOR`), simplify a diff (`SIMPLIFY`) or write black-box E2E tests (`TEST`).
 
 Amelia tests and reviews changes at your chosen depth. Builds from a ticket, spec, intent file or existing result produce a separate proof file. Clear unticketed `auto` prompts without a source file and `TEST` skip that file. `workflow.commit` controls local commits. `SIMPLIFY` leaves edits uncommitted unless asked. Amelia never pushes.
 

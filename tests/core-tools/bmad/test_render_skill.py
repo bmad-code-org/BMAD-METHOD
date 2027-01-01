@@ -917,7 +917,7 @@ class RenderSkillTests(unittest.TestCase):
         snap = self._assert_rendered(rs.render(ws.project, skill), ws.project, "bmad-agent-dev")
         markdown = _markdown(snap)
         folder = (ws.project.resolve() / "_bmad-output" / "initiative-checkout").as_posix()
-        self.assertIn(f"{folder}/spec-<slug>.md", markdown)
+        self.assertIn(f"`{folder}`", (snap / "references" / "spec.md").read_text(encoding="utf-8"))
         self.assertIn(f"{folder}/<slug>-result.md", markdown)
         self.assertNotIn("no active ticket tree", markdown)
 

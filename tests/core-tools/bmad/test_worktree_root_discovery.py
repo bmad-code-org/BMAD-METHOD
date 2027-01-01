@@ -399,7 +399,7 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
     def test_output_location_expands_home_and_trims_padding(self):
         self.check_output_location("  ~/out  ", self.root / "home/out")
 
-    def test_output_location_follows_links_before_parent_traversal(self):
+    def test_output_location_matches_native_link_and_parent_traversal(self):
         target = self.root / "another/folder"
         target.mkdir(parents=True)
         project = self.root / "app"
@@ -408,7 +408,8 @@ class WorktreeRootDiscoveryTests(unittest.TestCase):
             (project / "via").symlink_to(target, target_is_directory=True)
         except OSError as error:
             self.skipTest(str(error))
-        self.check_output_location("via/../out", target.parent / "out")
+        # Windows collapses ".." before following the link. POSIX follows the link first.
+        self.check_output_location("via/../out", (project / "via/../out").resolve())
 
     def test_rendering_honors_original_checkout_when_workspace_is_disabled(self):
         workspace = self.root / "workspace"

@@ -8,7 +8,7 @@ Adapt coaching, specification depth and delivery structure independently. Sugges
 
 ## Find the right work
 
-When saved work or team rules matter and access is allowed, run `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" context`.
+When saved work or team rules matter and access is allowed, run `uv run "{project-root}/_bmad/method/scripts/tickets.py" context` from the current checkout.
 
 Append a named file or folder relative to `core.output_folder`, or `.` for unrelated new work. Without a path, check the active folder. If the folder is stale, explain what moved or is missing and offer to switch. Pause only work that needs that folder. Keep one-off requests local to this conversation.
 

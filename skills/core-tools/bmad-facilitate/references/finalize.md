@@ -22,6 +22,8 @@ Save only the reviewed result within the agreed scope. Read back the primary and
 
 For authorized delivery or completion actions read `completion.md` in full.
 
-## Final chat reply
+## Final reply
 
-After verifying the files, follow **Interactive wrap-up** in `SKILL.md`. Link the result and flag open checks unless asked for the result alone.
+For headless runs, return only the JSON specified in `headless.md`.
+
+In chat, follow **Interactive wrap-up** in `SKILL.md`. Link the result and flag open checks unless asked for the result alone.

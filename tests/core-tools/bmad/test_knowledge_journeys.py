@@ -1,3 +1,4 @@
+import io
 import json
 import sys
 from pathlib import Path
@@ -98,6 +99,15 @@ def test_effective_agent_and_template_without_private_context(project, capsys):
     assert opts["notes"]["owners"] == {"friend": "Jo"}
     assert cli(project, "--journey", "demo/talk", "--source") == 0
     assert capsys.readouterr().out == GUIDE
+
+
+def test_source_preserves_crlf_on_a_windows_text_stream(project, monkeypatch):
+    guide = GUIDE.replace("\n", "\r\n")
+    (project / ".agents/skills/coach/journeys/talk.toml").write_bytes(guide.encode("utf-8"))
+    output = io.StringIO(newline="\r\n")
+    monkeypatch.setattr(sys, "stdout", output)
+    assert cli(project, "--journey", "demo/talk", "--source") == 0
+    assert output.getvalue() == guide
 
 
 def test_plain_skill_outputs_and_cross_module_choices(project, capsys):

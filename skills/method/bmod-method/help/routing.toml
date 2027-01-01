@@ -1,7 +1,7 @@
 [module]
 role = "Plan, build and verify software."
 not_for = "Creative writing, startup finance or skill authoring."
-status_script = 'uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" context'
+status_script = 'uv run "{project-root}/_bmad/method/scripts/tickets.py" context'
 docs_url = "https://docs.bmad-method.org/"
 rules = [
   "Check named or active work. Widen only on request.",

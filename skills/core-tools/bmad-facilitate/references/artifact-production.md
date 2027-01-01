@@ -12,11 +12,11 @@ Read `## Output` and the relevant `outputs[].definition` before asking about eac
 
 ## Prepare
 
-In a configured project read the output settings.
+In a configured project, read the output settings from the current checkout.
 
 ```bash
 uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow
-uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages --key core.output_folder --key core.active_initiative --key modules.core-tools.design_system
+uv run "{project-root}/_bmad/scripts/resolve_config.py" --resolve-languages --key core.output_folder --key core.active_initiative --key modules.core-tools.design_system
 ```
 
 Use shipped defaults without setup. If settings fail, disclose skipped overrides and resolve any uncertainty about the destination or permissions before saving. Unresolved actions stay off.

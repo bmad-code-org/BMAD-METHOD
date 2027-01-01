@@ -10,7 +10,7 @@ Read the ticket before changing it. For published work, match the saved `remote`
 
 - `find`'s `<ref>` is `<epic id>.<entry id>`, an entry id with its epic folder, a tracker id, a file name, or an unbroken title phrase; for looser words, pick from `status`, asking when several fit. Its `story_file` is null until pulled; `plan` is the result/plan path (`<type>-<slug>-result.md`, or legacy `*-plan.md`), existing or not.
 - `tickets.py next [<folder>]` groups open tickets by next step; `tickets.py status [<folder>]` lists every ticket.
-- For one board, pass its verified absolute folder path as `<folder>`, including for `backlog`. Without a folder argument `next` and `status` include `backlog`. On a program or parent initiative they list its child initiatives under `initiatives`.
+- For one board, including `backlog` alone, pass its verified absolute folder path. Without a folder, `next` and `status` require an active folder or a sole top-level container and include `backlog`. On a program or parent initiative they list its child initiatives under `initiatives`.
 - Before `next --synced`, refresh the relevant tickets and prerequisites per Tracker sync. Hold work with unverified status or dependencies. Offer independent work whose data is complete.
 
 Act with the user on any non-empty key:

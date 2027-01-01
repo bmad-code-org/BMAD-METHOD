@@ -344,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Unknown Journey {args.journey!r}. Check --journeys.", file=sys.stderr)
                 return 1
             if args.source:
-                sys.stdout.write(guide["source"])
+                sys.stdout.write(guide["source"].replace("\r\n", "\n"))
             else:
                 print(json.dumps(resolve_journey(guide, index, found, project_root), ensure_ascii=False, indent=2))
             return 0

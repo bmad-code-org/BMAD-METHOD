@@ -96,4 +96,4 @@ For a single decision, ask for just that record. For several deliverables, `outp
 
 ## Wrapping up
 
-At wrap-up you get the result and the impact of any open questions. A nested document or exercise returns you to the original task. For standalone work, the facilitator follows your chosen Journey or consults BMad Help to recommend a next step. You decide whether to continue here or start a fresh chat with a specialist. Say “just the result” to skip suggestions or “stop” to end the exchange.
+In chat you get the result and the impact of any open questions. A nested document or exercise returns you to the original task. For standalone work, the facilitator follows your chosen Journey or consults BMad Help to recommend a next step. You decide whether to continue here or start a fresh chat with a specialist. Say “just the result” to skip suggestions or “stop” to end the exchange.

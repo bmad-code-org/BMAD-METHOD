@@ -19,7 +19,7 @@ Use the named destination or a descriptive folder inside the configured output f
 
 When asked to create an empty container, use `<type>-<slug>/<type>-<slug>.md` with `type`, `title` and `parent` (parent folder name or `none`) in frontmatter. Place a top-level container in the output folder and a child in its parent’s `tickets/` folder. Offer to move dedicated seed folders inside and update their links. Leave shared inputs in place.
 
-For a lasting folder switch invoke `bmad` with the approved folder. Verify the effective folder with `tickets.py context`. Naming a file never changes personal settings. For one board, pass its verified absolute folder path to `tickets.py status`. Omit the path for the usual overview including the backlog. Keep results beside named specs in the output folder and requested deferrals with that work. If interrupted, report what saved and where.
+For a lasting folder switch invoke `bmad` with the approved folder. Verify the effective folder with `tickets.py context`. Naming a file never changes personal settings. For one board, including the backlog alone, pass its verified absolute path to `tickets.py status`. Omit the path for an overview only with an active folder or a sole top-level container. Keep results beside named specs in the output folder and requested deferrals with that work. If interrupted, report what saved and where.
 
 ## Keep the approach with the work
 

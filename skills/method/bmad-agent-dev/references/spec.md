@@ -7,7 +7,9 @@ Turn the request into a concise, unambiguous spec before writing any code. Never
 
 Inspect the relevant code, callers, and any repo guides relevant to the change (`TESTING.md`, `ARCHITECTURE.md`, `DESIGN.md`, `GLOSSARY.md`, or `docs/adr/`) if present before asking anything. Search at the concept level for existing helpers or partial implementations so you reuse them instead of re-specifying solved work, and flag any conflict with an existing ADR.
 
-When the request names no prior docs, search `{{ initiative_folder }}` and the relevant epic for decisions or research on this change. Start with likely run folders such as `research-<slug>/research-<slug>.md` and follow the project's own layout and links. Read what applies, cite it in `references:` and tell the user what informed the spec.
+Use the verified folder for the requested work. Default to `{{ initiative_folder }}` only when no destination was given.
+
+When the request names no prior docs, search that folder and the relevant epic for decisions or research. Follow project links, cite what applies in `references:` and tell the user what informed the spec.
 
 When speccing a reported defect or bug, check whether the report states how the failure manifests (ask if unclear) and try to reproduce it on `HEAD` via the closest real path (local app/UI/API/CLI with seeded or demo data, or an unmocked test against the broken seam), removing reproduction artifacts while preserving pre-existing working-tree changes. If expected behavior already holds on `HEAD`, show the observed evidence instead of speccing a non-bug; if it cannot be reproduced locally (such as prod-only, timing, or external-system issues), show what you tried and ask whether to gather more details, spec from indirect evidence (flagging the unverified repro), or stop.
 
@@ -33,7 +35,7 @@ Keep section headings literal throughout drafting, revision and translation. Loc
 
 Once requirements are clear:
 
-1. Write a concise spec at `{{ initiative_folder }}/spec-<slug>.md` and print its clickable path:
+1. Write a concise spec at the requested path or as `spec-<slug>.md` in that work folder. Print its clickable path.
    - Compact YAML frontmatter: `title`, optional `source` (issue/PR URL or prompt context), and `references:` listing any recon reports or prior docs used so fresh-session builds and reviewers retain that context.
    - `## Intent & Invariants`: 1–3 sentences on what changes and why, numbered binding invariants (`INV-1..` in EARS ubiquitous or unwanted syntax), exclusions and behavior that must stay unchanged.
    - `## Requirements`: number each atomic EARS clause (`REQ-01`, `REQ-02`, …). Use a named subject and pragmatic ASD-STE100 active-voice clarity. Cover success and failure paths, adding a compact table for nontrivial inputs or errors.
