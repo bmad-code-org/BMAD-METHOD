@@ -2345,7 +2345,12 @@ def cmd_mark(args) -> dict:
         try:
             write_atomic(path, data, create=True)
         except FileExistsError:
-            raise TicketError(f"{path.name} exists already and is not the plan for {ref_name(t, tree)}") from None
+            expected = frontmatter.set_fields("", {"ticket": fields["ticket"]}).strip()
+            raise TicketError(
+                f"{path.name} exists already but was not linked to {ref_name(t, tree)}. "
+                "Verify ownership before editing. A result created by mark for this ticket has "
+                f"`{expected}` in its frontmatter."
+            ) from None
     else:
         values = {"status": args.status, **extra}
         if args.assignee is not None:

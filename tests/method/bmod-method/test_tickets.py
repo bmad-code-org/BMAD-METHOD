@@ -1505,6 +1505,35 @@ covers = ["R2", "R3"]
         )
         self.assertEqual(self.files(self.next()["in_progress"]), ["story-scaffold.md"])
 
+    def test_mark_checks_ticket_identity_after_a_result_is_rewritten(self):
+        self.seed()
+        folder = str(self.epic)
+        path = Path(self.mark(folder, "5", "in-progress", "--baseline", "abc")["plan"])
+        original = path.read_text(encoding="utf-8")
+        proof = "## Verification & AC Proof\n\nVerified.\n"
+        result = original.removesuffix("---\n") + "interactive: true\nreview: full\n---\n\n" + proof
+        for replacement in ("", "ticket: 7.5\n", "ticket: 4\n"):
+            with self.subTest(replacement=replacement):
+                rewritten = result.replace("ticket: 5\n", replacement)
+                path.write_text(rewritten, encoding="utf-8")
+                r = run("mark", folder, "5", "built")
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn("ticket: 5", r.stderr)
+                self.assertEqual(path.read_text(encoding="utf-8"), rewritten)
+
+        path.write_text(result, encoding="utf-8")
+        out = self.mark(folder, "5", "built")
+        self.assertFalse(out["created"])
+        self.assertEqual(path.read_text(encoding="utf-8"), result.replace("status: in-progress", "status: built"))
+
+    def test_mark_shows_the_quoted_ticket_key_for_a_backlog_collision(self):
+        backlog = self.add_backlog()
+        self.add("bug-login #2.md", ticket("draft", kind="bug"), backlog)
+        self.add("bug-login #2-result.md", "Unrelated file.\n", backlog)
+        r = run("mark", str(backlog), "bug-login #2", "built")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn('ticket: "bug-login #2"', json.loads(r.stderr)["error"])
+
     def test_mark_clears_the_leafs_blocking_fields_and_takes_a_literal_assignee(self):
         path = tk(self.epic) / "story-scaffold.md"
         path.write_text(ticket("", 1, blocked_at="2026-09-05", blocked_reason="legal"))
