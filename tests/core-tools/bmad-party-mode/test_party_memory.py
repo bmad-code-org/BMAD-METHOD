@@ -49,6 +49,25 @@ class PartyMemoryTest(unittest.TestCase):
         self.dir = Path(tmp.name) / "memories"
         self.file = self.dir / "crew" / "memory.md"
 
+    def test_forget_previews_without_migration_then_clears_only_this_party(self):
+        self.file.parent.mkdir(parents=True)
+        legacy = self.file.with_name(".memlog.md")
+        legacy.write_text(OLD_LOG, encoding="utf-8")
+        keep = self.file.with_name("other.md")
+        keep.touch()
+        run("remember", *self.where("other"), "--text", "keep")
+        code, preview, _ = run("forget", *self.where())
+        self.assertEqual(code, 0)
+        self.assertEqual(set(preview["paths"]), {str(self.file), str(legacy)})
+        self.assertFalse(self.file.exists())
+        self.file.write_text("- new", encoding="utf-8")
+        run("forget", *self.where())
+        self.assertTrue(self.file.exists() and legacy.exists())
+        self.assertEqual(run("forget", *self.where(), "--confirm")[0], 0)
+        self.assertFalse(run("recall", *self.where())[1]["exists"])
+        self.assertTrue(keep.exists())
+        self.assertEqual(run("recall", *self.where("other"))[1]["entries"], 1)
+
     def where(self, party="crew"):
         return ("--dir", str(self.dir), "--party", party)
 

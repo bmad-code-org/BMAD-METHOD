@@ -9,6 +9,8 @@ related: [method/implementation-skills, method/review-choices, method/multi-engi
 
 `bmad-build-auto` is a deprecated compatibility alias preserving the legacy `bmad-loop` single-ticket contract for existing factories and unattended loop harnesses. For new factories or direct runs, use `bmad-agent-dev` (`interactive=false` / `auto` for unattended runs, default `interactive=true` for direct work).
 
+A complete review may report zero findings. New integrations should use Amelia’s unattended mode. Keep the legacy result format for existing parsers.
+
 ## Preconditions & fit
 
 - **Use when:** Maintaining an existing orchestrator or `bmad-loop` harness that parses the legacy `bmad-build-auto` output contract (patterns settled, stories clearly specified, subagents available, clean git working tree).

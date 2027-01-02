@@ -2145,6 +2145,10 @@ class BmadSetupRepairTests(unittest.TestCase):
 
 
 class BmadRequirementVersionTests(unittest.TestCase):
+    def setUp(self):
+        state = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(mock.patch.dict(os.environ, {"XDG_STATE_HOME": state}))
+
     def fixture(self, root: Path, *, core_version: str, record: bool = True) -> tuple[Path, Path]:
         project = root / "project"
         project.mkdir()
@@ -2162,6 +2166,26 @@ class BmadRequirementVersionTests(unittest.TestCase):
         write_skill(root, "alpha-skill", "bmod-alpha")
         return project, skill
 
+    def test_incompatible_dependency_pin_needs_a_choice_even_without_remote_versions(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            project, skill = self.fixture(root, core_version="6.12.0")
+            # The fixtures are installed beside the project, in global scope.
+            state = root / "state"
+            lock = state / "skills/.skill-lock.json"
+            write(lock, json.dumps({"version": 3, "skills": {"bmod-core-tools": {"ref": "v6.12.0"}}}))
+            with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(state)}):
+                for report in (
+                    setup_report(self, project, skill),
+                    status_report(self, project, skill, "--module", "alpha"),
+                ):
+                    (entry,) = report["unmet_requirements"]
+                    self.assertEqual(entry["pinned_ref"], "v6.12.0")
+                    self.assertIn("6.13.0", entry["instruction"])
+                    self.assertIsNone(entry["install"])
+                    self.assertIsNone(report["next"])
+                    self.assertFalse(report["current"])
+
     def test_a_version_is_checked_through_the_named_skills_module(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             project, skill = self.fixture(Path(temp_dir), core_version="6.12.0")
@@ -2174,9 +2198,9 @@ class BmadRequirementVersionTests(unittest.TestCase):
             self.assertEqual(unmet["state"], "outdated")
             self.assertEqual(unmet["installed"], "6.12.0")
             self.assertEqual(unmet["minimum"], "6.13.0")
-            self.assertEqual(unmet["install"], "npx skills update")
+            self.assertEqual(unmet["install"], "bmad update")
             self.assertFalse(report["current"])
-            self.assertEqual(report["next"], "npx skills update")
+            self.assertEqual(report["next"], "bmad update")
 
     def test_a_met_minimum_and_its_next_build_are_accepted(self):
         for version in ("6.13.0", "6.13.0-next", "7.0.0"):
@@ -2223,9 +2247,9 @@ class BmadRequirementVersionTests(unittest.TestCase):
             self.assertEqual(
                 (unmet["requires"], unmet["state"], unmet["installed"]), ("old-skill", "unknown-version", None)
             )
-            self.assertEqual(unmet["install"], "npx skills update")
+            self.assertEqual(unmet["install"], "bmad update")
             self.assertFalse(report["current"])
-            self.assertEqual(report["next"], "npx skills update")
+            self.assertEqual(report["next"], "bmad update")
 
     def test_a_missing_module_record_with_no_install_command_is_not_current(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -3128,7 +3152,7 @@ class BmadStatusTests(unittest.TestCase):
             self.assertEqual(snapshot(root), before)
             self.assertFalse(fresh["bmad_exists"])
             self.assertEqual(fresh["shared_scripts"], "missing")
-            self.assertEqual(fresh["next"], "npx skills update")
+            self.assertEqual(fresh["next"], "bmad update")
 
             bmad = project / "_bmad"
             write(bmad / "config.toml", "[core]\nkeep = true\n")
@@ -3297,7 +3321,7 @@ class BmadStatusTests(unittest.TestCase):
             self.assertIn("'bmod.version'", by_module["broken"]["update"]["reason"])
             self.assertEqual(report["bmad"]["version"], "1.2.3")
             self.assertFalse(report["current"])
-            self.assertEqual(report["next"], "npx skills update")
+            self.assertEqual(report["next"], "bmad update")
             self.assertEqual(snapshot(root), before)
 
     def test_source_resolution_uses_https_roots_and_pins_github_to_main(self):

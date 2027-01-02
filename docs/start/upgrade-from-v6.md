@@ -20,7 +20,7 @@ The diagram compares the v6 sprint workflow with the v7 ticket tree. If you used
 | Building | `bmad-quick-dev`, or `bmad-create-story` followed by `bmad-dev-story` | Amelia (`bmad-agent-dev`, interactive or `auto`), who can also coordinate a whole epic. Review the work at `built` before marking it done |
 | Configuration | YAML files such as `_bmad/core/config.yaml` and `_bmad/bmm/config.yaml` | Layered TOML in `_bmad/config.toml` and `_bmad/custom/` |
 | Modules | `module.yaml`, a setup skill, and a help CSV | A module record (`bmod.toml`) that `bmad setup` registers |
-| Installer | The v6 `npx bmad-method install` | `npx bmad-method` wraps the Skills CLI; the Skills CLI and plugin marketplaces also work |
+| Installer | The v6 `npx bmad-method install` | `npx bmad-method install` includes Core Tools and your chosen modules |
 
 ## Where Each v6 Skill Went
 
@@ -78,7 +78,7 @@ Commit `_bmad/` and your output folder, or copy both somewhere safe. Setup and t
 
 ### 2. Install v7
 
-Run `npx bmad-method` and choose your modules, as described in [Install BMad](./install-bmad.md). The installer recognizes a v6 project and warns you before it upgrades.
+Run `npx bmad-method install` and choose your modules, as described in [Install BMad](./install-bmad.md). The installer recognizes a v6 project and warns you before it upgrades.
 
 ### 3. Run Setup
 
@@ -141,7 +141,7 @@ _bmad-output/
 For v6.0 to v6.4 projects (or when you do not need to carry forward old sprint files):
 
 1. Commit or archive your existing `_bmad/` and `_bmad-output/` folders so you keep a reference copy, then remove `_bmad/` from the project.
-2. Install v7 with `npx bmad-method` and run `/bmad setup`, as described in [Install BMad](./install-bmad.md).
+2. Install v7 with `npx bmad-method install` and run `/bmad setup`, as described in [Install BMad](./install-bmad.md).
 3. Run `bmad-project-context` to record repository rules in `AGENTS.md`, and use `bmad-distill` on any v6 specs or notes you want v7 planning agents to reference.
 
 ## Tips

@@ -63,7 +63,7 @@ skills = ["bmad"]
         self.assertIn("tea", avail)
         self.assertEqual(
             avail["founder"]["install"],
-            "npx skills add bmad-code-org/BMAD-METHOD/skills/founder --skill '*'",
+            "npx bmad-method install -m founder",
         )
         self.assertEqual(avail["founder"]["record_folder"], "bmad-founder-agent-advisor")
         self.assertNotIn("scope_warning", report)

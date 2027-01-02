@@ -4,21 +4,21 @@
 # ///
 """party_memory — a party's memory across sessions: `<memory dir>/<party>/memory.md`, one line per memory.
 
-Memories are only ever added at the end; nothing is edited or removed. To correct one, add an entry
-that supersedes it. To forget a party, delete its folder.
+Memories are appended. To correct one, add an entry that supersedes it.
 
     - (dynamic) Winston and Amelia clashed over the rewrite and have not made up
     - (callback by analyst) Mary calls the user's cat the real product owner
     - (outcome) the room agreed to ship the export before the dashboard
 
 Commands, each printing one line of JSON:
+  forget   --dir DIR --party ID [--confirm]                   preview both memory paths or erase them
   recall   --dir DIR --party ID                               where the memory is, whether it exists, how many entries
   remember --dir DIR --party ID --text STR [--type T] [--by W]   add one memory, creating the file on first use
 
 `--type` is the kind of memory (dynamic, moment, callback, outcome) and `--by` the persona it belongs to;
 both render as one tag, `(callback by analyst)`.
 
-A party whose memory was written before the file had this name keeps it in `.memlog.md`. Both commands
+A party whose memory was written before the file had this name keeps it in `.memlog.md`. Recall and remember
 rename that file to `memory.md` the first time they touch the party's folder, and stop with an error
 when they cannot.
 
@@ -41,11 +41,32 @@ class PartyMemoryError(Exception):
     pass
 
 
-def memory_path(directory: str, party: str) -> Path:
-    """<dir>/<party>/memory.md, taking over a `.memlog.md` left by an earlier version."""
+def party_folder(directory: str, party: str) -> Path:
     if not party or Path(party).name != party or party in (".", ".."):
         raise PartyMemoryError(f"--party must be a plain name, got {party!r}")
     folder = Path(directory) / party
+    if folder.is_symlink():
+        raise PartyMemoryError(f"refusing a linked party folder: {folder}")
+    return folder
+
+
+def cmd_forget(args) -> int:
+    folder = party_folder(args.dir, args.party)
+    paths = [folder / OLD_NAME, folder / NAME]
+    try:
+        if args.confirm:
+            # Remove the old log first so recall cannot revive it after a partial failure.
+            for path in paths:
+                path.unlink(missing_ok=True)
+    except OSError as error:
+        raise PartyMemoryError(f"cannot clear memory: {error}") from error
+    print(json.dumps({"ok": True, "paths": [str(p.absolute()) for p in paths], "cleared": args.confirm}))
+    return 0
+
+
+def memory_path(directory: str, party: str) -> Path:
+    """Take over a legacy log on recall or append only."""
+    folder = party_folder(directory, party)
     path, old = folder / NAME, folder / OLD_NAME
     if path.exists() or not old.is_file():
         return path
@@ -93,12 +114,15 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     for name, func, text in (
         ("recall", cmd_recall, "where a party's memory is and whether it exists"),
+        ("forget", cmd_forget, "preview or clear this party’s memory"),
         ("remember", cmd_remember, "add one memory"),
     ):
         sp = sub.add_parser(name, help=text)
         sp.add_argument("--dir", required=True, help="the folder holding every party's memory folder")
         sp.add_argument("--party", required=True, help="the party's id, which names its folder")
         sp.set_defaults(func=func)
+        if name == "forget":
+            sp.add_argument("--confirm", action="store_true", help="remove both memory files")
         if name == "remember":
             sp.add_argument("--text", required=True)
             sp.add_argument("--type", help="kind of memory, rendered as a tag")

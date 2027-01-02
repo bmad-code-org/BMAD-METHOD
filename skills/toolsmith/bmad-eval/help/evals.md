@@ -7,6 +7,8 @@ related: [bmad-eval/ghost-evals, bmad-eval/eval-best-practices, bmad-optimize/op
 
 # Test a skill, agent, prompt or workflow
 
+Keep login files and secret values out of trials and evidence. Use authorized host authentication.
+
 Describe what you want to learn. If you ask to “test this,” Eval checks what's already available and helps choose a starting point. You can ask it to add cases and run them in one request. Ask for design only to get reusable definitions without launching trials.
 
 | Technique | Question |

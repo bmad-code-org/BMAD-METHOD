@@ -564,8 +564,10 @@ def _setup_locked(
             changed = True
         ensure_dir(output)
 
-    unmet = unmet_requirements(installation, skill_root, module=None if selected is None else selected.module)
-    recommended = unmet_recommendations(installation, skill_root, module=None if selected is None else selected.module)
+    unmet = unmet_requirements(installation, project_root, module=None if selected is None else selected.module)
+    recommended = unmet_recommendations(
+        installation, project_root, module=None if selected is None else selected.module
+    )
     fallback_path = None if (user_added or local_user_present) else worktree_fallback_user_config_path(project_root)
     user_source_file = shown_path(fallback_path, project_root) if fallback_path is not None else USER_CONFIG
     remaining_user = user_merged if (user_added or local_user_present) else user_effective
@@ -1821,29 +1823,32 @@ def bmad_report(installation: Installation, skill_root: Path) -> dict[str, objec
 
 def unmet_requirements(
     installation: Installation,
-    skill_root: Path,
+    project_root: Path,
     *,
+    extra_project_roots: tuple[Path, ...] = (),
     module: str | None = None,
 ) -> list[dict[str, object]]:
     """Required skills the current install does not satisfy."""
-    return unmet_entries(installation, skill_root, "required_skills", module)
+    return unmet_entries(installation, project_root, "required_skills", module, extra_project_roots)
 
 
 def unmet_recommendations(
     installation: Installation,
-    skill_root: Path,
+    project_root: Path,
     *,
+    extra_project_roots: tuple[Path, ...] = (),
     module: str | None = None,
 ) -> list[dict[str, object]]:
     """Recommended skills that are absent or too old. Worth offering, never a fault."""
-    return unmet_entries(installation, skill_root, "recommended_skills", module)
+    return unmet_entries(installation, project_root, "recommended_skills", module, extra_project_roots)
 
 
 def unmet_entries(
     installation: Installation,
-    skill_root: Path,
+    project_root: Path,
     field: str,
     module: str | None,
+    extra_project_roots: tuple[Path, ...] = (),
 ) -> list[dict[str, object]]:
     """A module's list is checked once for the module, a skill's own list once for the skill."""
     by_folder = {installed.folder: installed for installed in installation.files}
@@ -1862,6 +1867,7 @@ def unmet_entries(
         for requirement in getattr(skill, field):
             declared.append((installed.folder, record.code if record else None, default_source or "", requirement))
 
+    modules = {item.folder: item for item in installation.modules}
     unmet: list[dict[str, object]] = []
     for folder, code, default_source, requirement in declared:
         if requirement.skill == folder or (module is not None and code != module):
@@ -1870,6 +1876,13 @@ def unmet_entries(
         if state is None:
             continue
         source = requirement.source if requirement.source is not None else default_source
+        dependency = by_folder.get(requirement.skill)
+        owner = requirement.skill
+        if dependency and dependency.parsed.skill and dependency.parsed.skill.bmod:
+            owner = dependency.parsed.skill.bmod
+        pin = None
+        if state in UPDATE_FIXES and owner in modules and requirement_channel(source) == "skills-cli":
+            pin = pinned_ref(project_root, modules[owner], extra_project_roots=extra_project_roots)
         unmet.append(
             {
                 "skill": folder,
@@ -1880,7 +1893,18 @@ def unmet_entries(
                 "state": state,
                 "source": source,
                 "channel": requirement_channel(source),
-                "install": fix_command(state, source, requirement.skill),
+                "install": None if pin else fix_command(state, source, requirement.skill),
+                **(
+                    {
+                        "pinned_ref": pin,
+                        "instruction": (
+                            f"{owner} is pinned to {pin}. Ask whether to keep the pin or select a release "
+                            f"satisfying {requirement.skill} {requirement.version} or later in the same scope."
+                        ),
+                    }
+                    if pin
+                    else {}
+                ),
             }
         )
     return unmet
@@ -1903,7 +1927,7 @@ def fix_command(state: str, source: str, skill: str) -> str | None:
     if state == "missing":
         return install_command(source, skill)
     if state in UPDATE_FIXES and requirement_channel(source) == "skills-cli":
-        return "npx skills update"
+        return "bmad update"
     return None
 
 
@@ -1922,9 +1946,11 @@ def next_step(
     for entry in unmet:
         if entry["state"] == "missing" and entry["install"] is not None:
             return str(entry["install"])
-    outdated = any(entry["state"] in UPDATE_FIXES and entry["channel"] == "skills-cli" for entry in unmet)
+    if any(entry.get("pinned_ref") for entry in unmet):
+        return None  # changing a dependency pin needs a decision before another command
+    outdated = any(entry["install"] == "bmad update" for entry in unmet)
     if outdated or update_available:
-        return "npx skills update"
+        return "bmad update"
     if setup_owed:
         return "bmad setup" if module is None else f"bmad setup {module}"
     return None
@@ -2397,7 +2423,7 @@ def status_report(
     custom = bmad / "custom"
     pending = pending_config_questions(project_root, skill_root, scoped)
     missing_defaults = find_missing_defaults(scoped, _merged, project_root)
-    unmet = unmet_requirements(installation, skill_root, module=code)
+    unmet = unmet_requirements(installation, project_root, module=code, extra_project_roots=extra_project_roots)
     gitignore_state = custom_gitignore_state(project_root)
     problems.extend(custom_gitignore_problems(gitignore_state))
     retired = retired_skills(scoped, installation.modules)
@@ -2451,7 +2477,9 @@ def status_report(
         "pending_questions": [question_json(question) for question in pending],
         "pending_defaults": [{"module": default.module, "key": default.key} for default in missing_defaults],
         "unmet_requirements": unmet,
-        "unmet_recommendations": unmet_recommendations(installation, skill_root, module=code),
+        "unmet_recommendations": unmet_recommendations(
+            installation, project_root, module=code, extra_project_roots=extra_project_roots
+        ),
         "problems": problems,
         **retirement_json(retirement),
         "custom_incompatible": incompatible,

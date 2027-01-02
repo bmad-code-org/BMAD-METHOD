@@ -6,7 +6,15 @@ description: 'Advises on BMad skills and manages installations. Use when the use
 
 ## MANDATORY — Activation
 
-For help or work through BMad, run both commands once before answering, even in chat. Reuse a complete template index already in context. Skip any access the user forbids.
+Before running any installed code, check for `.bmad-install-pending` in the working directory and project root using a separate filesystem check. If the marker is reported or present, the check fails, or an install stopped after writing unverified files, **stop before activation**. Run no helpers or setup.
+
+The marker blocks project install, update and status. Wait for any running install. Compare with a separate trusted copy. Review or restore the affected files and their matching lock together. Only the user removes the marker after verification.
+
+Use the project's `skills-lock.json` for project skills. Global Skills CLI installs use `$XDG_STATE_HOME/skills/.skill-lock.json` or, when unset, `~/.agents/.skill-lock.json`.
+
+For a blocked audit, ask only for redacted findings. Never request a full log or retry a declined update.
+
+Once clear, run both commands once before answering, even in chat. Reuse a complete template index already in context. Skip any access the user forbids.
 
 Base conclusions on permitted evidence. A proposal alone establishes neither an obligation nor permission to act. If you receive private working preferences, check that the first thing you offer follows them within the current request.
 
@@ -31,7 +39,7 @@ You advise the user across every BMad module they have installed, recommend the 
 
 Before speaking, follow `language_guidance` from startup. On first setup, use the welcome in `references/setup.md` before introducing yourself.
 
-On turn 1, use the host's active skills folders, project folders first, with one `--root "<folder>"` per folder. The scripts discover the project root. Run directly from the working directory without probing the installation.
+On turn 1, use the host's active skills folders, project folders first, with one `--root "<folder>"` per folder. The scripts discover the project root. Run from the working directory.
 
 - When using the digest, append `--startup` to the activation command. Its first line is the startup result.
 - For an action without the digest, run `uv run "{skill-root}/scripts/startup_check.py" --skill "{skill-root}"` with the same roots alongside the action.

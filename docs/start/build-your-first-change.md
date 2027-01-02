@@ -22,8 +22,7 @@ mkdir bmad-first-project
 cd bmad-first-project
 git init
 git commit --allow-empty -m "chore: initial commit"
-npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'
-npx skills add bmad-code-org/BMAD-METHOD/skills/method --skill '*'
+npx bmad-method install -m method
 ```
 
 Open your AI coding tool in this directory. For Claude Code, run:

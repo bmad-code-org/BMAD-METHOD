@@ -19,11 +19,10 @@ Update Core Tools and install the complete Toolsmith module below. Updating just
 
 ## Install the skills
 
-Check the [prerequisites](../start/install-bmad.md#prerequisites). Run these commands from the project folder. Skip the first if Core Tools 7.3.1 or later is already installed.
+Check the [prerequisites](../start/install-bmad.md#prerequisites). Run this command from the project folder. Core Tools is included.
 
 ```bash
-npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'
-npx skills add bmad-code-org/BMAD-METHOD/skills/toolsmith --skill '*'
+npx bmad-method install -m toolsmith
 ```
 
 Select your agent host and project scope if the installer asks. Open that project in your AI tool. Ask the `bmad` skill to run `bmad setup` for a new project or `bmad setup toolsmith` for an existing one.

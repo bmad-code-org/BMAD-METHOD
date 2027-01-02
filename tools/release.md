@@ -6,6 +6,15 @@ This is a hand-run process. This repository does not publish directly to npm; th
 
 The version lives in one place per module: the `version` line in the `[bmod]` table of `skills/method/bmod-method/bmod.toml`, `skills/core-tools/bmod-core-tools/bmod.toml`, `skills/toolsmith/bmod-toolsmith/bmod.toml`, `skills/founder/bmad-founder-agent-advisor/bmod.toml`, and `skills/creative/bmad-creative-agent-director/bmod.toml`. The skills of a module carry no version. Every module record in this repository carries the same version, and the stamper writes them together.
 
+## Installation security review
+
+Before promotion, record the installer and bundled Skills CLI versions. Inventory each shipped skill folder in every module, including newly added skills. Include TEA and Loop separately at their own commits. Save a private manifest of file hashes, source refs and dated provider links, ratings and reasons. Registry results are keyed by repository and skill name. Mark missing, partial and older reports explicitly.
+
+- Review every Critical and High finding against the candidate. Record the affected path, impact, owner, fix or evidence for reassessment. Hold the affected distribution for unresolved harmful behavior. Keep private reports and credentials out of public material.
+- In clean temporary projects check terminal approval and decline, a host-agent refusal, direct Skills CLI defaults for Core Tools and Method separately, and headless installer behavior with and without missing reports. Confirm a refused preflight changes no skills or lock entries. Test a late warning separately.
+- Upgrade the previous stable project. Compare source refs, selected tools, files, lock entries and setup status. Exercise Method alone and with TEA and Loop separately and together. Check global, plugin, pinned and partial installs stay in their intended scope.
+- Confirm published installer behavior and the security guide agree before announcing availability.
+
 ## Release notes
 
 Do this editorial work before pausing merges for the release. Follow both reviews whether preparing notes by hand or using a skill.
@@ -101,7 +110,7 @@ Review the same version-only changes before committing. `main` and the tag retai
 
 ## 5. Rebuild and verify
 
-In `bmad-code-org/bmad-installer`, once `BMAD-METHOD` `main` and tag `v$bmad_release_version` are live, publish `bmad-method@$bmad_release_version` to npm (optionally smoke-testing on `@next` first before setting `latest`). In `bmad-code-org/bmad-plugins`, confirm its release script sources `bmad-code-org/BMAD-METHOD` `main`, then run `python3 release.py` and follow that repository's instructions to review, validate, commit, and push the plugins. Verify the release through `npx bmad-method`, `npx skills add bmad-code-org/BMAD-METHOD`, and both the Claude and Codex marketplaces.
+In `bmad-code-org/bmad-installer`, once `BMAD-METHOD` `main` and tag `v$bmad_release_version` are live, publish `bmad-method@$bmad_release_version` to npm (optionally smoke-testing on `@next` first before setting `latest`). In `bmad-code-org/bmad-plugins`, confirm its release script sources `bmad-code-org/BMAD-METHOD` `main`, then run `python3 release.py` and follow that repository's instructions to review, validate, commit, and push the plugins. Repeat the installation security review against published artifacts and default CLI versions. Compare published hashes with the candidate, record updated provider results and request reassessment with exact public commits, paths, hashes and test evidence. Track outstanding findings separately. Verify existing Claude and Codex plugin installs through their managers.
 
 An installed module checks `main` through `raw.githubusercontent.com`, which caches files for around five minutes. Verify the release through Git first, or wait before trusting an update check that still reports the previous version.
 

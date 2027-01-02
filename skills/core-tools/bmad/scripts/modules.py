@@ -6,7 +6,7 @@
 
 Subcommands:
 - `catalog`: diff bundled `assets/modules.toml` against installed modules, warn on mixed scopes,
-  and emit scope-matched `npx skills add ... --skill '*'` commands.
+  and emit scope-matched installation commands.
 - `remove <code> [--dry-run | --confirm]`: preview or remove a module's skills across all project
   `.<tool>/skills` folders and active global roots, prune skills CLI locks, and remove `_bmad/<code>/`
   while preserving `_bmad/custom/` and guarding against `plugin-managed` and reverse dependents.
@@ -202,7 +202,11 @@ def catalog_report(
             {
                 **entry,
                 "source_repo": source.removeprefix("github:"),
-                "install": module_install_command(source, global_install=global_install),
+                "install": (
+                    f"npx bmad-method install -m {code}"
+                    if not global_install and catalog_path is None and source.startswith("github:")
+                    else module_install_command(source, global_install=global_install)
+                ),
                 "scope": scopes["default_scope"],
             }
         )

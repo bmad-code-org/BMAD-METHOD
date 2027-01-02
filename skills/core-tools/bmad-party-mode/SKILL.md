@@ -34,7 +34,7 @@ In a configured project, apply the guidance, languages and settings from the cus
    - Choose one lookup per call. Use `--party <id>` for a whole group, `--member "<name or code>"` for an individual invitation or `--list-groups` for the menu. Honor an explicit cast and keep the thread when it changes.
    - Voice each member from the returned persona. Skip their startup actions. Keep personal instructions out of shared notes. Cast an `open_cast` scene as it unfolds.
    - Report unresolved names, discovery failures or `roster_problems` and continue with available members. For fixed groups, use only resolved members even when a scene mentions others. Never present a missing agent as installed.
-5. **Memory.** Preserve the language of existing records. Keep personal language preferences out of shared memory. If `memory_enabled` (from `resolve_party.py`), follow `references/party-memory.md` for the whole run.
+5. **Memory.** Preserve the language of existing records. Keep personal language preferences out of shared memory. On entry and each room switch, if `memory_enabled`, read and follow `references/party-memory.md` in full before recall. Off the record, skip both recall and writes.
 6. **Welcome the user:** show who's in the room (name, one-line role and any enabled icon). Mention other groups only if the user asks. Then ask what they want to get into, unless it's already obvious from how the skill was launched.
 7. Run each `{workflow.activation_steps_append}` entry; if either hook list was non-empty, confirm every entry ran before continuing.
 

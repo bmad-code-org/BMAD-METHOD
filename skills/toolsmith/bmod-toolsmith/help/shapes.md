@@ -22,6 +22,8 @@ Smithy picks the shape from discovery (purpose, consumer, output) and names it i
 | **Document template** | User talks through a structured document (`bmad-facilitate` authors it; Smithy decides fit and wires agents). | `template-<id>.md` in `doc-templates/` or `assets/` |
 | **Module (single- or multi-skill)** | Default registration in a BMad project: one skill folder (module metadata + skill help) or a shared `bmod-<code>/` record (`help/`, `customize.toml`, `retired.toml`) beside member folders. | `bmod.toml`, `help/routing.toml`, optional `customize.toml` and `retired.toml` |
 
+Toolsmith identifies each bundled Python helper and its destination before copying. You can inspect the source and verify the copies are identical.
+
 ## Memory-agent specifics
 
 - **Sanctum & dominion:** `_bmad/memory/<skill>/` holds identity (`PERSONA`, `CREED`, `BOND`, `HOW-I-REMEMBER`, `CAPABILITIES`) and `memory/<kind>/` and approved `raw/` sources. Built-in capabilities and scripts stay in the skill so updates reach born agents.
