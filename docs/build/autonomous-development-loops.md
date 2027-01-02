@@ -15,6 +15,8 @@ This page is a practical guide for running unattended builds. If you are wiring 
 
 Existing callers of `bmad-build` and `bmad-build-auto` can keep their result formats. Both allow a clean review after checking the change and its callers. Use `bmad-agent-dev` in auto mode for new unattended builds.
 
+For a manual review fallback, give each reviewer only the requested inputs. Keep plan claims out of the blind review and share them with the edge-case reviewer only after tracing.
+
 ## When Unattended Loops Work Well
 
 Unattended runs succeed when the codebase and tickets leave no product guesswork behind:

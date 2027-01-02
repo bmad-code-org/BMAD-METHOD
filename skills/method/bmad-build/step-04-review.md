@@ -44,9 +44,11 @@ Announce skipped lenses first, then launch every active lens before handling any
 {{ workflow.thorough_lenses }}
 {% endif %}
 
-If a lens requires unavailable subagents, save its child prompt beside `{plan_file}`, appending the lens id to the filename. Inline the diff, claims and reviewer instructions. Only this fallback allows you to read reviewer instructions. Preserve the lens’s result format.
+If a lens requires unavailable subagents, save its child prompt beside `{plan_file}`, appending the lens id to the filename. Only this fallback allows you to read reviewer instructions. Preserve each lens’s result format.
 
-The separate session has no filesystem. Include only relevant caller excerpts when needed. Ask for any missing caller coverage separately from findings, even when there are zero findings. HALT and ask the human to run each prompt in a separate session and return the results and coverage gaps.
+The separate session has no filesystem. Inline only the inputs its own prompt requires. Include Quick’s plan, listed context and applicable project rules. Keep plans and claims out of Blind Hunter. Supply Edge Case Hunter’s claims in a separate follow-up only after it finishes tracing.
+
+Include relevant caller excerpts for lenses checking callers. Ask for missing coverage separately from findings, even with zero findings. HALT and ask the human to run each prompt in a separate session and return the results and coverage gaps.
 
 Write `lenses_ran` — the ids launched, in launch order — to `{plan_file}` frontmatter.
 

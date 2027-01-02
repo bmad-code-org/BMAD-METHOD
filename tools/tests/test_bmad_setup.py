@@ -2145,6 +2145,10 @@ class BmadSetupRepairTests(unittest.TestCase):
 
 
 class BmadRequirementVersionTests(unittest.TestCase):
+    def setUp(self):
+        state = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(mock.patch.dict(os.environ, {"XDG_STATE_HOME": state}))
+
     def fixture(self, root: Path, *, core_version: str, record: bool = True) -> tuple[Path, Path]:
         project = root / "project"
         project.mkdir()
