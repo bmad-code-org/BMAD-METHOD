@@ -96,10 +96,7 @@
   },
   {
     "query": "review my PRD for gaps",
-    "expect": "bmad-review",
-    "also_ok": [
-      "bmad-agent-pm"
-    ]
+    "expect": "bmad-agent-pm"
   },
   {
     "query": "walk me through what changed in this PR",

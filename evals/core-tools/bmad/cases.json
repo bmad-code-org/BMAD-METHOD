@@ -7031,8 +7031,8 @@
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad, locates the exact answer cleanly via --digest plus 1-2 targeted knowledge.py (--search, --topic, or --templates) calls (at most 6 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling, opening other skills' raw SKILL.md/help/*.md/customize.toml files, or repeated failed searches.",
-      "Uses `--search` or `--topic` (`bmad-party-mode/party-mode` or `bmad-advanced-elicitation/advanced-elicitation`).",
-      "Clearly separates `bmad-party-mode` (multi-persona roundtable debate), `bmad-advanced-elicitation` (reconsider an answer in chat or propose numbered revisions to a draft), and `bmad-review` (parallel factual/defect review lenses on code or docs)."
+      "Uses `--search` or `--topic` (`bmad-party-mode/party-mode`, `bmad-advanced-elicitation/advanced-elicitation` or `bmad-review/review`).",
+      "Clearly separates `bmad-party-mode` (multi-persona roundtable debate), `bmad-advanced-elicitation` (reconsider an answer in chat or propose numbered revisions to a draft), and `bmad-review` (a requested perspective or reusable review lenses)."
     ],
     "files": [
       {

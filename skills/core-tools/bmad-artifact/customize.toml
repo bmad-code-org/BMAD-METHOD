@@ -1,0 +1,11 @@
+# Overwritten on update. Use bmad-customize for team or personal settings.
+# Team: _bmad/custom/bmad-artifact.toml
+# Personal: _bmad/custom/bmad-artifact.user.toml
+
+[workflow]
+# General presentation preferences. Save individual formats as Markdown presets.
+output_preferences = ""
+
+# Extra shared preset folders, relative to the project or absolute.
+# Personal: _bmad/custom/personal/artifact-presets/ · Team: _bmad/custom/team/artifact-presets/
+preset_folders = []

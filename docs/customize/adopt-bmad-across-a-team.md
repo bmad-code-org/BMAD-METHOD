@@ -111,13 +111,13 @@ To wire external context, publishing targets, and strict editorial guidelines in
 | --- | --- |
 | `external_sources` | Tells `bmad-facilitate` where to look up external context (such as a Confluence space, competitive database, or sibling repo) when specific topics come up during a session. |
 | `external_handoffs` | Defines per-skill publishing targets after a document is finalized, keeping local files intact if an external tool is unavailable. |
-| `doc_standards` | Points `bmad-facilitate` at your organization's writing guide (for example, `docs/enterprise/voice-and-tone.md`) or adds specific rules such as ISO 8601 dates, stacked on top of the structural and prose review passes that thorough runs use. |
+| `doc_standards` | Applies plain rules and `file:` references at every depth. To add a specialist review at Standard and Thorough depth, include `skill:bmad-review lenses=structure,prose`. |
 
 Example prompt:
 
 ```text
 /bmad-customize For the whole team on bmad-facilitate: add
-docs/enterprise/voice-and-tone.md to doc_standards, require ISO 8601 dates
+file:docs/enterprise/voice-and-tone.md to doc_standards, require ISO 8601 dates
 (YYYY-MM-DD), and when competitors come up, query corp:competitive_db before
 drafting differentiation sections.
 ```

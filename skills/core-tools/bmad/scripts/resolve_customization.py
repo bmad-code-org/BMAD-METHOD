@@ -23,6 +23,7 @@ try:
         has_matching_custom_rule,
         load_customization_for_roots,
         load_toml,
+        requests_library,
         worktree_fallback_custom_file_path,
     )
 except ModuleNotFoundError as error:
@@ -189,10 +190,11 @@ def main() -> int:
         if args.with_guidance and not defaults.exists():
             merged = {}
         else:
+            strict_library = requests_library(skill_dir.name, args.key)
             try:
-                merged = load_customization_for_roots(roots, skill_dir)
+                merged = load_customization_for_roots(roots, skill_dir, strict_library=strict_library)
             except ConfigError:
-                if not args.with_guidance:
+                if strict_library or not args.with_guidance:
                     raise
                 merged = load_toml(defaults, required=True)
                 sys.stderr.write(

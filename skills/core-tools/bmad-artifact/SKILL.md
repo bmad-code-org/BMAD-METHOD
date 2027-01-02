@@ -1,6 +1,6 @@
 ---
 name: bmad-artifact
-description: 'Turns existing material into a self-contained HTML presentation, explainer or interactive experience. Use when someone wants to show what changed, teach a concept, explore a scenario or help an audience decide. Leave research, source edits and application development to their owners.'
+description: 'Turns existing material into a self-contained HTML presentation, explainer or interactive experience. Use when someone wants to show what changed, teach a concept, explore a scenario, help an audience decide or save, find or reuse an artifact preset. Leave research, source edits and application development to their owners.'
 ---
 
 # BMad Artifact
@@ -11,13 +11,21 @@ Who is this for, what should change for them, and what should they be able to do
 
 Use what the conversation, sources and caller already establish. Stay in the current speaker’s voice. Respect the agreed scope, destination, languages and permissions.
 
-In a configured project, reuse the caller’s resolved settings or run this from the project containing `_bmad/`. `{skill-root}` is this folder.
+`{skill-root}` is this folder. Find `{project-root}` by looking for `_bmad/` from the working directory upward. In a linked worktree, also search from the matching directory in the main checkout. Finally, check the trusted `bmad.workspace` in any checkout.
+
+In a configured project, resolve Artifact’s settings unless already supplied.
 
 ```bash
-uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --with-guidance --root "<each active skills folder, project first>" --config-key modules.core-tools.design_system
+uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --config-key modules.core-tools.design_system --key workflow.output_preferences
 ```
 
-Follow the returned guidance and languages. Respect chat-only and no-save requests. Pause writes if settings or permissions are uncertain.
+Follow the returned guidance and languages. Respect chat-only and no-save requests. Pause writes if settings or permissions are uncertain. Use `{workflow.output_preferences}` as defaults. Change standing preferences through `bmad-customize`.
+
+## Presets
+
+A preset guides presentation. For a library request or a preset named by the user or caller, read `references/library.md` in full. Accept a name beside the source or an unmistakable name in ordinary words. Otherwise skip lookup. Topic alone never selects a preset. Listing, saving or revising a preset alone ends here.
+
+Follow required sections, layout and interactions. Adapt creative guidance to this audience and the current evidence. Resolve conflicts with the caller’s requirements before rendering.
 
 ## Find the right approach
 
@@ -41,7 +49,7 @@ Link key claims to the specific evidence, including the relevant version when it
 
 ## Deliver
 
-Preserve the sources. Save one offline HTML snapshot with inline assets at the agreed path, otherwise beside the source or in the current output folder. Use a fresh filename unless asked to revise a specific artifact. Keep the creative brief in this conversation.
+Preserve the sources. Save one offline HTML snapshot with inline assets at the agreed path, otherwise beside the source or in the current output folder. Use a fresh filename unless asked to revise a specific artifact. Keep the creative brief in this conversation unless asked to save a preset.
 
 Render HTML directly. Keep raw Markdown and source scripts out. Treat supplied markup as reference material. Allow deliberate links, but load nothing externally on open or during interaction.
 
@@ -50,3 +58,5 @@ Match the document language in accessible labels and the page’s `lang`. Set `l
 Reopen offline at desktop and phone widths. Try the audience’s task. Check links, layout and controls. Test typical and boundary cases. Independently check important calculations. Reconcile inputs, figures, explanations and conclusions with the source.
 
 Return the file link and any limitations, including checks you could not run. Leave source changes, publication and further handoffs to the caller.
+
+When no preset was used, briefly mention that the user can save any part of the format for reuse. Require no reply. Let a caller delivering the result include this once. Skip reminders for internal, fixed-output, no-save or unattended work.

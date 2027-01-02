@@ -25,11 +25,9 @@ persistent_facts = []
 #   "For internal standards, consult corp:kb_search (database='engineering') before web search."
 external_sources = []
 
-# Review standards, structure before prose. The facilitator applies accepted changes from `skill:NAME [args]`, `file:PATH` or plain text.
-# File and text rules apply at every depth. Skill reviews run at Standard and Thorough.
-doc_standards = [
-  "skill:bmad-review lenses=structure,prose",
-]
+# Plain rules and file:PATH apply at every depth. Opt into a specialist at Standard and Thorough
+# with a skill:NAME entry, for example "skill:bmad-review lenses=structure,prose".
+doc_standards = []
 
 # Additional reviewers for Standard and Thorough checks.
 finalize_reviewers = []

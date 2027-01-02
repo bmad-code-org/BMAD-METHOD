@@ -1,8 +1,10 @@
 [skill]
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+recommended_skills = ["bmad-artifact", "bmad-customize"]
 
 [skill.help]
 phase = "anytime"
-when = "Parallel independent review lenses on a diff, branch, or doc"
-not_when = "Applying fixes from an earlier review"
+when = "Request a perspective or reuse a lens"
+not_when = "Edits, applying feedback or code audits"
+writes = "Requested reports and saved review lenses"

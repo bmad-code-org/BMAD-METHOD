@@ -77,7 +77,8 @@ For a single decision, ask for just that record. For several deliverables, `outp
 - Ordinary edits keep the recorded template version on each file. Compare the recorded and current versions before agreeing to an upgrade. If the primary name changed, inspect the saved layout first. Restore a compatible pinned source before editing pinned work.
 - A draft saved in this session can become final without changing its contents. An unattended run reports `artifact_status: final` after verified finalization. Only the first finalization can use those draft changes for authorized completion actions. Reviewing or retrying an unchanged final enables none.
 - After a restart, a native file such as JSON may lack evidence of earlier saves. If a required completion action cannot run, the facilitator reports partial completion.
-- Validation and document reviews in chat use your configured standards without changing files, making copies or updating memory. The facilitator skips checks or reviewers that might write and tells you what it could not verify.
+- The facilitator checks the work itself. Plain rules and `file:` references in `workflow.doc_standards` apply at every depth. Standard and Thorough include configured `skill:` reviews. Thorough also uses independent readers when available.
+- Validation and document reviews in chat leave files and memory alone. The facilitator skips checks that might write and tells you what it could not verify.
 - Progress describes the document. A complete outline leaves the decision to finish with the participant. Reviewers give findings. The facilitator applies accepted changes and rechecks the affected files.
 - Final delivery requires separate authority. Only the verified saved versions go to a configured destination. A failure leaves the local files available.
 

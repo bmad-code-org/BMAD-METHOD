@@ -46,7 +46,10 @@ Discovery consumes `workflow.party_members` and `workflow.party_groups` directly
 
 Scalars override, ordinary arrays append and matching `code` or `id` entries replace the whole item. Reserve booleans for genuine binary choices such as `dry_run` or `private`. Test that each override reaches its reader.
 
-`resolve_customization.py` reads overrides and `bmad-customize` writes `_bmad/custom/`. Skills never write `_bmad/custom/`, merge TOML, or invent missing settings when `_bmad/` is absent (offer `bmad` setup for required dependencies). Sole exception: a memory agent writes restated `[[agent.dominion]]` entries to its own `_bmad/custom/<skill>.toml` or `.user.toml` during First Breath.
+Use `resolve_customization.py` to read overrides and `bmad-customize` to write them. Never merge TOML or invent missing settings. Offer `bmad` setup for required dependencies. Only these other writes are allowed under `_bmad/custom/`.
+
+- During First Breath a memory agent may write restated `[[agent.dominion]]` entries to its own `<skill>.toml` or `.user.toml`.
+- `bmad-review` may write Markdown lenses in `personal/reviews/` or `team/reviews/`. `bmad-artifact` may write Markdown presets in `personal/artifact-presets/` or `team/artifact-presets/`. Each may create its personal library’s local `.gitignore`.
 
 For user-changeable keys, add one body line naming the key and telling users to invoke `bmad-customize`.
 

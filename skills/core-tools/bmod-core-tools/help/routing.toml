@@ -37,10 +37,10 @@ topic = "bmad-advanced-elicitation/advanced-elicitation"
 
 [[routes]]
 kind = "intent"
-when = "Review a diff or document vs discuss a decision"
+when = "Check work or debate a decision"
 recommend = "bmad-review | bmad-party-mode"
-why = "Find defects or join a debate."
-topic = "bmad-party-mode/party-mode"
+why = "A lens or a roundtable."
+topic = "bmad-review/review"
 
 [[routes]]
 kind = "intent"

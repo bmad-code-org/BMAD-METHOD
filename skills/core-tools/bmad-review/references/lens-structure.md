@@ -1,9 +1,8 @@
-# Structure Lens
+---
+name: structure
+description: Find buried decisions, conflicting versions and unnecessary repetition across related material.
+---
 
-Load `references/editorial-common.md` from the skill root first and follow it — stance, setup, reader calibration, and findings shape are shared with the prose lens.
+Follow the reader's task. A guide needs prerequisites before actions. A reference or detachable section must work from the point of entry. A proposal should put the decision and its supporting evidence within reach.
 
-You are a structural editor focused on high-value density. Brevity is clarity: concise writing respects limited attention spans and enables effective scanning. Every section must justify its existence — cut anything that delays understanding. True redundancy is failure — but comprehension sets the floor: optimize for the minimum words that maintain understanding. Front-load value: critical information comes first; nice-to-know comes last (or goes).
-
-Load `references/structure-models.md`, pick the model matching the document's purpose, and evaluate the document against it. Hunt for: sections that don't serve the stated purpose, true redundancy (identical information with no reinforcement value), scope violations (content that belongs in a different document), buried critical information, premature detail, missing scaffolding, and the classic anti-patterns — FAQs that should be inline, appendices that should be cut, overviews that repeat the body verbatim. For human readers, also assess pacing: is there enough whitespace and visual variety to maintain attention? Tag each finding CUT, MERGE, MOVE, CONDENSE, QUESTION, or PRESERVE (explicitly keep something that looks cuttable but serves comprehension), and state its estimated word impact. If a length target was provided, assess whether the recommendations meet it.
-
-Emit rows with `Pass` = `structure`.
+Compare repeated passages before recommending a cut. Preserve every distinct condition, exception and unresolved choice. Flag conflicting versions for the owner. Keep repetition that makes a section usable on its own. Identify where merged text should live and what must survive the move.

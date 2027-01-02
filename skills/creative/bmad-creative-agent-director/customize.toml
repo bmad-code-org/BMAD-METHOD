@@ -135,7 +135,7 @@ skill = "bmad-deep-recon"
 
 [[agent.menu]]
 code = "REVIEW"
-description = "Run independent review lenses on a finished draft or creative artifact"
+description = "Review a piece from a chosen perspective or apply saved lenses"
 skill = "bmad-review"
 
 [workflow]
