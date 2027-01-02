@@ -52,6 +52,7 @@ STATE_OF = {
     "dropped": "dropped",
 }
 LEAF_TYPES = ("story", "spike", "bug")
+CLOSED = ("done", "dropped")
 CONTAINER_TYPES = ("program", "initiative", "epic")
 CONTAINER_DIR_RE = re.compile(rf"^(?:{'|'.join(CONTAINER_TYPES)})-[^/]+$")
 NAME_RE = re.compile(r"^(story|spike|bug)-(.+)\.md$")
@@ -295,11 +296,13 @@ def file_unknown(text: str) -> str:
     return "; ".join(m.group(1).strip() for m in UNKNOWN_RE.finditer(body))
 
 
-def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: dict[str, list]) -> list[dict]:
+def load_folder(
+    folder: Path, breakdown: dict, problems: list[str], reserved: dict[str, list], epic_id: int | str | None = None
+) -> list[dict]:
     """One row per ticket in a folder, in build order: every breakdown entry, joined to its
     leaf file when one exists, then leaf files the breakdown does not list. Plans then set
-    the status fields of the rows they join; the ids of plans that join nothing go in `reserved`
-    under the folder's name, so `next_id` never gives one out again."""
+    the status fields of the rows they join; the ids of plans that join nothing and of ticket files skipped for
+    their type go in `reserved` under the folder's name, so `next_id` never gives one out again."""
     where, at = folder.name, shown(folder)
     rows = {}
     for e in breakdown.get("entry", []):
@@ -334,7 +337,7 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
             "raw_after": _list(e.get("after"), f"{at}/{BREAKDOWN} entry {n}"),
             "entry_after": None,
         }
-    unlisted, stray, plans = {}, [], []
+    unlisted, stray, plans, skipped = {}, [], [], []
     seen = {}
     for path in sorted(tickets_dir(folder).glob("*.md")):
         text = read_text(path)
@@ -345,6 +348,9 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
         if fm.get("type") not in LEAF_TYPES:
             if "ticket" in fm:
                 plans.append((path.name, text, fm))
+            elif "type" in fm and NAME_RE.match(path.name):
+                problems.append(f"{source}: type {fm['type']!r} is not one of {', '.join(LEAF_TYPES)}; skipped")
+                skipped.append(_id(fm.get("id")))
             continue
         status = _one_of(fm.get("status", ""), STATUSES, source, "status")
         tracker_status = _one_of(fm.get("tracker_status", ""), STATES, source, "tracker_status")
@@ -389,7 +395,7 @@ def load_folder(folder: Path, breakdown: dict, problems: list[str], reserved: di
         for key in ("okrs", "invariants", "context"):
             row[key] = _str_list(fm.get(key), source, key, row.get(key))
     out = list(rows.values()) + [unlisted[n] for n in sorted(unlisted, key=lambda n: (isinstance(n, str), n))] + stray
-    reserved[where] = join_plans(out, plans, at, problems)
+    reserved[where] = join_plans(out, plans, at, problems, epic_id) + [n for n in skipped if n is not None]
     for row in out:
         if row["file"] or row.get("plan"):
             row["state"] = board_state(row)
@@ -412,7 +418,9 @@ def board_state(row: dict) -> str:
     return tracker
 
 
-def join_plans(rows: list[dict], plans: list[tuple[str, str, dict]], where: str, problems: list[str]) -> list:
+def join_plans(
+    rows: list[dict], plans: list[tuple[str, str, dict]], where: str, problems: list[str], epic_id: int | str | None
+) -> list:
     """Set each plan's status fields on the one row its `ticket` names; a bad plan is a problem, not an error.
     Returns the ids of plans that name no row: a plan left behind when its entry was deleted still holds
     that id, and a new entry given it would read the old plan's status as its own."""
@@ -421,8 +429,16 @@ def join_plans(rows: list[dict], plans: list[tuple[str, str, dict]], where: str,
     by_id = {r["id"]: r for r in rows if r["id"] is not None}
     by_stem = {r["file"][:-3]: r for r in rows if r["file"]}
     orphans = []
-    for name, text, fm in plans:
-        number = _id(fm["ticket"])
+
+    def own_entry(ticket):
+        """The entry id in `<epic id>.<entry id>`, the initiative-wide ref agents copy, when it names this epic."""
+        m = CROSS_RE.match(ticket) if isinstance(ticket, str) and ticket not in by_stem else None
+        return _id(m.group(2)) if m and epic_id is not None and _id(m.group(1)) == epic_id else None
+
+    # A result that names its ticket by the local id comes first and keeps the ticket.
+    for name, text, fm in sorted(plans, key=lambda p: own_entry(p[2]["ticket"]) is not None):
+        qualified = own_entry(fm["ticket"])
+        number = _id(fm["ticket"]) if qualified is None else qualified
         ticket = number if number is not None else fm["ticket"]
         row = by_id.get(number)
         if row is None and isinstance(ticket, str):
@@ -434,6 +450,12 @@ def join_plans(rows: list[dict], plans: list[tuple[str, str, dict]], where: str,
             )
             if number is not None:
                 orphans.append(number)
+            continue
+        if "plan" in row and qualified is not None:
+            problems.append(
+                f"{where}/{name}: {row['plan']} already holds the result for ticket {ticket!r}; skipped. "
+                "Merge the two files."
+            )
             continue
         if "plan" in row:
             raise TicketError(f"{where}/{row['plan']} and {name} are both plans for ticket {ticket!r}")
@@ -547,11 +569,15 @@ def load_tree(folder: Path, *, header: tuple | None = None) -> dict:
     problems = {f.name: [] for f in folders}
     reserved: dict[str, list] = {}
     breakdowns = {f.name: breakdown if f == folder else load_breakdown(f) for f in folders}
-    tickets = [t for f in folders for t in load_folder(f, breakdowns[f.name], problems[f.name], reserved)]
+    tickets = [
+        t for f in folders for t in load_folder(f, breakdowns[f.name], problems[f.name], reserved, epic_ids.get(f.name))
+    ]
     for t in tickets:
         t["key"] = f"{t['epic']}/{t['id']}" if t["id"] is not None else f"{t['epic']}/{t['file']}"
     tree = {
         "root": root,
+        # Read leniently: `next` still accepts an initiative file with no `type`, which leaves `root` empty.
+        "closed": _safe_frontmatter(folder / f"{folder.name}.md").get("status") in CLOSED,
         "scope": scope,
         "initiative": initiative,
         "folders": {f.name: f for f in folders},
@@ -677,9 +703,11 @@ def classify(tree: dict) -> dict:
     done.update(slug for slug, c in tree["containers"].items() if c["status"] == "done")
     met = done | {t["key"] for t in tree["tickets"] if t["state"] == "review" and t["key"] not in blocked}
     groups = {"ready_to_refine": [], "ready_to_start": [], "in_progress": [], "blocked": []}
+    if tree["closed"]:
+        return groups
     for t in in_scope(tree):
         s = t["state"]
-        if s == "dropped" or t["key"] in done:
+        if s == "dropped" or t["key"] in done or tree["containers"].get(t["epic"], {}).get("status") in CLOSED:
             continue
         unmet = [b for b in t["after"] if b not in met] + [b for b in t["gated_by"] if b not in done]
         if t["key"] in blocked:
@@ -1289,29 +1317,24 @@ def next_view(folder: Path) -> dict:
 
 
 def container_metadata(root: dict | None, tree: dict | None = None) -> dict:
-    closed = ("done", "dropped")
     meta = {"container_type": root["type"] if root else None, "unrefined_epics": [], "ready_entries": []}
     if root:
         where = f"{root['slug']}/{root['slug']}.md"
         _, fm = root["document"]
         for field in ("sources", "companions"):
             _str_list(fm.get(field), where, field)
-        if root["status"] in closed:
+        if root["status"] in CLOSED:
             return meta
     if tree is None:
         return meta
 
     if root and tree["scope"] is None:
         meta["unrefined_epics"] = [
-            slug for slug, child in tree["containers"].items() if child["status"] not in closed and not child["refined"]
+            slug for slug, child in tree["containers"].items() if child["status"] not in CLOSED and not child["refined"]
         ]
     elif root and root["type"] == "epic" and not root["refined"]:
         meta["unrefined_epics"].append(root["slug"])
-    meta["ready_entries"] = [
-        row_ref(t, tree) or t["key"]
-        for t in classify(tree)["ready_to_start"]
-        if tree["containers"].get(t["epic"], {}).get("status") not in closed
-    ]
+    meta["ready_entries"] = [row_ref(t, tree) or t["key"] for t in classify(tree)["ready_to_start"]]
     return meta
 
 
@@ -3030,7 +3053,8 @@ settle before it starts. A prerequisite is met when it is done or in review; an 
 (`gated_by`) waits for that epic to be done. `unpinned_after`, `undeclared_after`, `order_conflict`, and
 `problems` report a tree that needs fixing. Every row carries `ref`, which find resolves, `state`, and
 `risk`; a row has `drift` when the leaf file's `after` or `hitl` differs from the entry's, and `plan_checkpoint` or
-`done_checkpoint` when the entry sets it.
+`done_checkpoint` when the entry sets it. Tickets in an epic or initiative that is done or dropped are left
+out; status still lists them.
 
 On a program or parent initiative: `initiatives`, as status gives them, `order_conflict`, and `ready`,
 the initiatives waiting on none and not done or dropped.""",
@@ -3062,7 +3086,8 @@ and `counts`, its tickets by state. `order_conflict` lists an initiative after o
 
 {DIR_HELP} With no <dir>, `backlog` holds the same trace view of the backlog folder.
 A completed result without a body is flagged as `empty_result` in `plan_coverage`.
-Unlinked results and invalid plan statuses appear in `problems` and prevent a clean trace.
+Unlinked results, invalid plan statuses and ticket files with an unknown `type` appear in `problems` and
+prevent a clean trace.
 A clean trace checks ID references. Inspect the result for test outcomes.
 `unchecked_spec` means no declarations were recognized. Verify the actual contract and
 `unchecked_context` links separately. Either makes the trace incomplete (`clean: false`).

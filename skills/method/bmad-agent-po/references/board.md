@@ -19,7 +19,7 @@ Act with the user on any non-empty key:
 - `undeclared_after`: add the awaited epic, with its `needs`, to its epic's `after` in the breakdown, or drop the prerequisite.
 - `order_conflict`: reorder or merge the epics, or record why in a `Decision:` line.
 - `drift`: make the leaf file's and the entry's `after` or `hitl` equal.
-- `problems`: confirm the intended owner of an orphan result before correcting its `ticket` to the local entry ID or file stem. Repair unknown local statuses in the result.
+- `problems`: confirm the intended owner of an orphan result before correcting its `ticket` to the local entry ID or file stem. Repair unknown local statuses in the result. Correct the `type` of a skipped ticket file.
 - `waiting_on` on a `blocked` row: say what the ticket waits on.
 - `unknown` on a `blocked` row: settle it, remove it, and add a dated `Decision:` line to the file's Notes, or its epic's when it has no file.
 
