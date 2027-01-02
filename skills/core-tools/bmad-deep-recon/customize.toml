@@ -1,112 +1,26 @@
 # DO NOT EDIT -- overwritten on every update.
-#
-# Workflow customization surface for bmad-deep-recon.
-#
-# Override files (not edited here):
-#   {project-root}/_bmad/custom/bmad-deep-recon.toml         (team)
-#   {project-root}/_bmad/custom/bmad-deep-recon.user.toml    (personal)
+# Override in _bmad/custom/bmad-deep-recon.toml (team) or
+# _bmad/custom/bmad-deep-recon.user.toml (personal).
 
 [workflow]
-# Chat prefix. Use a short label for accessibility or "" to hide it.
+# Use a short label or "" to hide the chat prefix.
 icon = "🔭"
 
-# --- Merge rules ---
-#   scalars: override wins
-#   arrays (persistent_facts, activation_steps_*, *_sources, doc_standards,
-#   external_*): append
-
-# Steps executed before and after activation. Each entry is a literal instruction.
+# Instructions to run before and after loading standing context.
 activation_steps_prepend = []
 activation_steps_append = []
 
-# Standing context for framing questions only, never evidence: the research
-# firewall keeps project material out of findings. Entries prefixed `file:`
-# load paths or globs; all others are literal facts.
+# Context for framing questions. Use literal text or file: paths and globs.
 persistent_facts = []
 
-# Where recon run folders live and how each folder is named. Every run shares
-# the same folder shape: brief.md, digests/, <folder name>.md, claims.md.
+# Where to save the report and how to name its folder and HTML file.
 research_output_path = "{output_folder}/{active_initiative}"
 run_folder_pattern = "research-{topic_slug}"
 
-# Seed Markdown template for a new recon report.
-report_template = "assets/report.template.md"
-
-# --- Effort and concurrency -------------------------------------------------
-# A preset bundles default concurrency and web/corpus round caps; setting an
-# individual knob overrides the preset, and explicit request instructions beat
-# both. Caps are ceilings, not quotas — questions stop early on coverage or
-# novelty exhaustion.
-#
-#   preset     subagents  max_sources_per_round  max_depth
-#   quick      low (2)    5                      1
-#   standard   normal (3) 8                      2
-#   deep       high (6)   12                     3
-
-preset = "standard"
-
-# "" = from preset. Values: none | low | normal | high
-# (0 / 2 / 3 / 6 parallel subagents, ceiling 10; none runs inline sequentially).
-subagents = ""
-
-# Ordered model preference for spawned subagents; first available wins.
-# Empty lets the harness choose. Analyzers/historians take the first available
-# entry; mechanical locators/verifiers on codebase and corpus take the last.
-# Web synthesis and verification never drop to the smallest tier.
-subagent_models = []
-
-# Quick web runs also cap the whole run at 10 sources and 20 calls.
-# 0 = from preset. Distinct web sources read per question per round (cap 25).
-max_sources_per_round = 0
-
-# 0 = from preset. Lead-following rounds per question on web/corpus runs (cap 5).
-max_depth = 0
-
-# Files one codebase or local-corpus analyzer opens per question (cap, not quota).
-file_budget = 15
-
-# Commits one codebase historian follows per question (cap, not quota).
-history_budget = 10
-
-# --- Verification -----------------------------------------------------------
-# Applied as material lands per question, never as a late rewrite pass.
-#   normal  verify key claims (claims an answer directly depends on)
-#   high    cross-check two-source claim classes (web) or all claims (code/corpus);
-#           enable red-team check on major web conclusions
-#   max     cross-check every ledger claim + full-breadth red-team pass +
-#           primary-source priority (web) + one extra call edge (codebase)
-validation = "normal"
-
-# Adversarial skeptic pass hunting disconfirming evidence for major web/mixed
-# conclusions: "off" (default), "offer" (propose at plan gate), or "on".
-# Headless runs honor only "on". `high`/`max` validation enables it regardless.
-red_team = "off"
-
-# Run web fan-out through harness workflow orchestration when offered:
-# "off", "offer" (propose at plan gate), or "on". Never used for codebase
-# runs because workflow harnesses relay the triggering ask to workers.
-use_workflows = "offer"
-
-# --- Web source policy ------------------------------------------------------
-# Preferred sources are consulted first; banned sources are never cited
-# (their claims may still serve as leads to verify elsewhere). Draft mode
-# writes both policies into exported prompts.
+# Sources to consult first, sources to exclude and additional research services.
 preferred_sources = []
 banned_sources = []
-
-# Extra search tools or internal knowledge bases consulted alongside web search.
-# Each entry names the tool and when to use it.
 external_sources = []
 
-# --- Closeout ---------------------------------------------------------------
-# Quick runs perform the default review inline. Additional directives still apply.
-# Polish passes applied to <folder name>.md at finalize (`skill:NAME`,
-# `file:PATH`, or plain-text directives).
-doc_standards = ["skill:bmad-review lenses=structure,prose"]
-
-# Handoffs executed at finalize beyond local files (unavailable tools skipped
-# and flagged).
-external_handoffs = []
-
-# Executed after finalize: a string instruction or array of instructions.
+# Instructions to run after delivery.
 on_complete = ""

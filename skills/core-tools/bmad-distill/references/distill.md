@@ -36,6 +36,7 @@ Organize the note by the pyramid principle so a reader can take it in top-down a
 - **Reversals:** Give the final position and note any reversal or correction.
 - **Oversized sources:** If a source's text exceeds {{ workflow.size_threshold_kb }} kB ({{ workflow.size_threshold_kb * 1000 }} bytes) or does not fit whole in context, read it in sequential chunks with running notes and settle cross-chunk reversals against the source before writing.
 - **Alternatives:** When a source recommends a choice, preserve which alternatives it ruled out and why.
+- **Visual evidence:** Inspect images, charts and diagrams, including attachments. State the important values, relationships and exceptions in words so the note stands alone. Cite the original figure.
 {% if standalone is not defined %}
 - **Unsettled points:** Mark unresolved disagreements between sources inline on the affected point (`Unsettled: ...`). Mark other uncertainties the same way only if they could change a conclusion in the combined note. Leave the rest in the sources.
 {% else %}

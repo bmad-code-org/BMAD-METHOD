@@ -1,6 +1,6 @@
 ---
 name: bmad-distill
-description: 'Condenses whole sources and collections into cited notes. Use when the user says "distill this", "ingest this transcript", "what came out of this meeting", "make notes from this thread or memo", "summarize this report end-to-end", or "combine these documents into a summary". Not for decision briefs, investigating specific questions (bmad-deep-recon), or lossless splitting (bmad-shard-pro).'
+description: 'Condenses supplied documents, PDFs, reports, transcripts, threads and memos into concise notes linked to the original passages. Use when asked to distill material, ingest a transcript, summarize a report, capture meeting decisions and actions, or combine sources into an overview of what they say. Skip codebase investigations, independent fact-checking, decision briefs and lossless splitting.'
 ---
 
 If no input was supplied, follow the guidance from `uv run "{project-root}/_bmad/scripts/resolve_config.py" --project-root "{project-root}" --resolve-languages` when available before responding.

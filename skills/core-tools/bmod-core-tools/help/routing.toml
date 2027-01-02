@@ -11,14 +11,14 @@ rules = [
 kind = "intent"
 when = "Ideate, test an idea or research"
 recommend = "bmad-brainstorming | bmad-forge-idea | bmad-deep-recon"
-why = "Discover your own ideas, test assumptions or cite facts."
+why = "Explore ideas, test assumptions or gather evidence."
 topic = "bmad-deep-recon/research"
 
 [[routes]]
 kind = "intent"
 when = "Condense, present, split or investigate"
 recommend = "bmad-distill | bmad-artifact | bmad-shard-pro | bmad-deep-recon"
-why = "Notes, visual explainers, lossless splits or cited answers."
+why = "Cited notes, visual explainers, lossless splits or new findings."
 topic = "bmad-distill/distill"
 
 [[routes]]

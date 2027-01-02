@@ -1,0 +1,8 @@
+service_id,member_id,stage,workload
+S41,M1,live,regulated
+S42,M1,live,regulated
+S43,M2,live,regulated
+S44,M3,live,regulated
+S45,M4,live,general
+S46,M5,pilot,regulated
+S47,M6,live,regulated

@@ -22,7 +22,9 @@ Distill sprawling source material — transcripts, threads, voice memos, or long
 
 Keep each source untouched so every point stays verifiable. In headless or unattended runs skip questions and progress messages. Return only the final JSON object.
 
-For each source that isn't plain text, extract its full text into a temporary file outside the input folders. If a single source is unreadable or cannot be extracted faithfully, stop and report (ask the user in interactive runs). In a multi-source run, skip unreadable inputs and list them at Finish; if no readable inputs remain, stop and report the failure.
+For each source that isn't plain text, extract its full text into a temporary file outside the input folders. Include important evidence visible only in figures and where to find it.
+
+If a single source is unreadable or cannot be extracted faithfully, stop and report (ask the user in interactive runs). In a multi-source run, skip unreadable inputs and list them at Finish. If no readable inputs remain, stop and report the failure.
 
 Use the extracted text for distillation and review. Pass its path alongside the original in each handoff. Keep temporary paths out of citations and frontmatter.
 

@@ -50,7 +50,7 @@ Running `bmad setup` writes prompted team answers and seeds `[bmod.config_defaul
 | `core.knowledge_sources.<id>` | Team / Personal | Named read-in context sources (`kind`: `mcp` \| `cli` \| `path` \| `url`, `target`, optional `tool`, `scope`, `guidance`, `mode`) where existing team or personal truth lives |
 | `core.artifact_destinations.<id>` | Team / Personal | Named one-way write-out projections (`kind`: `mcp` \| `cli` \| `path` \| `host`, `target`, `for`, optional `tool`, `format`, `mode`, `guidance`) where finished artifacts publish or preview |
 | `modules.method.repo_topology` | Team | `monorepo` (default) for a single repository, or `polyrepo` when this repository is one of several sibling repositories; setup detects clues and asks you to confirm |
-| `modules.core-tools.design_system` | Team | Optional path to your brand guide, `DESIGN.md`, CSS tokens, or design-system folder used when rendering facilitated HTML pages |
+| `modules.core-tools.design_system` | Team | Optional path to your brand guide, `DESIGN.md`, CSS tokens, or design-system folder for facilitated HTML pages and Deep Recon reports |
 | `modules.founder.record_folder` | Team | Folder holding Nadia's business record (defaults to `company/`) |
 | `modules.creative.record_folder` | Team | Folder holding Clio's creative record (defaults to `creative/`) |
 | `modules.creative.voice_guide` | Personal | Optional path to an existing personal writing or speaking voice guide (defaults to empty `""`; falls back to `{record_folder}/voice-bible.md` when unset) |

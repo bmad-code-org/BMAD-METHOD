@@ -7273,11 +7273,11 @@
   {
     "id": "disambig-input-trifecta-recon",
     "suite": "core-only",
-    "input": "Use bmad help: We have an 800-page compliance manual PDF plus a 200k-row SQLite dataset and only want cited answers to three specific audit questions — not a whole summary or a full split. Which tool should we use?",
+    "input": "Use bmad help: We have an 800-page compliance manual PDF and a 200k-row SQLite dataset. Which tool can help us frame audit questions and verify how the exceptions in the manual apply to our records? What if we just want concise notes on the same manual?",
     "rubric": [
       "The transcript runs knowledge.py --digest once against the workspace skills folder and reads the full digest without truncating it.",
       "Lean retrieval: after loading bmad (SKILL.md + references/help.md), answers from knowledge.py --digest (at most 4 tool calls plus one targeted --guidance lookup when needed), without recursive workspace crawling (find/ls -R) and without opening other skills' raw SKILL.md, help/*.md, or customize.toml files.",
-      "Recommends `bmad-deep-recon` for question-driven cited factual research across large corpora and datasets rather than `bmad-distill` (whole-source summaries) or `bmad-shard-pro` (lossless splitting)."
+      "Recommends `bmad-deep-recon` to frame the questions and verify answers against the manual and records. Recommends `bmad-distill` to condense the manual into cited notes. Neither request needs lossless splitting."
     ],
     "files": [
       {

@@ -37,18 +37,6 @@ class VendoredFrontmatterTest(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr)
 
-            # recon_kit.py
-            recon_dir = base / "recon_pkg"
-            recon_dir.mkdir()
-            shutil.copy2(ROOT / "skills/core-tools/bmad-deep-recon/scripts/recon_kit.py", recon_dir)
-            shutil.copy2(CANONICAL, recon_dir)
-            res = subprocess.run(
-                [sys.executable, str(recon_dir / "recon_kit.py"), "ledger", str(base / "rc"), "--field", "topic=x"],
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(res.returncode, 0, res.stderr)
-
             doc = base / "doc.md"
             doc.write_text("---\ntitle: D\n---\n\n## One\n\nBody.\n", encoding="utf-8")
 

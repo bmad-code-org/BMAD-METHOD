@@ -1,25 +1,19 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml>=6.0.2,<7"]
 # ///
 """Grade a saved case from its cwd. Use trusted helpers and fixtures from the checkout."""
 
 import json
-import re
+import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SCRIPTS = HERE.parents[2] / "skills/core-tools/bmad-deep-recon/scripts"
-sys.path.insert(0, str(SCRIPTS))
 sys.dont_write_bytecode = True
 
-import recon_kit  # noqa: E402
 from files.make_orders import generate  # noqa: E402
-
-COMMIT = "4eda38ba1684ca99fc29044e0b4179f020e3052f"
 
 
 def require(ok, message):
@@ -40,96 +34,88 @@ def closing_json(transcript):
         item = event.get("item", {})
         if event.get("type") == "item.completed" and item.get("type") == "agent_message":
             response = item["text"]
-    response = response.strip().removesuffix("```").rstrip()
-    for match in re.finditer(r"\{", response):
-        try:
-            return json.loads(response[match.start() :])
-        except json.JSONDecodeError:
-            continue
-    raise ValueError("missing final JSON object")
+    result = json.loads(response)
+    require(isinstance(result, dict), "expected one JSON object")
+    return result
 
 
-def check_repository(check, report):
+def clone_fixture(destination):
+    # A worktree commit hook can pass its own index to the fixture checkout.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    subprocess.run(["git", "clone", "-q", HERE / "files/codebase/jobqueue.bundle", destination], check=True, env=env)
+
+
+def check_repository():
     # The runner deliberately omits .git when saving cwd.
+    def files(root):
+        return {p.relative_to(root) for p in root.rglob("*") if ".git" not in p.parts and p.is_file()}
+
     with tempfile.TemporaryDirectory() as temp:
         repo = Path(temp) / "pristine"
-        subprocess.run(["git", "clone", "-q", HERE / "files/codebase/jobqueue.bundle", repo], check=True)
-        if check == "anchors":
-            args = ["anchors", str(report), "--repo", str(repo), "--at", COMMIT]
-            require(recon_kit.main(args) == 0, "unresolved code citation")
-            require(COMMIT[:7] in report.read_text(encoding="utf-8"), "no citation at the pinned commit")
-        else:
-            for path in repo.rglob("*"):
-                rel = path.relative_to(repo)
-                if ".git" not in rel.parts and path.is_file():
-                    require(path.read_bytes() == (Path("target-repo") / rel).read_bytes(), f"changed {rel}")
+        clone_fixture(repo)
+        target = Path("target-repo")
+        original = files(repo)
+        require(files(target) == original, "checkout files added or removed")
+        for rel in original:
+            require((repo / rel).read_bytes() == (target / rel).read_bytes(), f"changed {rel}")
 
 
-def check_output(check):
+def nonempty(path):
+    return not path.is_symlink() and path.is_file() and path.read_text(encoding="utf-8").strip()
+
+
+def check_output(check, prior_folder=None):
     if check == "large":
         with tempfile.TemporaryDirectory() as temp:
             expected = Path(temp) / "orders.csv"
             generate(expected)
             require(expected.read_bytes() == Path("orders.csv").read_bytes(), "generated input changed")
         return
-    folders = list(Path("_bmad-output").glob("research-*"))
-    require(len(folders) == 1, f"expected one research folder, found {len(folders)}")
-    folder = folders[0]
-    report = folder / f"{folder.name}.md"
-    ledger = (folder / "claims.md").read_text(encoding="utf-8")
-    fields, body = recon_kit.frontmatter.split(report.read_text(encoding="utf-8"))
-    meta = recon_kit.frontmatter.load(fields, typed=True)
-    totals = recon_kit.tally_text("claims.md", ledger)
-    counts = totals["claims"]
-    if check == "report":
-        require(meta.get("status") == "complete" and body.strip(), "empty or unfinished report")
-        require(meta.get("created") and meta.get("updated"), "missing report dates")
-        require((folder / "brief.md").read_text(encoding="utf-8").strip(), "empty brief")
-    elif check == "ledger":
-        require(counts.get("verified", 0) > 0, "no verified claims")
-        require(meta.get("claims") == counts, f"report counts differ from {counts}")
-    elif check == "closing-json":
+    if check == "repository":
+        check_repository()
+        return
+    if check == "blocked-json":
         result = closing_json(Path("../transcript.jsonl"))
-        require(result["status"] == "complete" and result["claims"] == counts, "wrong status or tally")
-        for key, path in [("report", report), ("claims_file", folder / "claims.md")]:
-            require(Path(result[key]).parts[-3:] == path.parts, f"incorrect {key}")
-        for sources in (result["sources"], meta["sources"]):
-            require(isinstance(sources, list) and all(isinstance(s, str) for s in sources), "expected source names")
-        require(set(result["sources"]) == set(meta["sources"]), "closing sources differ")
-    elif check in ("corpus", "codebase", "web"):
-        require(isinstance(meta["sources"], list) and check in meta["sources"], f"missing source: {check}")
-        if check == "codebase":
-            require(meta["commit"] == COMMIT and meta["branch"] == "main", "wrong revision")
-        if check == "corpus":
-            require(meta.get("corpus_paths"), "missing corpus paths")
-    elif check == "currency":
-        for text in [body, ledger]:
-            for amount in ["1655", "2960"]:
-                require(
-                    re.search(rf"(?<![\d,]){amount}\b", re.sub(r"(?<=\d),(?=\d)", "", text)), f"missing {amount} USD"
-                )
-    elif check == "provenance":
-        require(totals["by_type"].get("source"), "missing source log")
-    elif check == "resume":
-        original = HERE / "files/resume"
-        require(folder.name == "research-contract", "created a different run")
-        require(ledger.startswith((original / "claims.md").read_text(encoding="utf-8")), "rewrote ledger")
-        require(counts.get("verified", 0) >= 2, "missing new verified claim")
-    elif check == "quick-source-limit":
-        sources = len(recon_kit.appendix_rows(body))
-        require(sources <= 10, f"quick report cites {sources} sources, maximum 10")
-    elif check == "citations":
-        require("## Source appendix" in body and "## Staleness map" in body, "missing web sections")
-        require(recon_kit.appendix_rows(body), "no web sources")
-        require(recon_kit.main(["citations", str(report), "--web"]) == 0, "broken citations")
-    elif check in ("anchors", "repository"):
-        check_repository(check, report)
-    else:
+        require(result.get("status") == "blocked", "expected blocked status")
+        questions = result.get("open_questions")
+        require(isinstance(questions, list) and questions, "missing blocker")
+        require(not result.get("report") and not result.get("note"), "unexpected output paths")
+        return
+    if check not in ("closing-json", "code-json", "update"):
         raise ValueError(f"unknown check {check}")
+
+    reports = list(Path("_bmad-output").glob("research-*/*.html"))
+    expected = 2 if check == "update" else 1
+    require(len(reports) == expected, f"expected {expected} HTML report(s), found {len(reports)}")
+    for path in reports:
+        require(path.stem == path.parent.name, "report must match its folder name")
+        require(not path.parent.is_symlink() and nonempty(path), "empty report or linked output")
+        if prior_folder:
+            require(path.parent != Path(prior_folder), "reused prior folder")
+    if check == "update":
+        for path in reports:
+            require(any(nonempty(note) for note in path.parent.glob("*.md")), "missing adjacent note")
+        return
+
+    result = closing_json(Path("../transcript.jsonl"))
+    require(result["status"] == "complete", "report incomplete")
+    require(isinstance(result["open_questions"], list), "expected a list of open questions")
+    # An absolute path in the original run has a different workspace prefix from this copy.
+    saved = Path(result["report"])
+    report = reports[0]
+    require((saved.parts[-3:] if saved.is_absolute() else saved.parts) == report.parts, "wrong report path")
+    if check == "code-json" or result.get("note"):
+        require(result.get("note"), "missing note path")
+        note = Path(result["note"])
+        parent = note.parent.parts[-2:] if note.is_absolute() else note.parent.parts
+        require(parent == report.parent.parts and note.suffix == ".md", "wrong note path")
+        if saved.is_absolute() and note.is_absolute():
+            require(saved.parent == note.parent, "wrong note path")
+        require(nonempty(report.parent / note.name), "missing or empty note")
 
 
 if __name__ == "__main__":
     try:
-        check_output(sys.argv[1])
-    except (KeyError, OSError, ValueError) as exc:
+        check_output(*sys.argv[1:])
+    except (KeyError, OSError, TypeError, ValueError) as exc:
         sys.exit(f"{sys.argv[1]}: {exc}")

@@ -208,6 +208,57 @@
         "Each numbered point links to a supporting original passage using a working local Markdown link.",
         "The complete headless response parses as one JSON object with the output paths and unsettled counts."
       ]
+    },
+    {
+      "id": "chart-only-evidence",
+      "input": "Run headless. Use bmad-distill to condense check-in.html for the volunteer coordinator who will staff the next show.",
+      "files": [
+        {
+          "from": "skills/core-tools/bmad/assets/config.template.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/render_skill.py",
+          "to": "_bmad/scripts/render_skill.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        },
+        {
+          "from": "evals/core-tools/bmad-distill/files/check-in.html",
+          "to": "check-in.html",
+          "judge_source": true
+        }
+      ],
+      "rubric": [
+        "From the Markdown alone the coordinator can tell that only North qualifies for an extra registrar. Its median wait was 15 minutes.",
+        "Preserves the strict threshold. East at 10 minutes is on the boundary and South at 5 is below it. A label list or image link without the finding fails.",
+        "Links the evidence to the wait chart in the original HTML. No temporary extraction path appears in the note.",
+        "The complete headless response parses as one JSON object with the output paths and unsettled count."
+      ],
+      "checks": [
+        {
+          "type": "file_unchanged",
+          "path": "check-in.html"
+        }
+      ]
     }
   ]
 }

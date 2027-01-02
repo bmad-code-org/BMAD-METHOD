@@ -1,85 +1,62 @@
 ---
 name: bmad-deep-recon
-description: 'Investigates factual questions and cites the evidence. Use when the user says "deep recon", "research this codebase", "trace the Git history", "what touches this code", "investigate a book or PDF", "analyze data across CSV and SQLite", "reconcile conflicting reports", "market research", "technical research", "competitor research", "literature review", "compare options in a cited matrix", or "draft a research prompt". Not for quick lookups, whole-source notes (bmad-distill), architecture design, or retrospectives.'
+description: 'Use when asked to frame a research question, do deep research or investigate code that would be costly to trace again. Skip lookups, caller lists and routine reconciliation.'
 ---
 
-# BMad Deep Recon
+# Deep Recon
 
-Start chat replies and progress updates with `{workflow.icon}` once after any speaker icon, then a space. Stop at handoff. Skip empty or disabled icons, artifacts, headless runs and exact outputs.
-
-Answer bounded factual questions for readers who need to check the evidence without this conversation. Deliver one cited Markdown report and an append-only `claims.md` ledger. Explain contradictions, mark gaps as open questions and keep advice in chat.
-
-## Evidence and isolation
-
-Use the user's goal, calling documents and `{workflow.persistent_facts}` to frame neutral questions. Keep these out of researcher briefs to avoid bias. Prior knowledge can guide a search. Only inspected, authorized sources support findings.
-
-Give each researcher a fresh context with only its role, assigned brief and source locations. Keep the run folder and sibling digests private to the lead. If fresh contexts are unavailable or concurrency is `none`, work sequentially inline and disclose the loss of isolation under `## Questions`.
-
-## Commands and paths
-
-Resolve skill references from the file that names them. `{project-root}` is the nearest ancestor of the working directory containing `_bmad/` (in a linked worktree also search from the parent of `git rev-parse --path-format=absolute --git-common-dir`). Resolved config paths already include the root.
-
-Run each `recon_kit.py` command as `uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" <command>`. Use it for ledger and frontmatter writes. Each command accepts `--help`. Pass literal lines via `--stdin` with a quoted delimiter to preserve currency, quotes and backticks.
+`{skill-root}` is this folder. `{project-root}` contains `_bmad/` (check the main checkout or trusted `bmad.workspace`).
 
 ```bash
-uv run "{skill-root}/scripts/recon_kit.py" --project-root "{project-root}" log "{doc_workspace}" --type claim --stdin <<'CLAIMS'
-ref=[1] status=unverified kind=text — The filing threshold is $50,000 (policy.md:42).
-CLAIMS
+uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --config-key modules.core-tools.design_system --key workflow
 ```
 
-## Activation
+Follow returned guidance. Use `communication_language` for chat and `document_output_language` for reports. Pass both through handoffs.
 
-In a configured project, apply the guidance, languages and settings from the customization call before replying, including for advice. If local access is prohibited, use only the conversation.
+For help, read `help/research.md`, answer and stop.
 
-1. Honor forwarded settings. Resolve remaining `{workflow.*}` values with `uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --key workflow`. Run `{workflow.activation_steps_prepend}`.
-2. Omit `/{active_initiative}` when unset. Use today's date for `{date}` (YYYY-MM-DD). For missing or outdated helpers or a missing output folder, offer setup via `bmad` and retry. Report other resolution errors.
-3. For unattended runs read `references/headless.md` in full. Its defaults replace all questions, offers and approval pauses below and in the selected routes.
-4. Read the relevant routes and named calling documents. Check `recon_kit.py inventory "{workflow.research_output_path}"` for matching work, adding the codebase options for Git. Offer to resume, Refresh or Deepen relevant reports.
-5. When the user wants whole-source notes or a lossless split, offer `bmad-distill` or `bmad-shard-pro`. For an unspecified web research mode, offer running here or drafting an external prompt. Without search access offer Draft or local sources.
-6. Run `{workflow.activation_steps_append}`. To persist defaults, tell the user to invoke `bmad-customize` with the workflow key.
+Run `{workflow.activation_steps_prepend}`, load `{workflow.persistent_facts}`, then run `{workflow.activation_steps_append}`.
 
-## Scope and approval
+If asked only to frame a question, stop after recommending one, before research or file creation.
 
-Resolve budgets once for all tracks. `{workflow.preset}` sets parallel workers, distinct web sources per question per round, and acquisition rounds per question for web and corpus.
+**Headless runs** use the supplied scope and skip interactive scoping, chat and offers. Missing required scope, access or consent blocks the run.
 
-| Preset | Workers | Sources | Rounds |
-| --- | --- | --- | --- |
-| quick | low (2) | 5 | 1 |
-| standard | normal (3) | 8 | 2 |
-| deep | high (6) | 12 | 3 |
+Return only one JSON object in headless mode with `status` (`complete` or `blocked`), an `open_questions` array and paths for `report` and `note` when saved.
 
-Nonempty `{workflow.subagents}` and positive `{workflow.max_sources_per_round}` and `{workflow.max_depth}` override the preset. Explicit requests take precedence within ceilings of 10 workers, 25 sources and 5 rounds. Divide these budgets across assistants working on the same question, including verification.
+## Interactive scoping
 
-For an interactive single-file lookup, answer in chat with citations unless a report is requested. Narrow unbounded requests with the user before starting.
+Prefix chat with `{workflow.icon}`. Start with the user's purpose. Ask **one question at a time**, typically 3–4. Follow clues in each answer about the audience, constraints or assumptions until you can recommend a direction.
 
-In interactive runs, resolve missing scope and get approval before investigating or writing files. Show a compact plan covering the questions, comparison criteria, sources (including Git snapshot or extraction needs), neutral slug, budgets and `{workflow.validation}`.
+Offer three distinct questions. One is straightforward, one challenges the premise and one tests a surprising possibility. Show what evidence would settle each and recommend one.
 
-Stay within the named targets. Follow internal references within budget. Open prior reports and ADRs only when authorized. Outside leads belong in `## Open questions` unless the user approves one hop to cited public primary sources. Keep private material out of public searches.
+Offer relevant `{workflow.external_sources}` with the proposed input and known cost. **Wait for approval before inspecting sources** unless the user explicitly skips ahead.
 
-## One workspace per plan
+## Investigate
 
-Draft follows its own route. For a new report, the lead alone:
+Stay within authorized sources. Prefer `{workflow.preferred_sources}` and exclude `{workflow.banned_sources}`. Use live search for public research. Keep private details out of queries. Require consent before submitting to external services.
 
-1. Bind `{doc_workspace}` under `{workflow.research_output_path}` with `recon_kit.py slug "<neutral-subject>" --pattern "{workflow.run_folder_pattern}"`. Use a dated suffix for an unrelated collision.
-2. Open `recon_kit.py ledger "{doc_workspace}" --field topic="<subject>" --field sources="<codebase|corpus|web|mixed>"`. Log the approved questions as a decision and write one neutral `brief.md` with all track requirements.
-3. Seed `<folder name>.md` once from `{skill-root}/{workflow.report_template}`. Use `recon_kit.py frontmatter` to set title, topic, ask, created, updated, validation and `sources` (a JSON array of active track names, e.g. `--set 'sources=["codebase","corpus"]'`). Include `corpus_paths` (a JSON array of approved paths) for local files and `repository`, `branch`, `commit` for Git.
+Check consequential claims against originals, pursue contradictions and flag unresolved gaps.
 
-Before updating a report, use `recon_kit.py frontmatter` to set `status=draft` and record existing and approved tracks and locations. Infer missing `sources` from the brief and evidence. Stop if ambiguous. Resume at the first unfinished question, preserving settled sections and claim IDs.
+## Code and repositories
 
-The lead saves digests and completed sections as they arrive for recovery. Name digests by track, role and question under `digests/`. Use unique claim refs across tracks, independent of web source numbers. Assemble answers in question order, reconcile findings across questions and run `references/finalize.md` once.
+Read the target without running or editing it. Cite paths and lines at the inspected revision. Identify local changes separately. Follow history when it explains why.
 
-## Routes
+Favor readable technical diagrams. Choose the relevant C4 levels (system context, containers, components, code) or a sequence, state or other diagram when clearer.
 
-Read each matching reference in full when its work begins.
+## Deliver
 
-| Track or service | When to load | Load |
-| --- | --- | --- |
-| Codebase recon | Subject is a git repository | `references/codebase.md` |
-| Local corpus recon | Subject is local files, books, datasets, reports, or folders | `references/corpus.md` |
-| Web recon | Subject requires live web or search-MCP investigation | `references/web.md` |
-| Verification | Loaded when verifying landing claims or running red-team checks | `references/verification.md` |
-| Comparison matrix | Ask compares candidates (`choose between`, `compare A vs B`) | `references/selection.md` |
-| Draft prompt | Export the approved question plan for an external deep-research tool | `references/draft.md` |
-| Refresh / Deepen | Update stale claims or extend an existing run folder | `references/lifecycle.md` |
-| Closeout | Shared final checks, frontmatter tally, polish, and handoffs | `references/finalize.md` |
-| Headless | Unattended execution with no interactive user | `references/headless.md` |
+Save self-contained HTML at `{workflow.research_output_path}/{workflow.run_folder_pattern}/<folder-name>.html`. Omit `/{active_initiative}` when unset or empty. Use a fresh folder, adding the same numeric suffix (`-2`, `-3`, …) to both names on collision. For updates, explain what changed.
+
+Use the configured design system. Design for what readers should understand, remember or do.
+
+Lead with the answer, why it matters and what could change it. When discovery aids learning, open with a question or invite a prediction. Close with what the findings mean for the reader's original goal.
+
+Link key claims directly to their sources. Distinguish evidence, assumptions and modeled results. Preserve every consequential finding, caveat and proposed test from your reply.
+
+Use diagrams and custom images to explain relationships. Add interaction when it helps readers test their intuition, explore how something works or see what would change a decision.
+
+Check citations. Reopen offline at desktop and phone widths. Try typical and boundary inputs. Check the numbers independently and reconcile any discrepancies across controls, explanations and findings.
+
+Invoke `bmad-distill` automatically for code reports. For other research, offer it in chat and run only on request. Pass the saved HTML headlessly for `understanding`. Request a cited Markdown note beside it that explains key visuals in words.
+
+In chat, answer and link the saved files. Run `{workflow.on_complete}` after delivery.

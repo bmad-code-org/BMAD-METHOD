@@ -27,17 +27,17 @@ This illustrative scenario uses a two-year-old version of the [room booker](../s
    /bmad-walkthrough src/bookings/expiry.ts
    ```
 
-   When you need a written factual reference before planning, run `bmad-deep-recon` against your repository. It produces a cited account of how the code works and why, without making recommendations so design decisions stay with you. Ask factual questions, and add any follow-up questions when it presents its research plan:
+   Use `bmad-deep-recon` for a cited account of how the code works and why. It proposes a focus and waits for approval. Steer it toward the dependency you care about.
 
    ```text wrap
    /bmad-deep-recon before we add check-in, how do bookings end today, and what depends on that?
    ```
 
    ```text wrap
-   Where does the booking expiry timer run today, and what depends on it?
+   Include where the booking expiry timer runs today and what depends on it. Go ahead.
    ```
 
-   Pass that cited report to [Sofia](../agents/sofia-po.md) when she writes the initiative so your tickets cite verified codebase facts; standalone builds with no `context:` or `references:` links also auto-discover unlinked `<folder>/<folder>.md` primary reports (such as `research-*/`) in your initiative or epic folder (if your input already carries `context:` or `references:` links, or your prompt points to another doc, link the report explicitly).
+   Pass the cited HTML report to [Sofia](../agents/sofia-po.md) when she writes the initiative. If you start a standalone build without naming a document, Amelia looks for relevant reports in the initiative or epic folder. If you're already supplying other links, include the report explicitly.
 
 3. Make one small, self-contained change first to see how `bmad-agent-dev` adapts to the repository. Adding a characterization test that pins current behavior is a safe first run before a larger feature modifies that path:
 

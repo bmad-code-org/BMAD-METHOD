@@ -19,17 +19,19 @@ If you are a product manager or engineering manager rolling BMad out on an estab
 
 ## Trace a Behavior with Deep Recon
 
-Use `bmad-deep-recon` when a change crosses unfamiliar code or you need to understand a past decision. Name the behavior, the sources it may inspect and the question you need answered.
+For a list of callers with line numbers, ask your assistant directly. Use `bmad-deep-recon` when understanding a behavior or past decision takes enough investigation that future agents would benefit from a written reference. For a repository-wide guide, start with what readers need to understand and refine the proposed questions together.
 
 ```text wrap
 /bmad-deep-recon Do the invoice download and scheduled email use the same CSV writer? Trace both paths, find the tests for names containing commas and check Git history for why the paths differ. Cite the code and flag anything you can't confirm.
 ```
 
-Review the proposed scope. Deep Recon reads one committed revision, follows callers and checks the relevant history. It can also compare the implementation with a document, dataset or web source you provide. The report cites files, lines and symbols, records disagreements and lists open questions. The accompanying `claims.md` tracks evidence and verification.
+Review the proposed scope and steer it toward the failure or decision you care about before approving it. You can investigate this project, another local checkout or a remote repository. For the CSV example, a call diagram can show where both paths meet and which caller sets the quoting option.
 
-Give Amelia the report and the change you want. Ask her to reproduce the problem through the affected interface. Deep Recon doesn't run the app or include uncommitted edits in its Git analysis. For local edits, use [code review](../build/review-a-change.md).
+Open the cited HTML report offline. Check which conclusions the tests support and which failure scenarios still need reproducing. Deep Recon automatically passes the report to Distill, which saves a Markdown note beside it. The note describes the paths in words and links back to the report.
 
-After a change, ask Deep Recon to refresh the report against the new revision. To investigate another caller, ask it to deepen that part of the report. Keep instructions that apply across tasks in [Project Context](./set-and-maintain-project-context.md).
+Give Amelia the note and the change you want. Ask her to reproduce the problem through the affected interface. Deep Recon reads code without running or editing it. To review local edits, use [code review](../build/review-a-change.md).
+
+After a change, ask [Deep Recon](../reference/skills-and-agents.md#bmad-deep-recon) to compare the earlier report against the new revision. For example, the CSV writer may be unchanged while a caller passes a different quoting option. The updated report explains what changed and preserves the original. Keep instructions that apply across tasks in [Project Context](./set-and-maintain-project-context.md).
 
 ## Prepare Project Context, or Skip It
 
