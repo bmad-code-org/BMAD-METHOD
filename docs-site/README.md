@@ -64,10 +64,9 @@ The `docs-site/src/content/docs` symlink may not work correctly on Windows witho
    ```
    Then re-clone the repository.
 
-3. **Or create a junction** (alternative):
+3. **Or create a junction** (alternative, no admin rights needed). If Git checked the link out as a small text file, delete that file first, then run from the repository root:
    ```cmd
-   # Run as Administrator
-   mklink /J docs-site\src\content\docs ..\..\..\docs
+   mklink /J docs-site\src\content\docs docs
    ```
 
 **If symlinks don't work**, you can copy the docs folder instead:
