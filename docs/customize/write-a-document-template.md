@@ -275,7 +275,9 @@ Keep the contract readable without the conversation. State which choices the tea
 
 ### Control Self-Contained HTML Views
 
-The facilitator can invoke `bmad-artifact` to make a self-contained HTML snapshot from the saved material. It embeds CSS, JavaScript and images so the file works offline. Editing the source leaves earlier snapshots untouched. Ask for a new view for a different audience or name a specific snapshot to revise.
+The facilitator can invoke `bmad-artifact` to make a self-contained HTML snapshot from the saved material. It embeds CSS, JavaScript and images so the file works offline. Links open only when the reader follows them.
+
+Validation flags a missing required deliverable, such as a slide deck. Editing the source leaves earlier snapshots untouched. Ask for a new view for a different audience or name a specific snapshot to revise.
 
 By default, the facilitator suggests a specific view when it would help the audience and explains why. It creates the view only when requested or accepted. For example, it could offer a timeline that lets reviewers see what happens when a cancellation and a retry overlap.
 

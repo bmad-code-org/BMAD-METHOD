@@ -651,36 +651,57 @@ def test_with_nothing_set_the_view_is_offered(tmp_path, capsys):
     assert listed_view(tmp_path, capsys)["view"] == "offer"
 
 
-@pytest.mark.parametrize("exact", [True, False])
 @pytest.mark.parametrize(
-    ("personal", "legacy", "expected"),
+    "exact,declared,team,personal,override,expected",
     [
-        (None, "", "never"),
-        (None, "always", "never"),
-        (True, "", "always"),
-        (True, "offer", "offer"),
-        (True, "never", "never"),
+        (False, "always", False, None, "always", "never"),
+        (True, "offer", True, False, "", "never"),
+        (True, "always", False, True, "offer", "offer"),
+        (False, "", False, True, "", "offer"),
     ],
 )
-def test_view_preference_on_activation(tmp_path, capsys, exact, personal, legacy, expected):
+def test_view_at_selection_and_after_browsing(tmp_path, capsys, exact, declared, team, personal, override, expected):
     skill = facilitate_skill(tmp_path)
+    (skill / "SKILL.md").write_text("# Facilitate")
     source = skill / "assets" / "t.md"
-    source.write_text(template("t", extra="view: always\n"))
+    original = template("t", extra=f"view: {declared}\n" if declared else "")
+    source.write_text(original)
     custom = tmp_path / "_bmad/custom"
     custom.mkdir(parents=True)
-    (custom / "config.toml").write_text("[core]\nprojections = false\n")
-    if personal:
-        (custom / "config.user.toml").write_text("[core]\nprojections = true\n")
-    if legacy:
-        (custom / "bmad-facilitate.toml").write_text(f'[workflow]\nview = "{legacy}"\n')
-    args = ["--project-root", str(tmp_path), "--activate", str(skill), "--resolve"]
-    args += ["--exact", str(source)] if exact else ["--libraries-of", str(skill), "--template", "t"]
-    assert list_templates.main(args) == 0
-    result = json.loads(capsys.readouterr().out)
-    assert result["config"]["core.projections"] is bool(personal)
-    assert result["templates"][0]["view"] == expected
-    assert f"view: {expected}" in result["resolved"]["markdown"]
-    assert "view: always" in source.read_text()
+    for filename, setting in [("config.toml", team), ("config.user.toml", personal)]:
+        if setting is not None:
+            (custom / filename).write_text(f"[core]\nprojections = {str(setting).lower()}\n")
+    if override:
+        (custom / "bmad-facilitate.toml").write_text(f'[workflow]\nview = "{override}"\n')
+    base = ["--project-root", tmp_path, "--root", skill.parent]
+    selected = ["--exact", source] if exact else ["--template", "t"]
+    direct = query(capsys, *base, "--activate", skill, *selected, "--resolve")
+    browse = query(capsys, *base, "--activate", skill, "--brief")
+    assert "t" in ids(browse)
+    assert browse["config"]["core.projections"] is (team if personal is None else personal)
+    followup = query(capsys, *base, *selected, "--resolve")
+    assert not {"activation", "config", "workflow"}.intersection(followup)
+    for result in (direct, followup):
+        assert result["templates"][0]["view"] == expected
+        assert f"view: {expected}" in result["resolved"]["markdown"]
+    assert source.read_text() == original
+
+
+@pytest.mark.parametrize("guidance", ["missing.md", "../outside.md"])
+def test_failed_resolution_omits_private_activation(tmp_path, capsys, guidance):
+    skill = facilitate_skill(tmp_path)
+    source = skill / "assets" / "t.md"
+    source.write_text(template("t", extra=f"guidance: {guidance}\n"))
+    (skill / "outside.md").write_text("External guidance.")
+    custom = tmp_path / "_bmad/custom"
+    custom.mkdir(parents=True)
+    (custom / "config.user.toml").write_text('[core]\nworking_preferences = "Private sentinel"\n')
+    args = ["--project-root", tmp_path, "--activate", skill, "--exact", source, "--resolve"]
+    error = query(capsys, *args, status=1)
+    assert "guidance" in error["error"] and "Private sentinel" not in str(error)
+    assert not {"activation", "config", "workflow"}.intersection(error)
+    source.write_text(template("t"))
+    assert query(capsys, *args)["activation"]["working_preferences"] == "Private sentinel"
 
 
 def test_the_templates_view_is_kept_until_the_team_sets_one(tmp_path, capsys):

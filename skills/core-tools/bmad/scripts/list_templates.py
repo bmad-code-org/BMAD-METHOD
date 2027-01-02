@@ -1188,20 +1188,21 @@ def main(argv: list[str]) -> int:
             if result["unreachable"] or result["tool_sources"]:
                 raise ValueError(f"Could not resolve `{args.template or args.exact}`. Check the library diagnostics.")
             raise ValueError(f"no template `{args.template or args.exact}`. Check the source and diagnostics.")
-        if args.activate and "blocked" not in result:
+        include_context = args.activate is not None and "blocked" not in result
+        if include_context or (args.resolve and project):
             cu = _load_config_utils()
             start = project if args.project_root else Path.cwd()
             projects = (cu.find_bmad_roots(start) or (project,)) if project else ()
-            skill = args.activate.absolute()
             active = tuple(Path(root) for root in args.root)
             config = cu.activation_config(projects, active, start=start)
-            workflow = cu.load_customization_for_roots(projects, skill).get("workflow", {})
-            # The installed base owns the template, even when a different skill requested it.
-            result.update(activation=cu.private_guidance(projects), config=config, workflow=workflow)
+            # Pinned sources bypass the library defaults applied by catalog().
+            skill = args.activate.absolute() if args.activate else found.folders.get("bmad-facilitate")
+            workflow = {}
+            if include_context or (args.exact and skill and (skill / "customize.toml").is_file()):
+                workflow = cu.load_customization_for_roots(projects, skill).get("workflow", {})
             view = "never" if config.get("core.projections") is False else workflow.get("view")
-            if view in VIEWS:
-                for item in selected:
-                    item["view"] = view
+            if args.resolve and view in VIEWS:
+                selected[0]["view"] = view
         if args.resolve or args.merge:
             loaded = activation(selected[0], args.allow_resource)
             if args.resolve:
@@ -1239,6 +1240,8 @@ def main(argv: list[str]) -> int:
                     module = template_module(item["file"], found, args.folder)
                     if module and "guidance" in module.table:
                         brief["guidance_module"] = module.code
+        if include_context:
+            result.update(activation=cu.private_guidance(projects), config=config, workflow=workflow)
     except READ_ERRORS as exc:
         result.pop("templates", None)
         print(json.dumps({"error": str(exc), **result}, indent=2))

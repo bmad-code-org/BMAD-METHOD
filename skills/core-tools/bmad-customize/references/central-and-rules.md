@@ -20,6 +20,8 @@ The writer verifies the local `_bmad/custom/config.user.toml` and the saved resu
 
 Show the exact TOML change (or diff against the existing file), wait for an explicit confirmation, write under `{project-root}/_bmad/custom/`, and run the verification command before finishing.
 
+The first local `config.user.toml` in a linked worktree replaces the main checkout’s fallback. Preserve its personal settings in the local file except `core.active_initiative`. Show only the requested change. Leave the main checkout untouched.
+
 ## Human-readable views
 
 For Markdown only across participating skills, set `projections = false` under `[core]` in the personal or team config. Remove the override to inherit. Setting `true` enables each skill’s normal behavior. Verify `core.projections`. Explain any existing facilitator `workflow.view` override and leave it intact unless asked to change it.

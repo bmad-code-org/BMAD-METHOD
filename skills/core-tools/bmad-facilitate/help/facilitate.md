@@ -91,7 +91,8 @@ For a single decision, ask for just that record. For several deliverables, `outp
 - To replace a template by ID, put a new base with that ID in the project folder. When you choose an exact source, managed files record it and any selected extensions. On resume, repeat `--extension` in saved order with `--exact` to load only those extensions. Restore missing sources before editing.
 - Add shared folders or pinned GitHub URLs to `workflow.template_libraries` via `bmad-customize`.
 - **Template settings.** Templates support `guidance:`, `rubric:`, `companions:`, `forbid_id_prefixes:`, `lint:` (script or command run at Finalize), `view:` and `style:`.
-- **HTML snapshots.** The default `offer` suggests a useful view and waits for acceptance before creating it. Use `always` when the view itself is a deliverable. Use `never` to skip views and offers. Editing a source leaves previous snapshots untouched. Even with Markdown only, a direct `bmad-artifact` request creates a one-time snapshot.
+- **HTML snapshots.** The default `offer` suggests a useful view and waits for acceptance. Use `always` for a visual deliverable or `never` to skip views and offers. Validation flags missing required files. Source edits leave earlier snapshots untouched.
+- **Markdown only.** `core.projections = false` skips automatic HTML previews, snapshots and offers. You can still request a prototype or invoke `bmad-artifact` for one snapshot.
 - `modules.core-tools.design_system` (set in `bmad setup`) steers HTML artifacts across modules unless a template's own `layout` defines a bespoke aesthetic.
 
 ## Wrapping up

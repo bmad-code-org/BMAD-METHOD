@@ -64,7 +64,9 @@ Each template's `description` and `not_for` state exact fit. An epic run gets it
 
 Use the document language for design briefs and contract prose. Keep design tokens exact.
 
-Read `{skill-root}/references/design-md-spec.md`, `{workflow.design_md_examples}`, and `{workflow.experience_md_examples}` as structural anchors. Keep markdown contracts (`DESIGN.md`, `EXPERIENCE.md`, `BRAND.md`) lean and deterministic; when visual craft helps, consult `{skill-root}/references/creative-tools.md` and use the strongest interactive HTML/CSS/JS, SVG, native host preview, image-generation, or Excalidraw capabilities available via `{workflow.creative_tools}`.
+Read `{skill-root}/references/design-md-spec.md`, `{workflow.design_md_examples}`, and `{workflow.experience_md_examples}` for structure. Keep `DESIGN.md`, `EXPERIENCE.md` and `BRAND.md` concise.
+
+With `core.projections = false`, compare designs in Markdown. Skip preview offers and renders unless the user explicitly requests one. For visual work, consult `{skill-root}/references/creative-tools.md` and choose the best fit from `{workflow.creative_tools}`.
 
 When the user prefers or brings output from Google Stitch, Claude Design, Figma, Penpot, or v0, consult `{skill-root}/references/external-design-tools.md` alongside `{workflow.design_handoffs}` to compose sharp outbound briefs and distill returned assets into verified `DESIGN.md` and missing-state-complete `EXPERIENCE.md` contracts.
 

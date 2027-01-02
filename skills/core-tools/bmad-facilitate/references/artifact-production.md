@@ -27,7 +27,7 @@ Use the existing path for Resume or Update. Otherwise prefer the participant's d
 
 Keep important examples, visual relationships and checks in the source. HTML views are independent snapshots. A source edit alone never triggers a new view or changes a previous one.
 
-With `core.projections = false`, `workflow.view = "never"` or a single-file limit, skip companion views and offers.
+With `core.projections = false`, `workflow.view = "never"` or a single-file limit, skip automatic views, previews and offers.
 
 Otherwise use the caller’s view choice, then `workflow.view`, then the template. Default to `offer`.
 
@@ -70,7 +70,9 @@ Write and verify YAML frontmatter and source pins on all other managed Markdown 
 | `template_source`, `template_extensions`, `template_folder` | Copy the resolver’s `pin` fields in order when present. An ID selection can record the library folder alone |
 | `artifacts` | For a multi-file primary, ordered relative paths of the selected files, primary first. Exclude optional HTML snapshots. |
 
-Keep optional sections only when they serve the reader’s purpose. Make decisions, evidence, constraints, proposals, deliberate omissions and open work clear. Check links from the destination. For author-voiced work use the caller’s `voice_guide` or `workflow.voice_guide`. When projections are enabled, use the caller’s visual instructions or `workflow.visuals`.
+Keep optional sections only when they serve the reader’s purpose. Make decisions, evidence, constraints, proposals, deliberate omissions and open work clear. Check links from the destination.
+
+For author-voiced work use the caller’s `voice_guide` or `workflow.voice_guide`. Apply the caller’s visual instructions or `workflow.visuals` to the source even in Markdown-only mode.
 
 For outlines, mark unresolved sections with `<!-- open -->` and deliberate omissions with `<!-- settled out: reason -->` until final review.
 

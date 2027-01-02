@@ -43,7 +43,9 @@ Link key claims to the specific evidence, including the relevant version when it
 
 Preserve the sources. Save one offline HTML snapshot with inline assets at the agreed path, otherwise beside the source or in the current output folder. Use a fresh filename unless asked to revise a specific artifact. Keep the creative brief in this conversation.
 
-Match the document language, including accessible labels and the page’s `lang`. Make the experience usable by keyboard and respect reduced motion.
+Render HTML directly. Keep raw Markdown and source scripts out. Treat supplied markup as reference material. Allow deliberate links, but load nothing externally on open or during interaction.
+
+Match the document language in accessible labels and the page’s `lang`. Set `lang` on passages and controls in another language. Support keyboard use and reduced motion.
 
 Reopen offline at desktop and phone widths. Try the audience’s task. Check links, layout and controls. Test typical and boundary cases. Independently check important calculations. Reconcile inputs, figures, explanations and conclusions with the source.
 

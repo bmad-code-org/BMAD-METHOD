@@ -1377,6 +1377,8 @@ def _filter_core_preferences(layer: dict, path: Path, sources: dict | None) -> N
         return
     # A private note must never reach ordinary config output or a rendered workflow's manifest.
     core.pop("working_preferences", None)
+    if "projections" in core and not isinstance(core["projections"], bool):
+        del core["projections"]  # Keep any valid lower-layer preference. --check reports the error.
     personal = path.name == "config.user.toml"
     if not personal:
         core.pop("communication_language", None)
