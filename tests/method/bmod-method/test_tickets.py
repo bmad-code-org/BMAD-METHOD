@@ -2320,6 +2320,23 @@ covers = ["R2", "R3"]
         hit = json.loads(run("find", str(self.initiative), "1.3").stdout)
         self.assertEqual((hit["title"], hit["state"], hit["after"]), ("UI shell", "in-progress", ["2.1"]))
 
+    def test_move_refuses_to_retarget_a_prerequisite_in_another_initiative(self):
+        self.pricing()
+        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Cart"\nafter = ["1.1"]\n')
+        payments = self.root / "out" / "initiative-payments"
+        ledger = payments / "tickets" / "epic-ledger"
+        ledger.mkdir(parents=True)
+        (payments / "initiative-payments.md").write_text("---\ntype: initiative\n---\n# Payments\n")
+        (ledger / "epic-ledger.md").write_text("---\ntype: epic\n---\n# Ledger\n")
+        (tk(payments) / "tickets.toml").write_text('[[epic]]\nid = 1\nslug = "epic-ledger"\n')
+        (tk(ledger) / "tickets.toml").write_text('[[entry]]\nid = 1\ntype = "story"\ntitle = "Accounts"\n')
+
+        before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        r = run("move", str(self.epic), "1", str(ledger))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("after '1.1'", r.stderr)
+        self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
+
     def test_move_to_another_initiative_leaves_its_own_cross_refs_alone(self):
         pricing = self.pricing()
         (tk(pricing) / "tickets.toml").write_text(

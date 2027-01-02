@@ -2848,13 +2848,16 @@ def cmd_move(args) -> dict:
         return f"{dest_epic_id}.{new_id}"
 
     def own_ref(e, where: str):
+        # All prerequisites resolve in the source tree, even when the destination reuses an id.
+        if not same:
+            raise TicketError(f"{where}: after {e!r} cannot be carried across initiatives")
         mate = next((o for o in mates if o is not t and is_sibling(e, o)), None)
         if mate is not None:
             if old_epic_id is None or mate["id"] is None:
                 raise TicketError(f"{where}: after {e!r} names a ticket in {old.name} that {dest.name} cannot name")
             return f"{old_epic_id}.{mate['id']}"
         m = CROSS_RE.match(e) if isinstance(e, str) else None
-        if m and same and slugs.get(_id(m.group(1))) == dest.name:
+        if m and slugs.get(_id(m.group(1))) == dest.name:
             return _id(m.group(2))
         return e
 
@@ -3171,8 +3174,10 @@ Use an explicit path to move to a different project.
 The entry takes <to>'s `next_id` as its id and goes last in <to>'s `tickets.toml`; reorder it by hand when
 build order needs it. <from> keeps `next_id` atop its `tickets.toml` so the old id never returns. The leaf
 file and plan move with it, the file's `id` and `parent` and the plan's `ticket` set. Every `after` naming
-the entry is rewritten (a former sibling now says `<epic id>.<id>`) and its own `after` follows; `covers`
-is untouched. When any of it fails, nothing is written.
+the entry is rewritten (a former sibling now says `<epic id>.<id>`). Within the same initiative, the
+entry's own `after` follows. A move outside that initiative is refused before writes if the entry or
+its leaf file has any prerequisite. Moves without such prerequisites remain supported. `covers` is
+untouched. When any of it fails, nothing is written.
 
 Output: `from`, `to`, `old_id`, `id`, `ref` (as find on the initiative resolves it), `file`, `plan`,
 `next_id` (what <from> now keeps), and `rewritten`, one `where` and `after` per line rewritten.""",
