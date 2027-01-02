@@ -19,7 +19,7 @@ Act with the user on any non-empty key:
 - `undeclared_after`: add the awaited epic, with its `needs`, to its epic's `after` in the breakdown, or drop the prerequisite.
 - `order_conflict`: reorder or merge the epics, or record why in a `Decision:` line.
 - `drift`: make the leaf file's and the entry's `after` or `hitl` equal.
-- `problems`: confirm the intended owner of an orphan result before correcting its `ticket` to the local entry ID or file stem. Repair unknown local statuses in the result.
+- `problems`: confirm the intended owner of an orphan result before correcting its `ticket` to the local entry ID or file stem. Repair unknown local statuses in the result. Correct the `type` of a skipped ticket file.
 - `waiting_on` on a `blocked` row: say what the ticket waits on.
 - `unknown` on a `blocked` row: settle it, remove it, and add a dated `Decision:` line to the file's Notes, or its epic's when it has no file.
 
@@ -61,7 +61,7 @@ The local result or legacy plan records build progress. On a tracker, mirrored `
 
 - {{ workflow.board_closure }}
 - Drop only after a `Dropped:` line in the ticket's Notes, or its epic's when it has no file, says why; then set `dropped` per Status, or on a tracker an unpublished entry takes `tracker_status: dropped` through `mirror`. Never delete an entry from an approved `tickets.toml`. With the user, remove or repoint the dropped ticket in each dependent's `after` (`status` lists them under `blocks`). Cancelling a container cancels its descendants once the user confirms.
-- Move an entry with `tickets.py move`; it renumbers the entry, moves its file and plan, rewrites every `after` naming it, and reports what it rewrote. It lands last in the destination's `tickets.toml`; put it in build order by hand. Move its `covers` ids between the two epics with the user if the requirement moves. An epic moves as its whole folder with its `[[epic]]` table. Then run `tickets.py status` on the initiative and clear what it reports.
+- Move an entry with `tickets.py move`; it renumbers the entry, moves its file and plan, rewrites every `after` naming it, and reports what it rewrote. A move outside the source initiative is refused before writes if the entry or its leaf file has any prerequisite. It lands last in the destination's `tickets.toml`; put it in build order by hand. Move its `covers` ids between the two epics with the user if the requirement moves. An epic moves as its whole folder with its `[[epic]]` table. Then run `tickets.py status` on the initiative and clear what it reports.
 - A done standalone ticket stays in `backlog/` beside its result/plan file.
 
 ## Tracker sync

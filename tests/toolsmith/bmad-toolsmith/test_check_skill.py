@@ -1214,6 +1214,25 @@ class PathCheckTest(unittest.TestCase):
             self.assertEqual([f["text"] for f in hits], ["python3 scripts/go.py", "python -m json.tool", "pip install"])
             self.assertEqual(len(data["findings"]), 3, data["findings"])
 
+    def test_python_call_skips_uv_pip_install_into_a_named_environment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = self.make_skill(
+                Path(tmp),
+                {
+                    "SKILL.md": (
+                        "---\nname: bmad-demo\ndescription: 'Demo. Use when testing.'\n---\n\n"
+                        "```bash\nuv venv --python 3.12 ~/SomeApp/.venv\n"
+                        "uv pip install --python ~/SomeApp/.venv/bin/python -r ~/SomeApp/requirements.txt\n"
+                        "uv pip install \\\n  -p ~/SomeApp/.venv/bin/python torch\n"
+                        "uv pip install rich && echo --python\n"
+                        "pip install --python ~/SomeApp/.venv/bin/python rich\n```\n"
+                    ),
+                },
+            )
+            data = MOD.scan_paths(skill)
+            hits = [(f["line"], f["text"]) for f in data["findings"] if f["rule"] == "python-call"]
+            self.assertEqual(hits, [(11, "pip install"), (12, "pip install")], data["findings"])
+
     def test_clean_skill_and_each_rule_fires(self):
         with tempfile.TemporaryDirectory() as tmp:
             clean = self.make_skill(

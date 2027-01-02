@@ -896,6 +896,22 @@ covers = ["R2", "R3"]
         self.assertTrue(rows[3]["drift"])
         self.assertTrue(rows[3]["hitl"])
 
+    def test_a_ticket_file_with_an_unknown_type_is_reported_and_keeps_its_id(self):
+        self.add("story-export.md", ticket("draft", 7, kind="feature"))
+        self.add("notes.md", "---\ntype: note\n---\nNot a ticket.\n")
+        out = json.loads(run("status", str(self.epic)).stdout)
+        self.assertEqual(len(out["problems"]), 1, out["problems"])
+        self.assertIn("story-export.md: type 'feature' is not one of story, spike, bug; skipped", out["problems"][0])
+        self.assertEqual(out["next_id"], 8)
+
+    def test_pull_preserves_a_prerequisite_named_by_an_idless_sibling_file(self):
+        self.add("story-existing.md", ticket("draft", tracker_id='"EX-1"'))
+        self.add("story-existing.md.md", ticket("done"))
+        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Follow up"\nafter = ["EX-1"]\n')
+        result = run("pull", str(self.epic), "1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.next()["blocked"][0]["waiting_on"], ["story-existing.md"])
+
     def test_pull_writes_the_leaf_and_only_a_refine_entry_waits_for_refinement(self):
         self.breakdown_epic(
             self.BREAKDOWN.replace(
@@ -1496,6 +1512,64 @@ covers = ["R2", "R3"]
             '---\ntitle: "x"\nticket: 1\nstatus: in-progress\nassignee: "ann"\n---\n',
         )
         self.assertEqual(self.files(self.next()["in_progress"]), ["story-scaffold.md"])
+
+    def test_mark_checks_ticket_identity_after_a_result_is_rewritten(self):
+        self.seed()
+        folder = str(self.epic)
+        path = Path(self.mark(folder, "5", "in-progress", "--baseline", "abc")["plan"])
+        original = path.read_text(encoding="utf-8")
+        proof = "## Verification & AC Proof\n\nVerified.\n"
+        result = original.removesuffix("---\n") + "interactive: true\nreview: full\n---\n\n" + proof
+        for replacement in ("", "ticket: 7.5\n", "ticket: 4\n"):
+            with self.subTest(replacement=replacement):
+                rewritten = result.replace("ticket: 5\n", replacement)
+                path.write_text(rewritten, encoding="utf-8")
+                r = run("mark", folder, "5", "built")
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn("ticket: 5", r.stderr)
+                self.assertEqual(path.read_text(encoding="utf-8"), rewritten)
+
+        path.write_text(result, encoding="utf-8")
+        out = self.mark(folder, "5", "built")
+        self.assertFalse(out["created"])
+        self.assertEqual(path.read_text(encoding="utf-8"), result.replace("status: in-progress", "status: built"))
+
+    def test_a_result_naming_its_entry_by_epic_and_entry_id_joins_it(self):
+        pricing = self.pricing()
+        entry = '[[entry]]\nid = {}\ntype = "story"\ntitle = "{}"\n'
+        (tk(pricing) / "tickets.toml").write_text(entry.format(1, "Rates") + entry.format(10, "Totals"))
+        for entry_id, ref in ((1, "1.1"), (10, "1.10")):
+            path = Path(self.mark(str(pricing), str(entry_id), "in-progress")["plan"])
+            for written in (f'"{ref}"', ref):
+                with self.subTest(written=written):
+                    text = re.sub(r"(?m)^ticket: .*$", f"ticket: {written}", path.read_text(encoding="utf-8"))
+                    path.write_text(text, encoding="utf-8")
+                    out = self.mark(str(pricing), str(entry_id), "built")
+                    self.assertEqual((out["created"], out["plan"]), (False, str(path)))
+                    self.assertEqual(
+                        path.read_text(encoding="utf-8"), text.replace("status: in-progress", "status: built")
+                    )
+
+        second = path.with_name("story-a-copy-result.md")
+        second.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+        path.write_text(path.read_text(encoding="utf-8").replace("ticket: 1.10", "ticket: 10"), encoding="utf-8")
+        out = self.mark(str(pricing), "10", "done")
+        self.assertEqual(out["plan"], str(path))
+        problems = json.loads(run("next", str(pricing)).stdout)["problems"]
+        self.assertIn(f"{second.name}: {path.name} already holds the result for ticket 10", problems[0])
+        second.unlink()
+
+        path.write_text(path.read_text(encoding="utf-8").replace("ticket: 10", "ticket: 2.10"), encoding="utf-8")
+        problems = json.loads(run("next", str(pricing)).stdout)["problems"]
+        self.assertIn("ticket '2.10' names no entry", problems[0])
+
+    def test_mark_shows_the_quoted_ticket_key_for_a_backlog_collision(self):
+        backlog = self.add_backlog()
+        self.add("bug-login #2.md", ticket("draft", kind="bug"), backlog)
+        self.add("bug-login #2-result.md", "Unrelated file.\n", backlog)
+        r = run("mark", str(backlog), "bug-login #2", "built")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn('ticket: "bug-login #2"', json.loads(r.stderr)["error"])
 
     def test_mark_clears_the_leafs_blocking_fields_and_takes_a_literal_assignee(self):
         path = tk(self.epic) / "story-scaffold.md"
@@ -2319,6 +2393,23 @@ covers = ["R2", "R3"]
         self.assertEqual({e["slug"]: e["next_id"] for e in status["epics"]}, {"epic-pricing": 4, "epic-cart": 5})
         hit = json.loads(run("find", str(self.initiative), "1.3").stdout)
         self.assertEqual((hit["title"], hit["state"], hit["after"]), ("UI shell", "in-progress", ["2.1"]))
+
+    def test_move_refuses_to_retarget_a_prerequisite_in_another_initiative(self):
+        self.pricing()
+        self.breakdown_epic('[[entry]]\nid = 1\ntype = "story"\ntitle = "Cart"\nafter = ["1.1"]\n')
+        payments = self.root / "out" / "initiative-payments"
+        ledger = payments / "tickets" / "epic-ledger"
+        ledger.mkdir(parents=True)
+        (payments / "initiative-payments.md").write_text("---\ntype: initiative\n---\n# Payments\n")
+        (ledger / "epic-ledger.md").write_text("---\ntype: epic\n---\n# Ledger\n")
+        (tk(payments) / "tickets.toml").write_text('[[epic]]\nid = 1\nslug = "epic-ledger"\n')
+        (tk(ledger) / "tickets.toml").write_text('[[entry]]\nid = 1\ntype = "story"\ntitle = "Accounts"\n')
+
+        before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        r = run("move", str(self.epic), "1", str(ledger))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("after '1.1'", r.stderr)
+        self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
 
     def test_move_to_another_initiative_leaves_its_own_cross_refs_alone(self):
         pricing = self.pricing()
@@ -3813,7 +3904,12 @@ class FractalStoreAndMetadataTests(TreeCase):
         self.assertEqual(mixed_st["counts"], {"total": 3, "planned": 3})
         self.assertEqual(mixed_st["ready_entries"], ["3.1"])
         mixed_nxt = self.ok(run("next", str(mixed_init)))
-        self.assertEqual([r["ref"] for r in mixed_nxt["ready_to_start"]], ["1.1", "2.1", "3.1"])
+        self.assertEqual([r["ref"] for r in mixed_nxt["ready_to_start"]], ["3.1"])
+        for closed in (done_epic, dropped_init):
+            view = self.ok(run("next", str(closed)))
+            self.assertEqual(
+                [view[k] for k in ("ready_to_refine", "ready_to_start", "in_progress", "blocked")], [[]] * 4
+            )
 
         open_prog_st = self.ok(run("status", str(open_prog)))
         self.assertEqual(open_prog_st["counts"], {"total": 3, "planned": 3})

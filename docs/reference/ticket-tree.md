@@ -124,7 +124,7 @@ Each `[[entry]]` table in an epic's `tickets/tickets.toml` represents one story,
 | Key | Meaning |
 | --- | --- |
 | `id` | Permanent integer id in that folder (`move` assigns the target folder's next id). Referenced externally as `<epic id>.<entry id>`, such as `2.1` |
-| `type` | `story`, `spike`, or `bug` |
+| `type` | `story`, `spike`, or `bug`. A ticket file with any other `type` is skipped and reported in `problems` |
 | `title`, `description` | Short title and 1 to 2 outcome sentences (full criteria live in the Refined Story file) |
 | `verify` | How completion is verified |
 | `covers` | Verbatim epic requirement/capability IDs (`E0X-REQ-xx`, `REQ-NN`, `CAP-N`, or legacy `E0X-FR-xx` / `R<n>`) delivered by this entry |
@@ -194,7 +194,7 @@ Key frontmatter fields on `<type>-<slug>-result.md` (and legacy `*-plan.md`):
 | Key | Holds |
 | --- | --- |
 | `title` | Concise work item title |
-| `ticket` | The entry's exact id, or the file stem for a standalone `backlog/` ticket |
+| `ticket` | The entry's exact id, or the file stem for a standalone `backlog/` ticket. `<epic id>.<entry id>` also links when it names the result's own epic |
 | `source` | Input spec/intent path or URL when unticketed (omitted for ticketed runs) |
 | `status` | One of the statuses above |
 | `baseline_revision` | Commit SHA recorded before implementation begins (used by code review and retrospective) |
@@ -262,7 +262,7 @@ If your linked worktree relied on the main checkout's personal selection, [selec
 | Subcommand | Purpose |
 | --- | --- |
 | `context [path]` | Returns the selected or named work, direct records, guidance locations and problems. The request path is relative to the output folder. For an epic or a named `spec-*.md`, the lookup includes the adjacent result path when present. Check that evidence before relying on it. |
-| `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program) |
+| `next [dir] [--synced]` | Lists tickets grouped into `ready_to_refine`, `ready_to_start`, `in_progress`, and `blocked` (or `initiatives` on a program). Leaves out tickets in an epic or initiative that is `done` or `dropped`. `status` still lists them. |
 | `status [dir]` | Resolves every ticket, container metadata field, drift warning, and dependency flag (`unpinned_after`, `undeclared_after`, `order_conflict`) |
 | `trace [dir]` | Checks declared IDs, invariant and OKR mappings, local context files and citations in plans or results. Result bodies must cite the story’s `covers`, `invariants` and `okrs` IDs. |
 | `find [dir] <ref>` | Resolves the ticket, store, prerequisites, local files and result path (`plan`). Check `problems` for unlinked results. |
@@ -273,7 +273,7 @@ If your linked worktree relied on the main checkout's personal selection, [selec
 | `mirror [dir]` | Saves verified tracker IDs, links, board states, assignees and prerequisites to leaf files on tracker stores. |
 | `note [dir] <ref> <text>` | Appends a one-line handoff note to an unstarted ticket's entry `notes` or leaf `## Notes` (repo store only; refuses tickets with a plan or status) |
 | `add <dir>` | Appends a new entry to a folder's `tickets/tickets.toml` using `next_id` |
-| `move <from> <ref> <to>` | Moves the entry, leaf and plan under the destination’s `next_id` and rewrites references in `after`. A short destination name uses the source project or `--project-root`. Use an explicit path for another project. |
+| `move <from> <ref> <to>` | Moves the entry, leaf and plan under the destination’s `next_id` and rewrites references in `after`. A move outside the source initiative is refused before writes if the entry or its leaf file has prerequisites. Same-initiative moves and moves without such prerequisites remain supported. A short destination name uses the source project or `--project-root`. Use an explicit path for another project. |
 
 A clean trace confirms that the recognized links and citations line up. Before closing a container, Sofia checks its requirements and capabilities against the implementation and test outcomes. A result can cite an ID even when its test failed.
 

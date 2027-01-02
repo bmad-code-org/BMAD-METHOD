@@ -9,7 +9,7 @@ Run from the current checkout. Replace `{project-root}` with the nearest folder 
 Replace `{skill-root}` with the absolute path to this skill's directory.
 
 ```bash
-uv run --no-cache "{project-root}/_bmad/scripts/render_skill.py" --skill "{skill-root}" --require-version 5 --root "<each active skills folder, project first>"
+uv run "{project-root}/_bmad/scripts/render_skill.py" --skill "{skill-root}" --require-version 5 --root "<each active skills folder, project first>"
 ```
 
 - When the invocation names a route (`oneshot` or `full`), append `--set workflow.route=<value>` to the command.
