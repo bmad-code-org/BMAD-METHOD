@@ -25,7 +25,7 @@ updated: ""
 <!-- inputs: Ticket/Trigger Map (if any), existing `branding/DESIGN.md`, screenshots/URLs/`imports/`, `awesome-design-md` references, or external exports from Stitch/Claude Design/Figma. -->
 
 <!-- writing:
-  - Record specific reactions to real comps (`Source`, `Take this`, `Reject this`, `Why`) rather than vague adjectives.
+  - Record what the user would keep or reject and why. Cite real examples and label proposed directions.
   - Lock explicit Taste Dials (`Visual Density`, `Layout Variance`, `Motion Intensity`, `Surface Temperature`, `Border vs. Shadow`), named `Anti-patterns`, and concrete token values in `{run}/DESIGN.md`.
   - When bridging an external design tool, generate a paste-ready outbound brief OR distill returned screenshots/HTML/`.stitch/DESIGN.md`/Figma tokens cleanly into `{run}/DESIGN.md` (noting contrast/mode gaps directly).
   - Keep `{doc}` as the decision record linking `{run}/DESIGN.md`, promoted `.working/` explorations in `mockups/`, and any `imports/`. Set `DESIGN.md` `status: final` and `updated` at Close.
@@ -41,7 +41,7 @@ updated: ""
 <!-- What product, site, or tool this serves, inherited brand kit or UI library (if any), target surfaces, and primary emotional impression from `trigger-map` or user intent. -->
 
 ## Comp and inspiration dissection
-<!-- Concrete 2–4 sites, apps, screenshots, or reference systems (`imports/`), documenting specific layout, typographic, color, and interaction choices to steal vs. reject and why. -->
+<!-- Compare supplied examples or, when none are available, describe contrasting directions in Markdown. Cover layout, typography, color and interaction choices. -->
 
 ## Taste dials and anti-patterns
 <!-- Settled positions across Visual Density (1–5), Layout Variance (symmetric vs. editorial asymmetry), Motion Intensity (still vs. expressive), Surface Contrast/Warmth, and an explicit Do-Not-Do anti-slop list. -->

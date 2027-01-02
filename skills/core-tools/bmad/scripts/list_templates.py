@@ -1153,7 +1153,8 @@ def main(argv: list[str]) -> int:
     if not (args.sources or args.root or args.libraries_of or args.exact):
         parser.print_usage(sys.stderr)
         return 2
-    if (args.resolve or args.merge) and not (args.template or args.exact):
+    needs_markdown = args.resolve or bool(args.merge)
+    if needs_markdown and not (args.template or args.exact):
         parser.error("--resolve and --merge require --template or --exact")
     if args.with_extensions and not args.exact:
         parser.error("--with-extensions requires --exact")
@@ -1163,7 +1164,7 @@ def main(argv: list[str]) -> int:
     try:
         project = Path(args.project_root).resolve() if args.project_root else _load_config_utils().find_project_root()
         pinned = args.exact and not args.with_extensions
-        roots = [] if pinned and not (args.resolve or args.with_guidance) else args.root
+        roots = [] if pinned and not (needs_markdown or args.with_guidance) else args.root
         found = bmod_utils.scan([Path(root).expanduser() for root in roots])
         result = catalog(
             project=project,
@@ -1189,7 +1190,7 @@ def main(argv: list[str]) -> int:
                 raise ValueError(f"Could not resolve `{args.template or args.exact}`. Check the library diagnostics.")
             raise ValueError(f"no template `{args.template or args.exact}`. Check the source and diagnostics.")
         include_context = args.activate is not None and "blocked" not in result
-        if include_context or (args.resolve and project):
+        if include_context or (needs_markdown and project):
             cu = _load_config_utils()
             start = project if args.project_root else Path.cwd()
             projects = (cu.find_bmad_roots(start) or (project,)) if project else ()
@@ -1201,9 +1202,9 @@ def main(argv: list[str]) -> int:
             if include_context or (args.exact and skill and (skill / "customize.toml").is_file()):
                 workflow = cu.load_customization_for_roots(projects, skill).get("workflow", {})
             view = "never" if config.get("core.projections") is False else workflow.get("view")
-            if args.resolve and view in VIEWS:
+            if needs_markdown and view in VIEWS:
                 selected[0]["view"] = view
-        if args.resolve or args.merge:
+        if needs_markdown:
             loaded = activation(selected[0], args.allow_resource)
             if args.resolve:
                 result["resolved"] = loaded

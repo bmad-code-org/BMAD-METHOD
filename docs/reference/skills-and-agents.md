@@ -84,7 +84,7 @@ Every named agent can be tailored without editing installed files. See [Customiz
 
 ## Core Tools Skills
 
-Every installation starts with the Core Tools module (`core-tools`), which provides eleven skills that work in any project and phase without loading an agent first. See [Commands You Can Use Anytime](../start/how-bmad-works.md#commands-you-can-use-anytime) for examples of AE and Party Mode in the same chat.
+Every installation starts with the Core Tools module (`core-tools`). You can use these skills in any project and phase without loading an agent first. See [Commands You Can Use Anytime](../start/how-bmad-works.md#commands-you-can-use-anytime) for examples of AE and Party Mode in the same chat.
 
 ### bmad
 
@@ -160,7 +160,7 @@ Try `/bmad-artifact Help our dispatchers see when a late delivery needs a call. 
 
 The same policy could become an interactive exercise for new dispatchers or a one-page explanation of what changed for supervisors. The snapshot labels added interpretations, assumptions and hypothetical examples. If an example exposes a gap in the policy, BMad brings the decision back to you. The source stays intact. Earlier snapshots stay as delivered unless you ask to revise one.
 
-The facilitator can offer a view while a decision is open. Tell it what you want recorded after exploring a scenario. [Markdown only](configuration.md#markdown-only) disables offers and automatic views. You can still run `/bmad-artifact` whenever you want one.
+The facilitator can offer a view while a decision is open. Ask for HTML alone to turn a conversation into a snapshot without saving a Markdown draft. [Markdown only](configuration.md#markdown-only) disables offers and automatic views. You can still run `/bmad-artifact` whenever you want one.
 
 ### bmad-facilitate
 

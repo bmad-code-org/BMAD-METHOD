@@ -684,6 +684,9 @@ def test_view_at_selection_and_after_browsing(tmp_path, capsys, exact, declared,
     for result in (direct, followup):
         assert result["templates"][0]["view"] == expected
         assert f"view: {expected}" in result["resolved"]["markdown"]
+    preview = tmp_path / "preview.md"
+    query(capsys, *base, *selected, "--merge", preview)
+    assert preview.read_text() == direct["resolved"]["markdown"]
     assert source.read_text() == original
 
 
