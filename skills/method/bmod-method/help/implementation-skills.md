@@ -13,6 +13,8 @@ Amelia tests and reviews changes at your chosen depth. Builds from a ticket, spe
 
 `bmad-build` and `bmad-build-auto` remain available by name. They leave tracker updates to the caller.
 
+For offline work on tickets, prepare the renderer as described in `core-tools/modules` and run `uv run _bmad/method/scripts/tickets.py --help` while connected. Repeat both with `uv run --offline` to verify the cache.
+
 ## Spec readiness, drafting & contract loading
 
 For a ticket checkpoint, “Halt after planning” saves a draft and checks requirement IDs and context before marking it `ready-for-dev`.

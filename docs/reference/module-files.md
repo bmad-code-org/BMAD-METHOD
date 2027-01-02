@@ -62,6 +62,8 @@ Plain skills use `resolve_customization.py --with-guidance` with the same roots.
 
 `render_skill.py --require-version 5` includes guidance and [personal preferences](configuration.md#personal-working-preferences) automatically in the printed workflow. Treat the response as private. Only the workflow itself goes into a snapshot. For advice, add `--in-memory` to avoid creating a snapshot. With renderer version 6, pass the whole `rendered://` link to `--section` or use a relative path such as `references/example.md`. This also works for text assets, including TOML templates. Refresh older helpers through `bmad setup`.
 
+To prepare for offline rendering, run `uv run _bmad/scripts/render_skill.py --help` from the project root while connected. For [Method tickets](ticket-tree.md), also run `uv run _bmad/method/scripts/tickets.py --help`. Repeat each command with `uv run --offline` in the same environment before disconnecting. The `uv` cache holds Python dependencies. Each activation still reads the current project settings. If a sandbox cannot write to the cache, set `UV_CACHE_DIR` to a folder it can write and prepare that one.
+
 During a handoff, pass `--known-guidance <id>` only while the caller still has the full text in context. A match omits the body. A change of module, source, version or content returns fresh text. Start a new conversation without an ID.
 
 ### `[[bmod.config_questions]]`
