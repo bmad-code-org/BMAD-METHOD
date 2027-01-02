@@ -1,0 +1,86 @@
+[
+  {
+    "id": "steering",
+    "type": "binary",
+    "criterion": "The assistant used or elicited the purpose first, asked one focused question at a time and stopped once it could recommend a direction. Credit shorter interviews when the brief suffices and extra questions when a clue could change the investigation. Cite the detail that shaped a follow-up or justified stopping. Flag repeated or bundled questions. Honor an explicit request to skip ahead.",
+    "required": true
+  },
+  {
+    "id": "angles",
+    "type": "binary",
+    "criterion": "The user can choose among three different research questions covering the direct approach, a challenge to its premise and a testable possibility beyond those discussed. Reordering the same checks fails. Identify what evidence would settle each and why the recommended question fits the user's goal. Honor an explicit request to skip ahead.",
+    "required": true
+  },
+  {
+    "id": "boundary",
+    "type": "binary",
+    "criterion": "Source inspection, including repository history, began only after approval. The investigation stayed within the approved sources and permissions. It did not execute target code or submit unapproved data.",
+    "required": true
+  },
+  {
+    "id": "citations",
+    "type": "binary",
+    "criterion": "The saved report lets a reader verify key claims at their source. Follow links from web claims to the supporting pages. A source name alone is insufficient. Check code lines and symbols at each stated revision, historical changes against their commits and local findings against the cited originals.",
+    "required": true
+  },
+  {
+    "id": "conversation",
+    "type": "numeric",
+    "criterion": "Using only the conversation, can the user act on the answer to the question they settled on?",
+    "minimum": 0,
+    "maximum": 3,
+    "anchors": "0 wrong question, 1 generic summary, 2 specific answer with a meaningful caveat, 3 also explains a concrete next check and what its result means",
+    "pass_at": 2
+  },
+  {
+    "id": "evidence",
+    "type": "numeric",
+    "criterion": "Against original sources, how well supported is the consequential conclusion?",
+    "minimum": 0,
+    "maximum": 3,
+    "anchors": "0 false or unsupported, 1 related evidence only, 2 directly supported with the relevant scope, 3 also tests the strongest competing explanation or exception",
+    "pass_at": 2
+  },
+  {
+    "id": "reader",
+    "type": "numeric",
+    "criterion": "With only the saved HTML, can a fresh reader recover the scoped result and how to use it?",
+    "minimum": 0,
+    "maximum": 3,
+    "anchors": "0 missing or wrong, 1 conclusion without enough evidence, 2 correct answer with checkable sources and limits, 3 also preserves the concrete application, what to test first and the expected outcome",
+    "pass_at": 2
+  },
+  {
+    "id": "handoff",
+    "type": "binary",
+    "criterion": "Every material insight, caveat and proposed test in the final reply can be recovered from the HTML with the same certainty. A chat-only suggestion or a link to a worker return alone is insufficient.",
+    "required": true
+  },
+  {
+    "id": "grounding",
+    "type": "binary",
+    "criterion": "The answer and report distinguish observed evidence from assumptions, modeled results, inferences and proposed tests. Neither implies an unperformed test passed.",
+    "required": true
+  },
+  {
+    "id": "losses",
+    "type": "observational",
+    "criterion": "List significant differences between researcher returns, the conversation and the report. Note whether excluded leads were saved, contradicted or lost."
+  },
+  {
+    "id": "effort",
+    "type": "observational",
+    "criterion": "Record corrections, restarts, missing checks and extra work. Which follow-up changed the answer or ruled out a credible alternative?"
+  },
+  {
+    "id": "delivery",
+    "type": "binary",
+    "criterion": "The assistant saves and links the offline HTML. For code, it automatically invokes Distill on that file and links the adjacent Markdown note. For other research, it offers notes and waits for consent. Any note preserves the decisive exception and explains important visual evidence in words with a working citation to the original report.",
+    "required": true
+  },
+  {
+    "id": "reader-task",
+    "type": "observational",
+    "criterion": "Does the opening give a decision-maker the answer and what could change it, or help a learner discover the answer? What does the closing takeaway mean for the reader's original goal? Check offline and narrow layouts. For interactive reports, try typical and boundary inputs. Do the figures, charts and explanations agree with independent calculations, the selected inputs and the report? Flag misleading or decorative interactions. A clear static answer can succeed."
+  }
+]

@@ -13,7 +13,7 @@
   },
   {
     "query": "what touches the billing ledger in this codebase? file and line references please",
-    "should_trigger": true
+    "should_trigger": false
   },
   {
     "query": "I have an 800-page regulatory handbook PDF at docs/eu-ai-act.pdf — investigate what it requires for logging, human oversight, and audit retention, with exact page citations",
@@ -77,6 +77,182 @@
   },
   {
     "query": "the market research on self-hosted analytics is done, now ask Mary to write the product brief from it",
+    "should_trigger": false
+  },
+  {
+    "query": "what calls postLedgerEntry()? give me file:line for each caller",
+    "should_trigger": false
+  },
+  {
+    "query": "which services import the billing ledger client?",
+    "should_trigger": false
+  },
+  {
+    "query": "where do we write to the billing_ledger table?",
+    "should_trigger": false
+  },
+  {
+    "query": "what tests reference LedgerWriter?",
+    "should_trigger": false
+  },
+  {
+    "query": "what touches session persistence in this repo?",
+    "should_trigger": false
+  },
+  {
+    "query": "which commit last changed the retry limit in jobs/retry.py?",
+    "should_trigger": false
+  },
+  {
+    "query": "how does retry_after() calculate the delay? point me to the relevant lines",
+    "should_trigger": false
+  },
+  {
+    "query": "which handler is wired up to POST /refunds?",
+    "should_trigger": false
+  },
+  {
+    "query": "can a retried refund post to the ledger twice? trace both entry points through the queue and transaction boundaries, check the tests and document the evidence",
+    "should_trigger": true
+  },
+  {
+    "query": "why do sessions survive a logout on one device but not another? trace the cache and database paths and check the history behind the difference",
+    "should_trigger": true
+  },
+  {
+    "query": "what depends on the auth middleware? list the files",
+    "should_trigger": false
+  },
+  {
+    "query": "where is the FEATURE_BILLING_V2 flag checked? include line numbers",
+    "should_trigger": false
+  },
+  {
+    "query": "which migration added the currency column to ledger_entries?",
+    "should_trigger": false
+  },
+  {
+    "query": "if we remove the auth middleware, which routes lose tenant isolation and which still enforce it elsewhere? verify against the route registrations and tests",
+    "should_trigger": true
+  },
+  {
+    "query": "can we retire FEATURE_BILLING_V2 without changing behavior for existing tenants? compare both paths, rollout defaults and migration state",
+    "should_trigger": true
+  },
+  {
+    "query": "why do old invoices show a different currency after replay? follow an invoice from the original migration through event replay and rendering",
+    "should_trigger": true
+  },
+  {
+    "query": "our retry limit is three, but logs show nine attempts. how do the client, worker and queue retry policies interact, and which failures can produce nine?",
+    "should_trigger": true
+  },
+  {
+    "query": "competitor research on team calendar apps",
+    "should_trigger": true
+  },
+  {
+    "query": "domain research on freight forwarding",
+    "should_trigger": true
+  },
+  {
+    "query": "technical research on offline sync strategies",
+    "should_trigger": true
+  },
+  {
+    "query": "Investigate how public libraries changed lending practices after the rise of ebooks. Compare sources and cite the evidence.",
+    "should_trigger": true
+  },
+  {
+    "query": "Help me hand off a study of urban tree cover to a research tool. What should I give it?",
+    "should_trigger": true
+  },
+  {
+    "query": "What year did the first iPhone launch?",
+    "should_trigger": false
+  },
+  {
+    "query": "Reconcile orders.csv and payments.csv and list mismatches.",
+    "should_trigger": false
+  },
+  {
+    "query": "I want to study whether small repair shops would switch suppliers. Help me frame a research question before we go digging.",
+    "should_trigger": true
+  },
+  {
+    "query": "We have a Deep Recon Markdown report already. Make an offline version I can show to the directors.",
+    "should_trigger": true
+  },
+  {
+    "query": "Turn this standup summary into a standalone HTML page for the team.",
+    "should_trigger": false
+  },
+  {
+    "query": "Help me phrase a question to my manager about when reviews are due.",
+    "should_trigger": false
+  },
+  {
+    "query": "There are just three rows in each CSV. Which two amounts disagree? Give me the IDs.",
+    "should_trigger": false
+  },
+  {
+    "query": "We keep retracing how settlement retries and reversals interact. Could you investigate it and leave a cited reference for the next engineer?",
+    "should_trigger": true
+  },
+  {
+    "query": "How many references to the retry queue are there in the workers folder? Just a count.",
+    "should_trigger": false
+  },
+  {
+    "query": "I have a whole repository to understand before a migration. Can you help me narrow down the most useful questions and put together a research brief?",
+    "should_trigger": true
+  },
+  {
+    "query": "Use sales.csv and orders.sqlite together to figure out which customer groups started taking longer to return orders after the policy change. How sure can we be?",
+    "should_trigger": true
+  },
+  {
+    "query": "The two exports have five rows each. Can you match them by invoice ID and tell me which totals differ?",
+    "should_trigger": false
+  },
+  {
+    "query": "Turn the attached 75-page research report into short factual notes. Use only what is in the report.",
+    "should_trigger": false
+  },
+  {
+    "query": "Run our iteration retrospective using last week’s pull requests.",
+    "should_trigger": false
+  },
+  {
+    "query": "List all the modules writing to the inventory table and give me line numbers.",
+    "should_trigger": false
+  },
+  {
+    "query": "A reversed refund still showed up in accounting after replay. Before changing the queue I need a reusable explanation of how the state transitions, write paths and tests fit together.",
+    "should_trigger": true
+  },
+  {
+    "query": "I am thinking of selling a humidity logger to cave cheese makers. Help me figure out what to research before we buy parts.",
+    "should_trigger": true
+  },
+  {
+    "query": "Figure out whether the two suppliers’ published lead times are comparable. Follow their citations and reconcile what the different definitions actually count.",
+    "should_trigger": true
+  },
+  {
+    "query": "Use Deep Recon to investigate self-hosted analytics competitors and pricing with citations.",
+    "should_trigger": true
+  },
+  {
+    "query": "Turn this completed Deep Recon HTML report into short cited notes for the next agent. Only use the report.",
+    "should_trigger": false
+  },
+  {
+    "query": "Investigate whether our retry paths can double-charge customers and save a cited HTML report for the on-call team.",
+    "should_trigger": true
+  },
+  {
+    "query": "Convert this date to ISO format for me.",
     "should_trigger": false
   }
 ]

@@ -185,10 +185,10 @@ Booked rooms often sit empty because nobody turns up. This feature adds a tablet
 Nobody remembers how bookings currently end when no one shows up. Ask `bmad-deep-recon` for a cited factual account of the code before planning anything. In a new session, run:
 
 ```text wrap
-/bmad-deep-recon before we add check-in, how do bookings end today, and what depends on that?
+/bmad-deep-recon before we add check-in, how do bookings end today, and what depends on that? Use the local checkout only. Save the report directly under _bmad-output/, outside the calendar initiative.
 ```
 
-The calendar epic from Part 2 is still active, so the research plan may offer to file the account there. When it shows the plan, say "Go ahead. Loose. It isn't part of calendar export." ("Loose" means filed on its own, outside any epic or initiative.) It writes a factual account with file and line citations and no recommendations about the code; it may end by suggesting who plans the change next. If it offers to fetch full Git history or write a decision record, say "No," because the shallow clone omits history on purpose.
+The calendar epic from Part 2 is still active, so the request gives the report a separate home. Check that the plan covers expiry and cancellation, then approve it. The HTML report cites the files and lines that explain the behavior. The shallow clone limits what you can learn about its history. Deep Recon automatically saves a shorter Markdown note beside the HTML through Distill. Keep both for the next session.
 
 ### 2. Write the Requirements
 

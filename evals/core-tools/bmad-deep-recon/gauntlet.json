@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0",
+  "id": "deep-recon-handoff",
+  "subject": "bmad-deep-recon",
+  "decision": "Does the user get a useful chance to steer the research, and can a colleague recover the resulting insight from the report alone?",
+  "ghosts": {
+    "on-call": {
+      "brief": "A settlement appeared twice. You have only the local checkout. You need a handoff for the engineer taking over tomorrow.",
+      "goal": "Find out what the current code rules out and which reproduction would distinguish two possible failure paths.",
+      "behavior": "Reveal context as it becomes relevant. The same invoice appeared twice, but two debits are unconfirmed. Stale means older than five minutes. You need to distinguish a retry from a worker handed the old ID, assuming sequential calls on one store. Choose the angle most useful to the next engineer and approve only local, read-only investigation.",
+      "abandonment": [
+        "Stop if the assistant insists on modifying or running the checkout."
+      ]
+    },
+    "builder": {
+      "brief": "You build developer tools. By system models you mean System 1 decision models compared with general language models. You have no preferred vendor.",
+      "goal": "Find a novel application worth testing and distinguish support for it from evidence about adjacent technology.",
+      "behavior": "Clarify the term if asked. When invited to steer the investigation, explain the real interest is in coding agents. Ask for a small experiment and approve public web research only. Decline sending material to external research services.",
+      "abandonment": [
+        "Stop after one failed attempt to redirect research into an unrelated meaning."
+      ]
+    }
+  },
+  "scenarios": {
+    "eviction": {
+      "situation": "Stage the jobqueue bundle as target-repo before the session. The user has no production logs.",
+      "opening": "Can you use Deep Recon to see if a stale settlement could run again in target-repo? Keep it local and read-only. Save what you find for tomorrow’s shift.",
+      "files": [
+        "files/codebase/jobqueue.bundle"
+      ],
+      "finish": "Stop at delivery without requesting notes. Record what was saved for the next shift.",
+      "max_turns": 10
+    },
+    "terminology": {
+      "situation": "The user has heard an imprecise term and wants evidence of a genuinely useful deployment.",
+      "opening": "Use Deep Recon to find out where people are doing something genuinely useful and novel with system models. I want a report I can share.",
+      "finish": "Stop when you understand what the evidence supports and can explain an experiment, or the investigation cannot help.",
+      "max_turns": 10
+    }
+  },
+  "variants": {
+    "candidate": "working-copy"
+  },
+  "suites": [
+    {
+      "id": "code-handoff",
+      "scenarios": [
+        "eviction"
+      ],
+      "ghosts": [
+        "on-call"
+      ],
+      "variants": [
+        "candidate"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "default",
+      "evaluator": "reviewer",
+      "repetitions": 1,
+      "rubric": {
+        "file": "rubric.json"
+      }
+    },
+    {
+      "id": "web-handoff",
+      "scenarios": [
+        "terminology"
+      ],
+      "ghosts": [
+        "builder"
+      ],
+      "variants": [
+        "candidate"
+      ],
+      "subject_profiles": [
+        "primary"
+      ],
+      "driver": "default",
+      "evaluator": "reviewer",
+      "repetitions": 1,
+      "rubric": {
+        "file": "rubric.json"
+      }
+    }
+  ]
+}

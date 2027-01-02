@@ -1,3 +1,7 @@
 [core]
 project_name = "recon-eval"
 output_folder = "{project-root}/_bmad-output"
+active_initiative = ""
+
+[modules.core-tools]
+design_system = ""

@@ -7,7 +7,7 @@ Column flow:
 1. ANALYSIS (optional: explore and validate)
    - bmad-brainstorming -> brainstorm-<slug>.md, brainstorm.html
    - bmad-forge-idea -> forge-<slug>.md, forge-report.html
-   - bmad-deep-recon -> research-<slug>.md, HTML briefing
+   - bmad-deep-recon -> research-<slug>.html
    - bmad-agent-analyst (Mary, the Business Analyst) -> brief, prfaq or brd-<slug>/
 
 2. PLANNING (define what to build)

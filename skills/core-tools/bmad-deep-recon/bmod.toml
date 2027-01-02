@@ -1,11 +1,10 @@
 [skill]
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
-required_skills = ["bmad-review"]
-recommended_skills = ["bmad-distill", "bmad-shard-pro"]
+required_skills = ["bmad-distill"]
 
 [skill.help]
 phase = "anytime"
-when = "Cited answers across code, PDFs, datasets or web"
-not_when = "Notes (bmad-distill), splits (bmad-shard-pro)"
-writes = "{output_folder}/{active_initiative}/research-<topic>/research-<topic>.md"
+when = "Draft a handoff prompt or research code, documents, data or the web"
+not_when = "Lookups, routine reconciliation or simple summaries"
+writes = "{output_folder}/{active_initiative}/research-<topic>/research-<topic>.html and a cited Markdown note for code reports"

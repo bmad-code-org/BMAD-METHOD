@@ -134,17 +134,34 @@ Facilitates human-led brainstorming sessions starting on the first turn with a n
 
 ### bmad-deep-recon
 
-Investigates specific questions across Git repositories, books, datasets, reports, and web sources. Approve the scope once, then follow the citations to check the answers. Headless runs record assumptions and return a final JSON result. You can resume an interrupted run, refresh dated claims, or deepen an answer.
+Use Deep Recon to [frame a question](../clarify/clarify-the-idea.md#research-a-decision) or investigate an answer that would be expensive to reconstruct. You can start with an entire repository, book, dataset or market. For caller lists, simple explanations or reconciling two small CSV files, ask your assistant directly.
 
-**Output:** One `research-<topic>/research-<topic>.md` report and an append-only `claims.md` ledger across all selected sources. Draft mode exports a prompt in `brief.md`. See [Clarify the Idea](../clarify/clarify-the-idea.md#research-a-decision).
+**Scope.** Deep Recon starts with your purpose and usually asks three or four questions, one at a time. A clear brief can shorten the conversation. A clue that could change the investigation may prompt another question.
 
-The `quick` preset uses inline editorial review and limits web work to 10 sources and 20 search or fetch calls across the run, reserving at least two sources and four calls for independent checks. The `standard` and `deep` presets allow more follow-up rounds. Each preset supports independent claim verification. For web reports, `recon_kit.py citations <report> --web` checks source numbering, missing Markdown links and temporary redirects. It lists homepage-only rows for review without failing the check. The command runs offline. Open each link to verify the claim.
+Once Deep Recon can recommend a direction, it offers three research questions. One follows the direct approach, one challenges the main assumption and one tests an unexpected possibility. Compare the evidence each needs and review the recommendation. You can approve, redirect, skip ahead, stop at a question or ask for a prompt to paste into another tool.
 
-**Local sources.** Before approval, `corpus-index` lists paths and byte sizes. It reports inaccessible files and links outside the selected directory with exit code 1. If `truncated` is true, increase `--max-files` (default 200) or narrow the scope. After approval the researcher chooses how to inspect relevant content, verify data and report gaps. For Git, `inventory --repo` pins the snapshot and normalizes exclusions. The researcher selects relevant areas from that snapshot.
+**Sources.** Name the sources to use and any limits on access. Deep Recon asks before sending material to a research service.
 
-**Existing reports.** Deep Recon preserves existing source tracks in `sources` and marks the report as a draft during updates. It restores `complete` after checking citations and claim counts. Refresh pins a new Git snapshot and uses today’s freshness windows, which can differ from earlier research packs. The `staleness` command lists undated claims separately for review.
+**Report.** Each investigation saves a self-contained HTML page in `research-<topic>/research-<topic>.html` under the active initiative or output folder. The report links key claims to their sources and separates evidence, assumptions and modeled results. For an update, point to an earlier report, including a Markdown report from an older version. The new report explains what changed and leaves the original intact.
 
-**Updating existing overrides.** In `bmad-customize`, move `workflow.research_template` to `workflow.report_template`, `codebase_file_budget` to `file_budget`, and `codebase_history_budget` to `history_budget`. Review the file budget because it also applies to local documents. Remove `output_format`, `html_theme`, `audience`, and `research_types`. Reports use Markdown. Describe subject-specific questions and source preferences directly in the request instead of selecting a research type pack.
+**Presentation.** A decision brief opens with the answer, why it matters and what could change it. An explainer may invite a prediction first. For example, an engineer might predict where a retry fails, then step through the calls to check. The report closes with what the findings mean for your original goal. Set [`modules.core-tools.design_system`](./configuration.md) to use an existing brand guide or design system.
+
+**Checks.** Deep Recon checks citations and reopens the report offline at desktop and phone widths. For a calculator, it checks the math independently and tries typical values and limits to see whether the figures and explanations agree.
+
+**Code.** Use the same process for this project, another local checkout or a remote repository. Deep Recon reads the code without running or changing it. A C4 diagram can show the system in context, its containers, components or code. A sequence diagram might better explain a retry.
+
+**Reuse.** For code reports, Deep Recon automatically runs [Distill](#bmad-distill) on the saved HTML. You get a cited Markdown note beside the report. For other research, Deep Recon offers to create the note. Unattended runs skip offers and return JSON with `status` (`complete` or `blocked`), `open_questions` and the saved `report` and `note` paths when available.
+
+**Settings.** Use `bmad-customize` or edit `_bmad/custom/bmad-deep-recon.user.toml` for personal overrides. The team file is `_bmad/custom/bmad-deep-recon.toml`. For example, to keep research in one place across initiatives, use the following settings.
+
+```toml
+[workflow]
+research_output_path = "{output_folder}/research"
+run_folder_pattern = "research-{topic_slug}"
+preferred_sources = ["Official release notes", "Primary studies"]
+```
+
+You can also specify `banned_sources` and `external_sources`. Remove older overrides for depth, artifact selection, templates, worker counts and budgets. Describe the question, audience and limits in your request. Your session controls reasoning effort.
 
 ### bmad-forge-idea
 
@@ -180,7 +197,9 @@ Makes long documents (such as large PRDs, manuals, or specifications) fast for a
 
 ### bmad-distill
 
-Condenses whole transcripts, threads, reports and collections into numbered notes linked to the original passages. The lead states the conclusions and each heading gives a supporting takeaway. Mixed collections bring decisions and outstanding actions to the front of the overview. For targeted factual research use [Deep Recon](#bmad-deep-recon). To preserve every word use [Shard Pro](#bmad-shard-pro).
+Condenses supplied transcripts, threads, PDFs, reports and collections into numbered notes linked to the original passages. The lead states the conclusions and each heading gives a supporting takeaway. Mixed collections bring decisions and outstanding actions to the front of the overview. Distill can flag conflicting claims in the material. To investigate which claims hold up, use [Deep Recon](#bmad-deep-recon). To preserve every word use [Shard Pro](#bmad-shard-pro).
+
+Distill puts important visual evidence into words and cites the original figure. For example, a note can explain which service retries a request even when only the arrows in a diagram show it.
 
 When you [combine multiple sources](../tips/large-input-ingest-and-single-file-indexing.md#combine-multiple-sources), you can request an overview, individual notes or both.
 

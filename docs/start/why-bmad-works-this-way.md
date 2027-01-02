@@ -1,6 +1,6 @@
 ---
 title: Why BMad Works This Way
-description: The design principles behind BMad's ticket tree, story sizing, goal-blind research, review depth, and plain-language agents.
+description: The design principles behind BMad's ticket tree, story sizing, evidence-based research, review depth, and plain-language agents.
 sidebar:
   order: 2
 ---
@@ -43,7 +43,7 @@ If your team runs an independent review on every PR, you can set Amelia's built-
 
 ## Research Reports What the Code Does
 
-When `bmad-deep-recon` investigates an existing repository, it reports how the code works at a specific commit and how it evolved, citing every claim to a file, line, or commit without offering recommendations. Its sub-researchers receive only factual questions and never the feature goal, because an investigator who knows what you want to build tends to describe how the code ought to work rather than how it actually behaves. Deciding what to change stays with you.
+When `bmad-deep-recon` investigates a repository, it traces behavior at a specific commit and cites files, lines and relevant history. The report distinguishes what the implementation does, what the tests assert and what still needs reproducing. For example, a retry test can prove a job was requeued without proving a customer was charged twice.
 
 ## One Shared Facilitation Flow for Documents
 

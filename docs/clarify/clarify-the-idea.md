@@ -28,7 +28,7 @@ Start with [Mary, Business Analyst](../agents/mary-analyst.md) (`bmad-agent-anal
 | One idea you want stress-tested | `bmad-forge-idea` | A clear verdict: hardened, killed, or clarified |
 | The same answer keeps coming back | [Advanced Elicitation](./advanced-elicitation.md) (AE) | A short scene that reveals a consequence, or a revised answer with “AE direct” |
 | A decision with real trade-offs you want argued from several angles | [`bmad-party-mode`](../customize/run-multi-agent-discussions.md) | Your agents discuss it in one conversation, so disagreements surface before you plan |
-| Questions across markets, vendors, large books/datasets/reports, or your codebase | Mary, or `bmad-deep-recon` | A cited factual Markdown report (and comparison matrix when comparing options) that leaves the decision to you |
+| Questions across markets, vendors, large books/datasets/reports, or your codebase | Mary, or `bmad-deep-recon` | A cited HTML report with evidence, trade-offs and open questions |
 | Doubts that a concept deserves budget or engineering time | A PRFAQ from Mary, or a quick prototype | A candid verdict on the concept, or something real people can react to |
 | Questions about what drives your users before locking scope | [Sally, UX Designer](../agents/sally-ux-designer.md) | A clear map of user goals, motivations, and hesitations to guide product and screen choices |
 | A startup idea and the business around it | [Nadia, Founder Advisor](../founder/founder.md) | A startup diagnostic ending in one dated assignment, or a validation experiment with pass criteria set up front |
@@ -67,15 +67,37 @@ When you already have a specific idea and want to test whether it holds up, run 
 
 ## Research a Decision
 
-Ask Mary to research a decision, or give `bmad-deep-recon` a question and the sources it can use. For example, ask “Which key custody rules changed between these two vendor reports, and where do the reports disagree?” For a summary of both reports, use `bmad-distill`.
+Start with the decision you face. If the question is still vague, ask Mary or `bmad-deep-recon` to help frame it.
 
-When you need a saved report and an approval step, name the skill and the point where it should pause.
+> We’re considering a hosted option for our analytics product. Help me work out what we should research before we build it. Stop at the question.
 
-> Use `bmad-deep-recon` to compare refund rates by customer segment across the orders CSV and the billing database. Show me the plan and wait for my approval.
+For example, you might need to know whether existing customers would switch, which compliance rules would block a purchase, or what customers pay today. The answer changes which sources are worth checking.
 
-Deep Recon inspects the available sources and asks you to approve a plan before it investigates. It can follow a chain of function calls, trace Git history, join tables, or check a footnote against a later amendment. By default it stays within the sources you named. You can allow one step outside them to check a cited primary source.
+Deep Recon starts with your purpose and usually asks three or four questions, one at a time. It stops asking once it can recommend a direction. You can tell it to proceed early.
 
-You get a cited Markdown report and a `claims.md` ledger that records what was verified, disputed, or left open. When comparing options, the report includes a matrix so you can weigh the trade-offs. You can also ask for a research prompt to use elsewhere and bring the results back for follow-up questions.
+> Compare refund rates by customer segment across the orders CSV and billing database.
+
+If you mention that some segments receive mostly partial refunds, Deep Recon might ask whether one order can have several refunds. It then proposes three different research questions and recommends one.
+
+| Research question | What to check |
+| --- | --- |
+| Which segment has the highest refund rate? | Refunded orders as a share of all orders in each segment |
+| Does the highest rate identify the biggest loss? | How the ranking changes when you compare dollars refunded with order counts |
+| Could a billing change explain the gap? | Whether one system started counting several partial refunds on a single order separately |
+
+You can choose a direction or combine parts of the proposals.
+
+> Go ahead. Our operations lead needs to decide where to investigate first. Show whether counting partial refunds changes which segment looks worst.
+
+Local research stays within the named sources. Public research uses live search and keeps private details out of queries. If you’ve [configured a research service](../reference/configuration.md), Deep Recon can offer to use it and show you the proposed input and known cost before submission. If you just want a research prompt to paste into another tool, ask for one.
+
+### Reuse the answer
+
+Open the [saved HTML report](../reference/skills-and-agents.md#bmad-deep-recon) offline. For the refund decision, the report opens with which segment to investigate first and what could change that choice. The operations lead could toggle partial refunds, watch the totals and ranking update, then expand a figure to inspect its calculation. The report closes with what to check first in the billing records.
+
+For a shorter handoff, accept the offer to run `bmad-distill` on the report. The cited Markdown note explains key chart findings in words. For code investigations, Deep Recon creates the note automatically.
+
+For a quick lookup, ask your assistant directly. For an investigation, name any time or source limits up front. Your session controls reasoning effort. Persistent mode, swarm mode or `/goal` can help with long investigations where supported and may increase cost.
 
 ## Decide Whether It Is Worth Building
 

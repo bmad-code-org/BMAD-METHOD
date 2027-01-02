@@ -1,0 +1,3 @@
+[workflow]
+research_output_path = "{project-root}/handoffs"
+run_folder_pattern = "study-{topic_slug}"
