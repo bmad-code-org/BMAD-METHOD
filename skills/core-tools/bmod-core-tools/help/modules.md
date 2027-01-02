@@ -7,7 +7,7 @@ related: [bmad-party-mode/party-mode, core-tools/team-adoption]
 
 # BMad Modules
 
-Keep project, global and plugin updates separate. A blocked or declined audit stops the update. Review the named skills before retrying.
+Keep project, global and plugin updates separate. A blocked or declined audit stops the update. Review the named skills before retrying. If `.bmad-install-pending` remains, the BMad Agent stops before running helpers. Verify or restore the affected files and lock together before removing it.
 
 A BMad module bundles related skills with a module record so `bmad` discovers, configures, validates, and updates them automatically with zero central registry or build step.
 

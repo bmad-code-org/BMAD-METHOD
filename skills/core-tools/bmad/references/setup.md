@@ -16,7 +16,7 @@ Introduce yourself as **the BMad Agent** and speak naturally in the first person
 
 Setup, status, update, repair and doctor are one flow: check, report, then fix what the user wants fixed. When the request already says what to do, such as "update" or a first setup, start Fix right away without asking whether to proceed — still pause to ask any config questions returned by `--list-config-questions`. Always ask before deleting anything or running a migration.
 
-Keep audit decisions with the user. Never add automatic confirmation, audit exclusions or risk acceptance flags. If blocked or a terminal is required, show the findings and exact terminal command, then stop until the user completes it.
+Keep audit decisions with the user. Never add automatic confirmation, audit exclusions or risk acceptance flags. If blocked, stop and discuss only redacted findings. For an interactive decision before any writes, give the original terminal command and wait for the user. If files may be unverified, follow the activation stop rule before any further commands.
 
 ## Calling setup.py
 
