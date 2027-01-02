@@ -1196,6 +1196,41 @@ covers = ["R2", "R3"]
             self.assertEqual(r.returncode, 1, text)
             self.assertIn(message, json.loads(r.stderr)["error"])
 
+    def test_a_leaf_with_an_unknown_type_errors(self):
+        # A leaf-named file whose `type` is not story | spike | bug is an error,
+        # not a silent skip (it would vanish from status/next).
+        self.breakdown_epic()
+        self.add("story-stray.md", ticket("", 1, kind="bugfix"))
+        r = run("status", str(self.epic))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(
+            "story-stray.md: type 'bugfix' is not one of story, spike, bug",
+            json.loads(r.stderr)["error"],
+        )
+
+    def test_a_leaf_with_a_false_valued_type_errors(self):
+        # A false-valued type (false/0) must not be silently skipped either.
+        self.breakdown_epic()
+        self.add("story-stray.md", ticket("", 1, kind="false"))
+        r = run("status", str(self.epic))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("story-stray.md", json.loads(r.stderr)["error"])
+
+    def test_a_leaf_with_an_empty_type_errors(self):
+        # An explicit empty type is invalid, not "absent" -- it must not be skipped.
+        self.breakdown_epic()
+        self.add("story-stray.md", ticket("", 1, kind='""'))
+        r = run("status", str(self.epic))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("story-stray.md", json.loads(r.stderr)["error"])
+
+    def test_a_plan_with_a_plan_type_is_not_an_unknown_leaf(self):
+        # A file with `ticket:` is a plan, whatever its type (feature, bugfix...).
+        self.breakdown_epic()
+        self.add("story-scaffold.md", ticket("", 1))
+        self.add("story-scaffold-plan.md", "---\nticket: 1\ntype: feature\nstatus: in-progress\n---\n")
+        self.assertEqual(run("status", str(self.epic)).returncode, 0)
+
     def test_ticket_waits_on_an_entry_in_another_epic(self):
         pricing = self.pricing()
         self.breakdown_epic(
@@ -2641,6 +2676,108 @@ class ActiveInitiativeTests(TreeCase):
         self.write_store("jira")
         r = run("mirror", cwd=self.root, stdin=json.dumps([{"ref": "story-scaffold", "tracker_status": "done"}]))
         self.assertEqual([m["file"] for m in self.ok(r)["mirrored"]], ["story-scaffold.md"])
+
+    def test_a_mirror_backlog_with_an_invalid_leaf_still_matches_its_valid_tickets(self):
+        backlog = self.add_backlog()
+        self.add("bug-x.md", ticket("draft", 9, kind="bug"), backlog)
+        self.add("bug-y.md", ticket("draft", 10, kind="bugfix"), backlog)
+        self.write_store("jira")
+        r = run(
+            "mirror",
+            cwd=self.root,
+            stdin=json.dumps(
+                [
+                    {"ref": "story-scaffold", "tracker_status": "done"},
+                    {"ref": "bug-x", "tracker_status": "done"},
+                ]
+            ),
+        )
+        out = self.ok(r)
+        self.assertEqual([m["file"] for m in out["mirrored"]], ["story-scaffold.md", "bug-x.md"])
+        self.assertIn("bug-y.md", out["backlog_error"])
+        self.assertEqual(out["unmatched"], [])
+        self.assertIn("\ntracker_status: done\n", (backlog / "bug-x.md").read_text(encoding="utf-8"))
+
+    def test_mirror_does_not_pull_an_entry_whose_leaf_has_an_invalid_type(self):
+        backlog = self.add_backlog()
+        (backlog / "tickets.toml").write_text('[[entry]]\nid = 9\ntype = "bug"\ntitle = "Replacement"\n')
+        self.add("bug-original.md", ticket("draft", 9, kind="bugfix"), backlog)
+        self.write_store("jira")
+        r = run("mirror", cwd=self.root, stdin=json.dumps([{"ref": "Replacement", "tracker_status": "done"}]))
+        out = json.loads(r.stdout)
+        self.assertEqual(out["mirrored"], [])
+        self.assertEqual([u["ref"] for u in out["unmatched"]], ["Replacement"])
+        self.assertFalse((backlog / "bug-replacement.md").exists())
+
+    def test_a_mirror_write_that_breaks_the_recovered_backlog_is_rolled_back(self):
+        backlog = self.add_backlog()
+        self.add("bug-x.md", ticket("draft", 9, kind="bug"), backlog)
+        self.add("bug-y.md", ticket("draft", 10, kind="bugfix"), backlog)
+        self.write_store("jira")
+        r = run("mirror", cwd=self.root, stdin=json.dumps([{"ref": "bug-x", "after": ["NOPE-7"]}]))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertNotIn("NOPE-7", (backlog / "bug-x.md").read_text(encoding="utf-8"))
+
+    def test_find_and_mark_recover_a_readable_backlog_ticket_when_one_leaf_is_invalid(self):
+        backlog = self.add_backlog()
+        self.add("bug-x.md", ticket("draft", 9, kind="bug"), backlog)
+        self.add("bug-y.md", ticket("draft", 10, kind="bugfix"), backlog)
+        self.assertEqual(self.ok(run("find", "bug-x.md", cwd=self.root))["file"], "bug-x.md")
+        self.ok(run("mark", "bug-x.md", "done", cwd=self.root))
+
+    def test_a_recovered_bare_number_lookup_keeps_the_backlog_error(self):
+        backlog = self.add_backlog()
+        (backlog / "bug-bad.md").write_text("---\nid: 9\ntype: bugfix\ntitle: bad\n---\n")
+        (backlog / "bug-nine.md").write_text("---\nid: 9\ntype: bug\ntitle: nine\n---\n")
+        self.write_store("jira")
+        r = run("find", "9", cwd=self.root)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        out = json.loads(r.stderr)
+        self.assertIn("bare number", out["error"])
+        self.assertIn("bug-bad.md", out["backlog_error"])
+
+    def test_an_ambiguous_backlog_lookup_keeps_the_backlog_error(self):
+        backlog = self.add_backlog()
+        self.add("bug-bad.md", ticket("draft", 9, kind="bugfix"), backlog)
+        self.add("bug-one.md", ticket("draft", 10, kind="bug"), backlog)
+        self.add("bug-two.md", ticket("draft", 11, kind="bug"), backlog)
+        (backlog / "bug-one.md").write_text("---\nid: 10\ntype: bug\ntitle: shared\n---\n")
+        (backlog / "bug-two.md").write_text("---\nid: 11\ntype: bug\ntitle: shared\n---\n")
+        self.write_store("jira")
+        r = run("find", "shared", cwd=self.root)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        out = json.loads(r.stderr)
+        self.assertIn("more than one", out["error"])
+        self.assertIn("bug-bad.md", out["backlog_error"])
+
+    def test_find_names_the_invalid_leaf_when_a_reference_matches_nothing(self):
+        backlog = self.add_backlog()
+        (backlog / "story-x.md").write_text('---\nid: 9\ntype: bugfix\ntitle: "x"\n---\n', encoding="utf-8")
+        self.write_store("jira")
+        r = run("find", "story-x", cwd=self.root)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        out = json.loads(r.stderr)
+        self.assertIn("story-x.md", out["backlog_error"])
+
+    def test_a_strict_backlog_error_is_kept_when_recovery_also_fails(self):
+        backlog = self.add_backlog()
+        self.add("bug-x.md", ticket("draft", 9, kind="bug"), backlog)
+        (backlog / "story-broken.md").write_text("---\ntype: story\ntitle: x\n", encoding="utf-8")
+        self.write_store("jira")
+        r = run("find", "bug-x.md", cwd=self.root)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("story-broken.md", json.loads(r.stderr)["error"])
+
+    def test_a_valid_backlog_leaf_keeps_its_id_when_an_invalid_leaf_shares_it(self):
+        backlog = self.add_backlog()
+        (backlog / "tickets.toml").write_text('[[entry]]\nid = 9\ntype = "bug"\ntitle = "Replacement"\n')
+        self.add("bug-a.md", ticket("draft", 9, kind="bug"), backlog)
+        self.add("bug-b.md", ticket("draft", 9, kind="bugfix"), backlog)
+        self.write_store("jira")
+        r = run("mirror", cwd=self.root, stdin=json.dumps([{"ref": "bug-a", "tracker_status": "done"}]))
+        out = self.ok(r)
+        self.assertEqual([m["file"] for m in out["mirrored"]], ["bug-a.md"])
+        self.assertIn("share the id 9", out["backlog_error"])
 
     def test_an_epic_is_found_by_its_folder_name_under_the_active_initiative(self):
         out = self.ok(run("--project-root", str(self.root), "status", "epic-cart", cwd=self.elsewhere()))
