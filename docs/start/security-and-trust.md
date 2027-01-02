@@ -8,8 +8,12 @@ BMad skills run with your coding tool’s permissions. Review the source, script
 ## When an install stops
 
 1. Note the skill, source, provider, rating and command. Open the linked provider analysis and compare the cited behavior with the revision you intend to use.
-2. If you see `SKILLS_AUDIT_BLOCKED`, the command stopped. Share only the relevant finding with tokens, private URLs and paths removed. If nothing was written, you can review the decision in your own terminal with `npx bmad-method install` or `npx bmad-method update`. Decline if you are unsure. You can omit optional modules.
-3. Check the exit status, changed files and `skills-lock.json`. If a warning appeared after files were written, inspect those changes before invoking a skill or running setup. If `.bmad-install-pending` exists, the installer blocks status, install and update. The `/bmad` instructions also tell the agent to check for this marker before running helpers. Compare the affected files and lock with a trusted copy in a separate directory or restore both from a trusted backup. Remove the marker only after review or restoration, with no install running.
+2. If you see `SKILLS_AUDIT_BLOCKED`, the command stopped. Share only the relevant finding with tokens, private URLs and paths removed. If a BMad project install stopped before writing, you can review the decision in your own terminal with `npx bmad-method install` or `npx bmad-method update`. Decline if you are unsure. You can omit optional modules.
+3. Check the exit status and changed files. If a warning appeared after files were written, verify the affected files and their lock together before invoking a skill or running setup. Compare with a trusted copy in a separate directory or restore both from a trusted backup.
+
+For a project install, check `skills-lock.json` in the project root. If `.bmad-install-pending` exists, the BMad installer blocks status, install and update. The `/bmad` instructions tell the agent to check for this marker before running helpers. Remove it only after review or restoration, with no install running.
+
+For a global Skills CLI install, check `$XDG_STATE_HOME/skills/.skill-lock.json`. When `XDG_STATE_HOME` is unset, check `~/.agents/.skill-lock.json`.
 
 The installer checks public module names against skills.sh before installing. Reports can lag source changes and are keyed by repository and skill name. A local module, disabled network lookup or missing provider response can leave a skill unrated. Direct Skills CLI versions differ in how they prompt, block and interpret automatic confirmation.
 

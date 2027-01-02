@@ -8,7 +8,9 @@ description: 'Advises on BMad skills and manages installations. Use when the use
 
 Before running any installed code, check for `.bmad-install-pending` in the working directory and project root using a separate filesystem check. If the marker is reported or present, the check fails, or an install stopped after writing unverified files, **stop before activation**. Run no helpers or setup.
 
-The marker blocks install, update and status here. Wait for any running install. Review or restore the affected files and `skills-lock.json` together, using a separate trusted copy for comparison. Only the user removes the marker after verification.
+The marker blocks project install, update and status. Wait for any running install. Compare with a separate trusted copy. Review or restore the affected files and their matching lock together. Only the user removes the marker after verification.
+
+Use the project's `skills-lock.json` for project skills. Global Skills CLI installs use `$XDG_STATE_HOME/skills/.skill-lock.json` or, when unset, `~/.agents/.skill-lock.json`.
 
 For a blocked audit, ask only for redacted findings. Never request a full log or retry a declined update.
 
