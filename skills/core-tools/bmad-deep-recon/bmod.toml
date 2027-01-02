@@ -5,6 +5,6 @@ required_skills = ["bmad-distill"]
 
 [skill.help]
 phase = "anytime"
-when = "Draft a handoff prompt or research code, documents, data or the web"
+when = "Frame a research question or investigate code, data, docs or the web"
 not_when = "Lookups, routine reconciliation or simple summaries"
 writes = "{output_folder}/{active_initiative}/research-<topic>/research-<topic>.html and a cited Markdown note for code reports"

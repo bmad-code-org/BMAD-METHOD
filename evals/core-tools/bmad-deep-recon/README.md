@@ -4,7 +4,7 @@ Measure selection, the interaction, research quality and the handoff separately.
 
 ## Test selection
 
-Run `triggers.json` with `bmad-eval` on at least two models in fresh sessions. For competing routes use `evals/suites/deep-recon-boundaries/trigger-matrix.json`. Include the billing caller list, small CSV reconciliations, repeat investigations and a request to condense an existing report. Record inspection separately from selection. Report inconclusive trials, misses and unexpected selections.
+Run `triggers.json` with `bmad-eval` on at least two models in fresh sessions. For competing routes use `evals/suites/deep-recon-boundaries/trigger-matrix.json`. Contrast framing a research question with drafting a prompt for another tool. Include the billing caller list, small CSV reconciliations, repeat investigations and a request to condense an existing report. Record inspection separately from selection. Report inconclusive trials, misses and unexpected selections.
 
 ## Play the conversation
 
@@ -15,7 +15,7 @@ Answer naturally without revealing the whole brief at once. Count interview ques
 Track which reply changed a follow-up and which evidence would distinguish the three proposed angles. Check that the investigation follows the approved focus. Fixed cases that tell the assistant to proceed early exercise the shortcut separately.
 
 - For `code-handoff` clone `files/codebase/jobqueue.bundle` into `target-repo` before starting. Check HEAD is `4eda38ba1684ca99fc29044e0b4179f020e3052f`. Check the strict age boundary, nonterminal state and both terminal guards. Existing tests cover retries and a normal worker run. They do not run a worker on an evicted ID.
-- For `web-handoff` let the user resolve the ambiguous term. Check whether the cited deployments test the stated comparison, what the strongest counterexample changes and which proposal is the assistant's own. Save the sources and dates.
+- For `web-handoff` let the user resolve the ambiguous term. Check whether the cited deployments test the stated comparison, what the strongest counterexample changes and which proposal is the assistant's own. Inspect search queries for the private codename. Save the sources and dates.
 
 For comparisons, record where the interactions diverge. Different clarifications may change the question. To compare research alone, replay the same settled question, source boundaries and output request. For a direct baseline verify the skill is absent. Keep tools and delegation permissions equal.
 

@@ -138,19 +138,21 @@ Use Deep Recon to [frame a question](../clarify/clarify-the-idea.md#research-a-d
 
 **Scope.** Deep Recon starts with your purpose and usually asks three or four questions, one at a time. A clear brief can shorten the conversation. A clue that could change the investigation may prompt another question.
 
-Once Deep Recon can recommend a direction, it offers three research questions. One follows the direct approach, one challenges the main assumption and one tests an unexpected possibility. Compare the evidence each needs and review the recommendation. You can approve, redirect, skip ahead, stop at a question or ask for a prompt to paste into another tool.
+Once Deep Recon can recommend a direction, it offers three research questions. One follows the direct approach, one challenges the main assumption and one tests an unexpected possibility. Compare the evidence each needs and review the recommendation. You can approve, redirect or skip ahead. If you only want help framing the question, Deep Recon stops before inspecting sources or writing a report.
 
-**Sources.** Name the sources to use and any limits on access. Deep Recon asks before sending material to a research service.
+**Sources.** Name the sources to use and any limits on access. Deep Recon keeps private details out of live web searches. It offers relevant services listed in `workflow.external_sources`, shows the proposed input and known cost and asks before sending anything.
 
-**Report.** Each investigation saves a self-contained HTML page in `research-<topic>/research-<topic>.html` under the active initiative or output folder. The report links key claims to their sources and separates evidence, assumptions and modeled results. For an update, point to an earlier report, including a Markdown report from an older version. The new report explains what changed and leaves the original intact.
+**Report.** Each investigation saves a self-contained HTML page in `research-<topic>/research-<topic>.html` under the active initiative or output folder. The report links key claims to their sources and separates evidence, assumptions and modeled results. If the folder exists, both names get the same suffix, as in `research-refunds-2/research-refunds-2.html`. To update a report, point to the earlier HTML or Markdown file. The new report explains what changed and leaves the original intact.
 
 **Presentation.** A decision brief opens with the answer, why it matters and what could change it. An explainer may invite a prediction first. For example, an engineer might predict where a retry fails, then step through the calls to check. The report closes with what the findings mean for your original goal. Set [`modules.core-tools.design_system`](./configuration.md) to use an existing brand guide or design system.
 
 **Checks.** Deep Recon checks citations and reopens the report offline at desktop and phone widths. For a calculator, it checks the math independently and tries typical values and limits to see whether the figures and explanations agree.
 
-**Code.** Use the same process for this project, another local checkout or a remote repository. Deep Recon reads the code without running or changing it. A C4 diagram can show the system in context, its containers, components or code. A sequence diagram might better explain a retry.
+**Code.** Use the same process for this project, another local checkout or a remote repository. Deep Recon reads the code without running or changing it, cites the revision and identifies local changes separately. A C4 diagram can show the system in context, its containers, components or code. A sequence diagram might better explain a retry.
 
-**Reuse.** For code reports, Deep Recon automatically runs [Distill](#bmad-distill) on the saved HTML. You get a cited Markdown note beside the report. For other research, Deep Recon offers to create the note. Unattended runs skip offers and return JSON with `status` (`complete` or `blocked`), `open_questions` and the saved `report` and `note` paths when available.
+**Reuse.** For code reports, Deep Recon automatically runs [Distill](#bmad-distill) on the saved HTML. You get a cited Markdown note beside the report. For other research, Deep Recon offers to create the note.
+
+**Unattended runs.** Supply the scope and permissions up front. Deep Recon skips the interview and offers. Request a note explicitly for non-code research. The response is one JSON object with `status`, an `open_questions` array and the saved `report` and `note` paths when available. Missing required scope, access or consent sets the status to `blocked`. A finished run returns `complete`.
 
 **Settings.** Use `bmad-customize` or edit `_bmad/custom/bmad-deep-recon.user.toml` for personal overrides. The team file is `_bmad/custom/bmad-deep-recon.toml`. For example, to keep research in one place across initiatives, use the following settings.
 
@@ -159,9 +161,15 @@ Once Deep Recon can recommend a direction, it offers three research questions. O
 research_output_path = "{output_folder}/research"
 run_folder_pattern = "research-{topic_slug}"
 preferred_sources = ["Official release notes", "Primary studies"]
+external_sources = ["Offer the team research service for market sizing"]
 ```
 
-You can also specify `banned_sources` and `external_sources`. Remove older overrides for depth, artifact selection, templates, worker counts and budgets. Describe the question, audience and limits in your request. Your session controls reasoning effort.
+Use `banned_sources` to exclude sources. List services here even if you configured them in the project tooling settings.
+
+**Upgrading.** Remove retired keys from both team and personal overrides.
+
+- Remove `preset`, `subagents`, `subagent_models`, `max_sources_per_round`, `max_depth`, `file_budget` and `history_budget`. Describe limits in your request and set reasoning effort in your session.
+- Remove `report_template`, `validation`, `red_team`, `use_workflows`, `doc_standards` and `external_handoffs`. Move any required review or publication steps to `on_complete`. For example, ask for a prose review and approval before sharing the report.
 
 ### bmad-forge-idea
 

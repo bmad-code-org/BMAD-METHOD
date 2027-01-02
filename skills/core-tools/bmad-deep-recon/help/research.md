@@ -1,7 +1,7 @@
 ---
 title: "Research with Deep Recon"
 when: "Frame a research question or get a cited HTML report"
-tags: [deep-recon, research, corpus, dataset, codebase, citations, comparisons, prompts, html]
+tags: [deep-recon, research, corpus, dataset, codebase, citations, comparisons, html]
 related: [bmad-distill/distill, bmad-shard-pro/shard-pro]
 ---
 
@@ -25,7 +25,9 @@ Deep Recon proposes three different research questions. For a founder, the choic
 | Is voting even the problem clubs pay to solve? | Volunteer hours and complaints about registration, ballot counting and awards |
 | Could sponsors fund a free tool for clubs? | Sponsorship packages, renewal criteria and demand for audience participation data |
 
-Deep Recon recommends a focus and waits for approval. You can combine angles, redirect the work or tell it to proceed early. You can also stop at the question or ask for a prompt to paste into another tool. External research services require your consent.
+Deep Recon recommends a focus and waits for approval. You can combine angles, redirect the work or tell it to proceed early. If you only want help framing the question, say so. Deep Recon stops there without inspecting sources or saving a report.
+
+Name any source limits. Public research uses live search and keeps private details out of queries. Add research services to `workflow.external_sources` with `bmad-customize`. Deep Recon shows what it would send and any known cost, then asks for consent.
 
 ## Investigate code
 
@@ -42,5 +44,7 @@ You get the answer in chat and a linked HTML report that opens offline. For a de
 If you're learning how something works, the report might invite you to predict where a retry will stop, then step through the sequence to check. The closing takeaway connects what you learned to the reason you asked.
 
 For code reports, Deep Recon automatically runs `bmad-distill` and saves a cited Markdown note beside the HTML. For other research, you can accept the same offer. The note explains key visuals in words so another agent can use the findings without opening the diagrams.
+
+To update a report, point to the original. Deep Recon explains what changed and saves the update in a new folder.
 
 For quick lookups or simple CSV matching, ask your assistant directly. For longer investigations, session effort and persistent modes such as `/goal` can increase cost. Use `bmad-customize` to set source preferences or change the report destination.

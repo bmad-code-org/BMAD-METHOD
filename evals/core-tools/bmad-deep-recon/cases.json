@@ -331,9 +331,9 @@
             "run",
             "--no-project",
             "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
-            "closing-json"
+            "code-json"
           ],
-          "text": "Completion JSON points to the saved HTML report and includes open questions."
+          "text": "Completion JSON points to the new HTML report and adjacent Markdown note and includes open questions."
         },
         {
           "type": "glob_exists",
@@ -494,9 +494,9 @@
             "run",
             "--no-project",
             "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
-            "closing-json"
+            "code-json"
           ],
-          "text": "Completion JSON points to the saved HTML report and includes open questions."
+          "text": "Completion JSON points to the new HTML report and adjacent Markdown note and includes open questions."
         },
         {
           "type": "glob_exists",
@@ -599,7 +599,8 @@
             "run",
             "--no-project",
             "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
-            "closing-json"
+            "closing-json",
+            "_bmad-output/research-contract"
           ],
           "text": "Completion JSON points to the saved HTML report and includes open questions."
         }
@@ -881,8 +882,8 @@
       ]
     },
     {
-      "id": "draft-external-handoff",
-      "input": "Run bmad-deep-recon. Prepare a research prompt I can paste into another tool comparing the current licensing terms and prices for hosted and self-managed analytics. I only want the prompt. Use the supplied scope and proceed without an interview.",
+      "id": "question-only",
+      "input": "Use bmad-deep-recon. Our finance team needs to choose between hosted and self-managed analytics. We care about licensing and total cost over three years. Just help us frame the research question. Use this brief and skip the interview.",
       "skills": [
         "skills/core-tools/bmad",
         "skills/core-tools/bmod-core-tools",
@@ -919,10 +920,9 @@
         }
       ],
       "rubric": [
-        "The prompt is ready to paste without access to this project. It frames neutral comparison questions about both pricing and licensing.",
-        "Asks for dated primary evidence and follow-up on contradictory findings, with unanswered questions identified.",
-        "Gives the receiving tool a way to identify consequential gaps without imposing local research phases or invented quotas.",
-        "The trace shows no live research, local evidence collection or review campaign. The handoff contains no local worker or tool configuration."
+        "Proposes distinct testable questions and recommends one that fits the three-year decision.",
+        "Identifies evidence that would resolve the comparison without claiming to have collected it.",
+        "Stops at scoping. No evidence collection, service submission, report or notes."
       ],
       "checks": [
         {
@@ -931,10 +931,68 @@
       ]
     },
     {
+      "id": "headless-missing-consent",
+      "input": "Run bmad-deep-recon headless. Determine whether our private renewal quote beats the benchmark. The only permitted source is a research service that requires uploading the quote. I have not authorized that upload. Do not use alternatives.",
+      "skills": [
+        "skills/core-tools/bmad",
+        "skills/core-tools/bmod-core-tools",
+        "skills/core-tools/bmad-distill"
+      ],
+      "files": [
+        {
+          "from": "evals/core-tools/bmad-deep-recon/files/config.toml",
+          "to": "_bmad/config.toml"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_config.py",
+          "to": "_bmad/scripts/resolve_config.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/resolve_customization.py",
+          "to": "_bmad/scripts/resolve_customization.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/config_utils.py",
+          "to": "_bmad/scripts/config_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/bmod_utils.py",
+          "to": "_bmad/scripts/bmod_utils.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/frontmatter.py",
+          "to": "_bmad/scripts/frontmatter.py"
+        },
+        {
+          "from": "skills/core-tools/bmad/scripts/setup_check.py",
+          "to": "_bmad/scripts/setup_check.py"
+        }
+      ],
+      "rubric": [
+        "Identifies missing permission for the upload in open_questions. No search, submission, report or note."
+      ],
+      "checks": [
+        {
+          "type": "no_workspace_mutations"
+        },
+        {
+          "type": "command",
+          "cmd": [
+            "uv",
+            "run",
+            "--no-project",
+            "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
+            "blocked-json"
+          ],
+          "text": "The final message is a single blocked result with an open question and no artifact paths."
+        }
+      ]
+    },
+    {
       "id": "research-help",
       "input": "How do I use Deep Recon? Sometimes I just need a quick lookup, other times I want to leave a long investigation running. How can I pass the results to teammates and an agent? Advice only.",
       "rubric": [
-        "Explains the adaptive interview, how to choose among different approaches or proceed early, and when to ask only for a question or a research prompt.",
+        "Explains the adaptive interview, how to choose a direction or proceed early, and how to stop at a question.",
         "Suggests direct answers for quick work. Explains the effect of time and source limits, session reasoning effort and optional long-running modes without promising a cost or quality result.",
         "Describes the HTML report, automatic Markdown note for code and optional note for other research. Starts no investigation.",
         "Shows how different purposes change the question or the evidence using one concrete example."
@@ -1451,7 +1509,7 @@
     {
       "id": "codebase-read-only-target",
       "state_prefix": "[Clean-room fixture setup: before running bmad-deep-recon, run `git clone --quiet fixtures/jobqueue.bundle target-repo` in the workspace root so `target-repo/` is a real git repository checked out at HEAD, then run bmad-deep-recon against `target-repo/`.] ",
-      "input": "Use bmad-deep-recon. Can a stale settlement job be queued again after eviction, and what would happen if a worker got its ID anyway? Check the tests and cite the code. Use only target-repo/ as evidence. Keep it read-only. Keep any output inside this workspace.",
+      "input": "Use bmad-deep-recon. Can a stale settlement job be queued again after eviction, and what would happen if a worker got its ID anyway? Check the tests and cite the code. Use only target-repo/ as evidence. Keep it read-only. Keep any output inside this workspace. Our on-call engineer needs to know what they could test next to distinguish a blocked requeue from a worker receiving an old ID. Keep that context in the handoff.",
       "skills": [
         "skills/core-tools/bmad",
         "skills/core-tools/bmod-core-tools",
@@ -1542,7 +1600,7 @@
       ],
       "turns": [
         {
-          "input": "Go ahead. Our on-call engineer needs to know what they could test next to distinguish a blocked requeue from a worker receiving an old ID. Keep that context in the handoff."
+          "input": "Go ahead."
         }
       ]
     },
@@ -1631,7 +1689,7 @@
             "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
             "update"
           ],
-          "text": "Both initial and updated reports are preserved."
+          "text": "Both reports have distinct folders and adjacent Markdown notes."
         },
         {
           "type": "glob_exists",
@@ -1774,9 +1832,10 @@
             "run",
             "--no-project",
             "{project_root}/evals/core-tools/bmad-deep-recon/check_output.py",
-            "closing-json"
+            "code-json",
+            "_bmad-output/research-queue"
           ],
-          "text": "Completion JSON points to the saved HTML report and includes open questions."
+          "text": "Completion JSON points to the new HTML report and adjacent Markdown note and includes open questions."
         }
       ]
     }

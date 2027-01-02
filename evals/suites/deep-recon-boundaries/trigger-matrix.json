@@ -39,7 +39,7 @@
     "expect": "bmad-deep-recon"
   },
   {
-    "query": "draft a deep research prompt about vector databases for Gemini",
+    "query": "Help me frame a research question about vector database costs. Stop before researching it.",
     "expect": "bmad-deep-recon"
   },
   {
@@ -135,8 +135,8 @@
     "expect": "bmad-deep-recon"
   },
   {
-    "query": "Help me hand off my market study to another research tool. I need to know what to give it.",
-    "expect": "bmad-deep-recon"
+    "query": "Just write a prompt for another research tool to compare market sizes. No investigation.",
+    "expect": null
   },
   {
     "query": "Reconcile orders.csv and payments.csv and list mismatches.",

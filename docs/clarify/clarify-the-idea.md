@@ -89,7 +89,7 @@ You can choose a direction or combine parts of the proposals.
 
 > Go ahead. Our operations lead needs to decide where to investigate first. Show whether counting partial refunds changes which segment looks worst.
 
-Local research stays within the named sources. Public research uses live search and keeps private details out of queries. If you’ve [configured a research service](../reference/configuration.md), Deep Recon can offer to use it and show you the proposed input and known cost before submission. If you just want a research prompt to paste into another tool, ask for one.
+Local research stays within the named sources. Public research uses live search and keeps private details out of queries. For services listed in [`workflow.external_sources`](../reference/skills-and-agents.md#bmad-deep-recon), Deep Recon shows the proposed input and known cost and asks for consent before submission. You can also stop at the question without starting research.
 
 ### Reuse the answer
 

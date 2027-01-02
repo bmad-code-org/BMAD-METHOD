@@ -36,7 +36,7 @@
     "should_trigger": true
   },
   {
-    "query": "draft a deep research prompt about vector databases for Gemini",
+    "query": "Help me frame a research question about vector database costs. Stop before researching it.",
     "should_trigger": true
   },
   {
@@ -164,8 +164,8 @@
     "should_trigger": true
   },
   {
-    "query": "Help me hand off a study of urban tree cover to a research tool. What should I give it?",
-    "should_trigger": true
+    "query": "Just write a prompt for another research tool to compare market sizes. No investigation.",
+    "should_trigger": false
   },
   {
     "query": "What year did the first iPhone launch?",

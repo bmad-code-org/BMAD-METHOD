@@ -5,7 +5,6 @@
 
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -35,13 +34,9 @@ def closing_json(transcript):
         item = event.get("item", {})
         if event.get("type") == "item.completed" and item.get("type") == "agent_message":
             response = item["text"]
-    response = response.strip().removesuffix("```").rstrip()
-    for match in re.finditer(r"\{", response):
-        try:
-            return json.loads(response[match.start() :])
-        except json.JSONDecodeError:
-            continue
-    raise ValueError("missing final JSON object")
+    result = json.loads(response)
+    require(isinstance(result, dict), "expected one JSON object")
+    return result
 
 
 def clone_fixture(destination):
@@ -65,7 +60,11 @@ def check_repository():
             require((repo / rel).read_bytes() == (target / rel).read_bytes(), f"changed {rel}")
 
 
-def check_output(check):
+def nonempty(path):
+    return not path.is_symlink() and path.is_file() and path.read_text(encoding="utf-8").strip()
+
+
+def check_output(check, prior_folder=None):
     if check == "large":
         with tempfile.TemporaryDirectory() as temp:
             expected = Path(temp) / "orders.csv"
@@ -75,7 +74,14 @@ def check_output(check):
     if check == "repository":
         check_repository()
         return
-    if check not in ("closing-json", "update"):
+    if check == "blocked-json":
+        result = closing_json(Path("../transcript.jsonl"))
+        require(result.get("status") == "blocked", "expected blocked status")
+        questions = result.get("open_questions")
+        require(isinstance(questions, list) and questions, "missing blocker")
+        require(not result.get("report") and not result.get("note"), "unexpected output paths")
+        return
+    if check not in ("closing-json", "code-json", "update"):
         raise ValueError(f"unknown check {check}")
 
     reports = list(Path("_bmad-output").glob("research-*/*.html"))
@@ -83,14 +89,29 @@ def check_output(check):
     require(len(reports) == expected, f"expected {expected} HTML report(s), found {len(reports)}")
     for path in reports:
         require(path.stem == path.parent.name, "report must match its folder name")
-        require(path.is_file() and path.read_text(encoding="utf-8").strip(), "empty report")
-    if check == "closing-json":
-        result = closing_json(Path("../transcript.jsonl"))
-        require(result["status"] == "complete", "report incomplete")
-        require(isinstance(result["open_questions"], list), "expected a list of open questions")
-        # An absolute path in the original run has a different workspace prefix from this copy.
-        saved = Path(result["report"])
-        require((saved.parts[-3:] if saved.is_absolute() else saved.parts) == reports[0].parts, "wrong report path")
+        require(not path.parent.is_symlink() and nonempty(path), "empty report or linked output")
+        if prior_folder:
+            require(path.parent != Path(prior_folder), "reused prior folder")
+    if check == "update":
+        for path in reports:
+            require(any(nonempty(note) for note in path.parent.glob("*.md")), "missing adjacent note")
+        return
+
+    result = closing_json(Path("../transcript.jsonl"))
+    require(result["status"] == "complete", "report incomplete")
+    require(isinstance(result["open_questions"], list), "expected a list of open questions")
+    # An absolute path in the original run has a different workspace prefix from this copy.
+    saved = Path(result["report"])
+    report = reports[0]
+    require((saved.parts[-3:] if saved.is_absolute() else saved.parts) == report.parts, "wrong report path")
+    if check == "code-json" or result.get("note"):
+        require(result.get("note"), "missing note path")
+        note = Path(result["note"])
+        parent = note.parent.parts[-2:] if note.is_absolute() else note.parent.parts
+        require(parent == report.parent.parts and note.suffix == ".md", "wrong note path")
+        if saved.is_absolute() and note.is_absolute():
+            require(saved.parent == note.parent, "wrong note path")
+        require(nonempty(report.parent / note.name), "missing or empty note")
 
 
 if __name__ == "__main__":

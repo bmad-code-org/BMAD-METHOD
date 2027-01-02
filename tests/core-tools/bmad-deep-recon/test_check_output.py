@@ -30,6 +30,14 @@ class ClosingJsonTest(unittest.TestCase):
                     transcript.write_text(json.dumps(event, ensure_ascii=False) + "\n", encoding="utf-8")
                     self.assertEqual(closing_json(transcript), expected)
 
+    def test_requires_one_bare_object(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = Path(tmp) / "transcript.jsonl"
+            for raw in ("🔭 {}", "Done. {}", "```json\n{}\n```", "{} {}", "{} done", "[]", "null"):
+                with self.subTest(response=raw), self.assertRaises(ValueError):
+                    transcript.write_text(json.dumps({"type": "result", "result": raw}), encoding="utf-8")
+                    closing_json(transcript)
+
 
 class ArtifactChecksTest(unittest.TestCase):
     def setUp(self):
@@ -46,6 +54,16 @@ class ArtifactChecksTest(unittest.TestCase):
         event = {"type": "result", "result": json.dumps(result)}
         Path("../transcript.jsonl").write_text(json.dumps(event) + "\n", encoding="utf-8")
 
+    def test_blocked_run_returns_its_reason_without_paths(self):
+        self.write_result(status="blocked", open_questions=["Permission to submit?"])
+        check_output("blocked-json")
+        self.write_result(status="blocked", open_questions=[])
+        with self.assertRaisesRegex(ValueError, "missing blocker"):
+            check_output("blocked-json")
+        self.write_result(status="blocked", open_questions=["Permission?"], report=str(self.report))
+        with self.assertRaisesRegex(ValueError, "unexpected output paths"):
+            check_output("blocked-json")
+
     def test_relocated_report_path(self):
         for saved in (self.report, Path.cwd().parent / "other" / self.report):
             with self.subTest(saved=saved):
@@ -54,6 +72,36 @@ class ArtifactChecksTest(unittest.TestCase):
         self.write_result(status="complete", open_questions=[], report="wrong.html")
         with self.assertRaisesRegex(ValueError, "wrong report path"):
             check_output("closing-json")
+
+    def test_code_requires_new_adjacent_note(self):
+        note = self.report.with_suffix(".md")
+        result = dict(status="complete", open_questions=[], report=str(self.report))
+        self.write_result(**result)
+        with self.assertRaisesRegex(ValueError, "missing note path"):
+            check_output("code-json")
+        self.write_result(**result, note=str(note))
+        for content in (None, "   "):
+            if content is not None:
+                note.write_text(content, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "missing or empty note"):
+                check_output("code-json")
+        note.write_text("Findings", encoding="utf-8")
+        check_output("code-json")
+        with self.assertRaisesRegex(ValueError, "reused prior folder"):
+            check_output("code-json", str(self.folder))
+        self.write_result(**result, note="_bmad-output/research-old/brief.md")
+        with self.assertRaisesRegex(ValueError, "wrong note path"):
+            check_output("code-json")
+
+    def test_relocated_code_paths_share_a_workspace(self):
+        note = self.report.with_suffix(".md")
+        note.write_text("Findings", encoding="utf-8")
+        result = dict(status="complete", open_questions=[], report=str(Path("/original") / self.report))
+        self.write_result(**result, note=str(Path("/original") / note))
+        check_output("code-json")
+        self.write_result(**result, note=str(Path("/other") / note))
+        with self.assertRaisesRegex(ValueError, "wrong note path"):
+            check_output("code-json")
 
     def test_update_requires_distinct_nonempty_reports(self):
         with self.assertRaisesRegex(ValueError, "expected 2"):
@@ -64,6 +112,10 @@ class ArtifactChecksTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "empty report"):
             check_output("update")
         second.write_text("<html>Updated</html>", encoding="utf-8")
+        self.report.with_suffix(".md").write_text("Original", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "missing adjacent note"):
+            check_output("update")
+        second.with_suffix(".md").write_text("Updated", encoding="utf-8")
         check_output("update")
 
     def test_fixture_checkouts_leave_the_callers_index_alone(self):
