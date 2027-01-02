@@ -78,9 +78,6 @@ _STRING_LIST_CUSTOM_KEYS = frozenset(
         "activation_steps_append",
         "principles",
         "on_complete",
-        "doc_standards",
-        "lens_folders",
-        "preset_folders",
         "template_libraries",
     }
 )
@@ -1752,19 +1749,53 @@ def _scalar_types_compatible(schema: Any, value: Any) -> bool:
     return type(schema) is type(value)
 
 
+# Empty defaults carry no element type. These contracts belong only to the named workflows.
+_LIBRARY_LISTS = {"bmad-review": ("lenses", "lens_folders"), "bmad-artifact": ("preset_folders",)}
+_WORKFLOW_LISTS = {**_LIBRARY_LISTS, "bmad-facilitate": ("doc_standards",)}
+
+
+def requests_library(skill_name: str, keys: list[str]) -> bool:
+    """A failed lookup must never expose a shadowed or disabled definition."""
+    names = _LIBRARY_LISTS.get(skill_name, ())
+    return bool(names) and (not keys or "workflow" in keys or any(f"workflow.{key}" in keys for key in names))
+
+
+def workflow_list_errors(skill_name: str, layer: dict[str, Any]) -> dict[str, str]:
+    workflow = layer.get("workflow")
+    errors = {}
+    if not isinstance(workflow, dict):
+        return errors
+    for key in _WORKFLOW_LISTS.get(skill_name, ()):
+        if key not in workflow:
+            continue
+        items = workflow[key]
+        if not isinstance(items, list):
+            errors[key] = "expected a list"
+        elif key == "lenses":
+            if any(
+                not isinstance(item, dict)
+                or not isinstance(item.get("code"), str)
+                or not item["code"].strip()
+                or not isinstance(item.get("instruction"), str)
+                for item in items
+            ):
+                errors[key] = "expected lens tables with a nonblank code and a string instruction"
+        elif any(not isinstance(item, str) for item in items):
+            errors[key] = "expected a list of strings"
+    return errors
+
+
 def _validate_list_payload(payload: list[Any], schema: list[Any], *, leaf_key: str) -> str | None:
     if leaf_key in _STRING_LIST_CUSTOM_KEYS:
         if any(not isinstance(item, str) for item in payload):
             return "expected list of str"
         return None
-    if leaf_key == "menu" or (leaf_key == "lenses" and not schema):
+    if leaf_key == "menu":
         if any(
             not isinstance(item, dict) or not isinstance(item.get("code"), str) or not item["code"].strip()
             for item in payload
         ):
-            return f"expected list of {leaf_key} tables with non-empty string 'code'"
-        if leaf_key == "lenses" and any(not isinstance(item.get("instruction"), str) for item in payload):
-            return "expected string 'instruction' for each lens"
+            return "expected list of menu tables with non-empty string 'code'"
         return None
     if schema:
         if all(isinstance(item, dict) for item in schema):
@@ -1849,6 +1880,7 @@ def _matching_rule_layers_for_file(
     skill_name: str,
     defaults: dict[str, Any],
     *,
+    strict_library: bool,
     cross_boundary: bool = False,
 ) -> list[dict[str, Any]]:
     layers: list[dict[str, Any]] = []
@@ -1858,6 +1890,10 @@ def _matching_rule_layers_for_file(
             continue
         if surface is not None and surface not in defaults:
             continue
+        for key, reason in workflow_list_errors(skill_name, payload).items():
+            if strict_library:
+                raise ConfigError(f"{path}: workflow.{key} {reason}")
+            del payload["workflow"][key]
         filtered = _filter_rule_against_schema(payload, defaults, source=path, path_label="")
         if filtered is not _SKIP and isinstance(filtered, dict) and filtered:
             layers.append(filtered)
@@ -1886,9 +1922,15 @@ def has_matching_custom_rule(custom_dir: Path, skill_name: str, *, project_root:
 
 
 def load_customization_for_roots(
-    project_roots: Iterable[Path], skill_dir: Path, *, defaults: dict[str, Any] | None = None
+    project_roots: Iterable[Path],
+    skill_dir: Path,
+    *,
+    defaults: dict[str, Any] | None = None,
+    strict_library: bool = True,
 ) -> dict[str, Any]:
     """Load effective customization across ordered `_bmad/` roots and project-local cross-skill rules.
+
+    Callers reading only unrelated settings can skip library validation.
 
     Precedence (lowest -> highest):
       1. `<skill-dir>/customize.toml` (shipped base)
@@ -1897,6 +1939,7 @@ def load_customization_for_roots(
     """
     roots = tuple(project_roots)
     skill_name = skill_dir.name
+    strict_library = strict_library and skill_name in _LIBRARY_LISTS
     if defaults is None:
         defaults = load_toml(skill_dir / "customize.toml", required=True)
     layers: list[dict[str, Any]] = [defaults]
@@ -1905,7 +1948,9 @@ def load_customization_for_roots(
     for root in roots:
         custom_dir = root / "_bmad" / "custom"
         for layer in (
-            *_matching_rule_layers_for_file(custom_dir / "rules.toml", skill_name, defaults),
+            *_matching_rule_layers_for_file(
+                custom_dir / "rules.toml", skill_name, defaults, strict_library=strict_library
+            ),
             load_toml(custom_dir / f"{skill_name}.toml"),
         ):
             layers.append(
@@ -1923,6 +1968,7 @@ def load_customization_for_roots(
                     skill_name,
                     defaults,
                     cross_boundary=rules_is_fallback,
+                    strict_library=strict_library,
                 )
             )
         root_user_layers.append(_load_personal_custom_toml(root, f"{skill_name}.user.toml"))
@@ -1933,6 +1979,9 @@ def load_customization_for_roots(
                 else layer
             )
     merged = merge_layers(layers)
+    if strict_library:
+        for key, reason in workflow_list_errors(skill_name, merged).items():
+            raise ConfigError(f"{skill_name}: workflow.{key} {reason}")
     return apply_worktree_path_fallbacks(merged, roots[-1]) if roots else merged
 
 
@@ -2065,6 +2114,7 @@ def _validate_override_against_schema(
 
 def _check_skill_override_file(
     path: Path,
+    skill_name: str,
     defaults: dict[str, Any],
     root: Path,
     *,
@@ -2078,6 +2128,16 @@ def _check_skill_override_file(
     except ConfigError as error:
         errors.append({"kind": "invalid-toml", "file": str(path), "key": "", "message": str(error)})
         return
+    for key, reason in workflow_list_errors(skill_name, data).items():
+        errors.append(
+            {
+                "kind": "type-mismatch",
+                "file": str(path),
+                "key": f"workflow.{key}",
+                "message": f"workflow.{key} {reason}",
+            }
+        )
+        del data["workflow"][key]
     _validate_override_against_schema(data, defaults, source=path, prefix="", errors=errors)
     _check_missing_file_refs(data, root, source=path, prefix="", errors=errors)
 
@@ -2106,6 +2166,9 @@ def _check_rules_file_for_skill(
             continue
         dropped: list[str] = []
         mismatched: list[str] = []
+        for key, reason in workflow_list_errors(skill_name, payload).items():
+            mismatched.append(f"workflow.{key} ({reason})")
+            del payload["workflow"][key]
         filtered = _filter_rule_against_schema(
             payload,
             defaults,
@@ -2168,6 +2231,7 @@ def check_customization(project_roots: Iterable[Path], skill_dir: Path) -> dict[
         if _safe_is_file(team_path):
             _check_skill_override_file(
                 team_path,
+                skill_name,
                 defaults,
                 root,
                 cross_boundary=False,
@@ -2178,6 +2242,7 @@ def check_customization(project_roots: Iterable[Path], skill_dir: Path) -> dict[
         if user_path is not None and _safe_is_file(user_path):
             _check_skill_override_file(
                 user_path,
+                skill_name,
                 defaults,
                 root,
                 cross_boundary=user_is_fallback,

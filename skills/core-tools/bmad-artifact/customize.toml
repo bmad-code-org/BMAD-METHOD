@@ -7,5 +7,5 @@
 output_preferences = ""
 
 # Extra shared preset folders, relative to the project or absolute.
-# Personal: _bmad/custom/personal/artifact-presets/ · Team: _bmad/artifact-presets/
+# Personal: _bmad/custom/personal/artifact-presets/ · Team: _bmad/custom/team/artifact-presets/
 preset_folders = []

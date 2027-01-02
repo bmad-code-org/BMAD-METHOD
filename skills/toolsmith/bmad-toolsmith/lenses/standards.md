@@ -49,7 +49,7 @@ Scalars override, ordinary arrays append and matching `code` or `id` entries rep
 Use `resolve_customization.py` to read overrides and `bmad-customize` to write them. Never merge TOML or invent missing settings. Offer `bmad` setup for required dependencies. Only these other writes are allowed under `_bmad/custom/`.
 
 - During First Breath a memory agent may write restated `[[agent.dominion]]` entries to its own `<skill>.toml` or `.user.toml`.
-- `bmad-review` may write Markdown lenses in `personal/reviews/` and `bmad-artifact` may write Markdown presets in `personal/artifact-presets/`. Each may create its library’s local `.gitignore`.
+- `bmad-review` may write Markdown lenses in `personal/reviews/` or `team/reviews/`. `bmad-artifact` may write Markdown presets in `personal/artifact-presets/` or `team/artifact-presets/`. Each may create its personal library’s local `.gitignore`.
 
 For user-changeable keys, add one body line naming the key and telling users to invoke `bmad-customize`.
 

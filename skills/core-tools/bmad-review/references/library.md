@@ -8,7 +8,7 @@ Resolve a name in this order, highest first. Check only direct Markdown children
 
 1. Existing inline overrides by code, including disabled entries.
 2. Personal files in `_bmad/custom/personal/reviews/`.
-3. Team files in `_bmad/reviews/` and extra `{workflow.lens_folders}` (project-relative or absolute).
+3. Team files in `_bmad/custom/team/reviews/` and extra `{workflow.lens_folders}` (project-relative or absolute).
 4. Built-ins in this skill’s `references/lens-*.md`.
 
 Report a missing, disabled or invalid selection. Ask about same-level duplicates. Never silently substitute a different lens.
@@ -21,9 +21,7 @@ In a configured project, query the resolver again with only the library keys. Fi
 set -o pipefail
 uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow.lens_folders --key workflow.lenses | jq -e '
   ."workflow.lens_folders" as $f | ."workflow.lenses" as $l
-  | select($f | type == "array" and all(.[]; type == "string"))
-  | select($l | type == "array" and all(.[];
-      (.code | type == "string" and test("\\S")) and (.instruction | type == "string")))
+  | select(($f | type) == "array" and ($l | type) == "array")
   | {folders: $f, lenses: [$l[] | {code, name, disabled: (.instruction == "")}]}'
 ```
 
@@ -35,12 +33,10 @@ For browsing, include `when` and `applies_to` in the projection. For a selected,
 
 Distill the repeatable questions, criteria, evidence, order and exceptions from the user's example and corrections. Refer to maintained standards. Leave out case facts, personal answers and prior verdicts. Keep a preferred artifact preset by name only. Save a separate preset only when asked.
 
-Default to personal. Use the team folder on request. Without setup, agree on a location. State the scope, check for name collisions and verify the destination before writing. Avoid symlinks, including linked ignore files.
+Default to personal. Use the team folder on request. Without setup, agree on a location. State the scope and verify the destination and any collisions. Confirm before writing outside the active worktree. Avoid symlinks, including linked ignore files.
 
-In Git, check the target with `git check-ignore` before saving.
-
-- For personal files, create a missing `.gitignore` with `*` only in a dedicated personal library. Preserve existing rules. Verify the file is ignored or stop. Never switch to team storage.
-- For ignored team files, warn that Git won’t share them and offer a tracked folder. Never force-add files.
+- For personal saves, create a missing `.gitignore` with `*` only in a dedicated personal library. Preserve existing rules. In a repository, verify the target with `git check-ignore` there or stop. Never switch to team storage.
+- If Git ignores the team folder, warn and offer a tracked folder. Use an explicit path until the team registers it with `bmad-customize`. Never force-add files.
 
 Write one `<name>.md` with a lowercase hyphenated name. Omit `preset` unless chosen.
 

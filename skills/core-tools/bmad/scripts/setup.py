@@ -191,6 +191,7 @@ from config_utils import (
     require_private_config,
     resolve_output_folder,
     staging_path,
+    workflow_list_errors,
     workspace_link_diagnostics,
     worktree_fallback_custom_file_path,
     worktree_fallback_user_config_candidate,
@@ -1602,6 +1603,10 @@ def incompatible_customizations(
                 ".".join(path) for path in _custom_leaf_paths(override) if not _schema_declares(defaults, path)
             )
             invalid_values: list[dict[str, object]] = []
+            for key, reason in workflow_list_errors(skill_name, override).items():
+                invalid_values.append(
+                    {"key": f"workflow.{key}", "value": override["workflow"].pop(key), "reason": reason}
+                )
             _validate_declared_values(
                 override,
                 defaults,

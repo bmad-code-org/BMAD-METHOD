@@ -116,7 +116,7 @@ A **lens** is a reusable review instruction. Ask “`/bmad-review` What reviews 
 
 After a one-off review, you can ask to save just the parts you liked. For example, “Save how we checked the credits as a lens called end-credits.” You can adjust the criteria first. A standing preference such as “Keep all my reviews concise” belongs in `bmad-customize`.
 
-Review sets up Git ignores in `_bmad/custom/personal/reviews/` on the first personal save. Before adding a personal file yourself, check its path with `git check-ignore`. For a team lens, ask Review to save it in `_bmad/reviews/` or add a file such as `_bmad/reviews/end-credits.md`. If Git ignores that folder, choose a shared folder your team can access.
+Review sets up Git ignores in `_bmad/custom/personal/reviews/` on the first personal save. Before adding a personal file yourself, check its path with `git check-ignore`. For a team lens, ask Review to save it in `_bmad/custom/team/reviews/` or add a file such as `_bmad/custom/team/reviews/end-credits.md`. If Git ignores that folder, register a shared folder with `bmad-customize`.
 
 ```markdown
 ---
@@ -135,7 +135,7 @@ Use `/bmad-review titles.md end-credits` or ask for the lens by name in your own
 
 To suggest a format for an optional report, add `preset: editor-brief` to the lens frontmatter. Choose an [artifact preset](#bmad-artifact) your teammates can access. You can request a different format for one report.
 
-Use `bmad-customize` to add folders with `workflow.lens_folders` or select `markdown` (default), `json` or `both` with `workflow.output_format`. Existing `workflow.lenses` entries override files with the same name. An empty instruction disables that lens. Personal files take priority over team files, then built-ins. The default reader and style guide apply only to the structure and prose lenses.
+Use `bmad-customize` to add folders with `workflow.lens_folders` or select `markdown` (default), `json` or `both` with `workflow.output_format`. Existing `workflow.lenses` entries override files with the same name. An empty instruction disables that lens. If a matching rule contains an invalid lens or folder, fix the reported setting before using the library. Reviews without a lens can continue. Personal files take priority over team files, then built-ins. The default reader and style guide apply only to the structure and prose lenses.
 
 Facilitate checks its own work. Thorough also uses independent readers when available. To add a specialist review at Standard and Thorough depth, include `skill:bmad-review lenses=structure,prose` in the facilitator's `workflow.doc_standards`. [Amelia's built-in review](../build/build-a-change.md) and [standalone code review](../build/review-a-change.md) have their own settings.
 
@@ -210,9 +210,9 @@ An **artifact preset** saves how to present something. Ask to keep the creative 
 
 Try `/bmad-artifact revised-policy.md shift-training` in a new chat. You can also ask which presets are available. Only a named preset supplies instructions. A review lens can suggest one when you request a report.
 
-Artifact sets up Git ignores in `_bmad/custom/personal/artifact-presets/` on the first personal save. Before adding a personal file yourself, check its path with `git check-ignore`. Ask for a team preset to save it in `_bmad/artifact-presets/`. If Git ignores that folder, choose a shared folder your team can access.
+Artifact sets up Git ignores in `_bmad/custom/personal/artifact-presets/` on the first personal save. Before adding a personal file yourself, check its path with `git check-ignore`. Ask for a team preset to save it in `_bmad/custom/team/artifact-presets/`. If Git ignores that folder, register a shared folder with `bmad-customize`.
 
-Use the preset name as the filename, such as `shift-training.md`, with `name` and `description` in the frontmatter and presentation instructions in the body. Personal presets take priority. Use `bmad-customize` for extra `workflow.preset_folders` or standing `workflow.output_preferences`.
+Use the preset name as the filename, such as `shift-training.md`, with `name` and `description` in the frontmatter and presentation instructions in the body. Personal presets take priority. If the folder settings are invalid, you can still create an artifact without a preset. Use `bmad-customize` for extra `workflow.preset_folders` or standing `workflow.output_preferences`.
 
 The facilitator can offer a view while a decision is open. Ask for HTML alone to turn a conversation into a snapshot without saving a Markdown draft. [Markdown only](configuration.md#markdown-only) disables offers and automatic views. You can still run `/bmad-artifact` whenever you want one.
 

@@ -547,9 +547,10 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
     def test_empty_library_and_review_defaults_still_validate_items(self):
         for name, key, invalid in (
             ("bmad-review", "lenses", '["prose"]'),
-            ("bmad-review", "lenses", '[{code = "prose", instruction = false}]'),
+            ("bmad-review", "lenses", '[{code="prose", instruction=""}, {code="other", instruction=false}]'),
+            ("bmad-review", "lenses", '[{code=" ", instruction="Check spelling"}]'),
             ("bmad-review", "lens_folders", "[5]"),
-            ("bmad-artifact", "preset_folders", "[false]"),
+            ("bmad-artifact", "preset_folders", '["shared", false]'),
             ("bmad-facilitate", "doc_standards", "[7]"),
         ):
             with self.subTest(skill=name, key=key, invalid=invalid), tempfile.TemporaryDirectory(dir=self.root) as tmp:
@@ -560,12 +561,38 @@ class CrossSkillRulesAndCustomizeTests(unittest.TestCase):
                     custom / "rules.toml",
                     f'[[rules]]\nid = "shared"\nmatch = "{name}"\n[rules.workflow]\n{key} = {invalid}\n',
                 )
-                self.assertEqual(config_utils.load_customization(project, skill)["workflow"][key], [])
                 check = config_utils.check_customization((project,), skill)
                 self.assertEqual([w["kind"] for w in check["warnings"]], ["rule-type-mismatch"])
+                if key != "doc_standards":
+                    args = ["--skill", str(skill), "--project-root", str(project), "--with-guidance", "--key"]
+                    lookup = _run(BMAD_SCRIPTS / "resolve_customization.py", [*args, f"workflow.{key}"], cwd=project)
+                    self.assertNotEqual(lookup.returncode, 0)
+                    self.assertIn(f"workflow.{key}", lookup.stderr)
+                    self.assertEqual(lookup.stdout, "")
+                    ordinary = _run(
+                        BMAD_SCRIPTS / "resolve_customization.py", [*args, "workflow.output_preferences"], cwd=project
+                    )
+                    self.assertEqual(ordinary.returncode, 0, ordinary.stderr)
+                    self.assertIn("workflow.output_preferences", json.loads(ordinary.stdout))
+                else:
+                    self.assertEqual(config_utils.load_customization(project, skill)["workflow"][key], [])
                 _write(custom / f"{name}.toml", f"[workflow]\n{key} = {invalid}\n")
                 check = config_utils.check_customization((project,), skill)
                 self.assertEqual([e["kind"] for e in check["errors"]], ["type-mismatch"])
+                installation = mock.Mock(folders={name: skill})
+                issues = bmad_setup.incompatible_customizations(project, installation)
+                self.assertEqual(issues[0]["invalid_values"][0]["key"], f"workflow.{key}")
+
+    def test_unrelated_skills_define_their_own_lenses_and_folders(self):
+        skill = self._stage_skill(self.root, "photography", "[workflow]\nlenses = []\npreset_folders = []\n")
+        custom = self.root / "_bmad" / "custom"
+        _write(custom / "photography.toml", '[workflow]\nlenses = ["macro"]\n')
+        _write(custom / "rules.toml", '[[rules]]\nmatch="photography"\n[rules.workflow]\npreset_folders=[7]\n')
+        check = config_utils.check_customization((self.root,), skill)
+        self.assertEqual((check["errors"], check["warnings"]), ([], []))
+        self.assertEqual(
+            config_utils.load_customization(self.root, skill)["workflow"], {"lenses": ["macro"], "preset_folders": [7]}
+        )
 
     def test_review_defaults_and_explicit_overrides(self):
         core = REPO_ROOT / "skills" / "core-tools"

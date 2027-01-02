@@ -7,7 +7,7 @@
 icon = "📑"
 
 # Extra shared Markdown lens folders, relative to the project or absolute.
-# Personal: _bmad/custom/personal/reviews/ · Team: _bmad/reviews/
+# Personal: _bmad/custom/personal/reviews/ · Team: _bmad/custom/team/reviews/
 lens_folders = []
 
 # Existing inline overrides take priority by code. An empty instruction disables that lens.

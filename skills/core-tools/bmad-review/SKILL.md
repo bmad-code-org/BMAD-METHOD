@@ -7,7 +7,7 @@ description: 'Reviews work, offers an interactive report and manages reusable re
 
 ## Start
 
-`{skill-root}` is this folder. Find `{project-root}` by looking for `_bmad/` here and upward. In a linked worktree, also search from the matching directory in the main checkout. Finally, check the trusted `bmad.workspace` in any checkout.
+`{skill-root}` is this folder. Find `{project-root}` by looking for `_bmad/` from the working directory upward. In a linked worktree, also search from the matching directory in the main checkout. Finally, check the trusted `bmad.workspace` in any checkout.
 
 In a configured project, resolve only standing settings. Keep saved lens instructions out of ordinary reviews.
 
