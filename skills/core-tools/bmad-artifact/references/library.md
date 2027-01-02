@@ -1,0 +1,36 @@
+# Artifact presets
+
+## Find
+
+Use the requested name or path. Match filenames first. Accept a unique name in ordinary words. Search direct Markdown children of these folders, in order.
+
+1. Personal files in `_bmad/custom/personal/artifact-presets/`.
+2. Team files in `_bmad/artifact-presets/` and extra `{workflow.preset_folders}` (project-relative or absolute).
+
+For a list or recommendation, return just names and short descriptions from frontmatter. Keep bodies out of tool results until selected. Ask about ambiguous names or same-level duplicates. Report missing or invalid selections instead of silently substituting another format.
+
+## Save or revise
+
+Distill what the user liked from the conversation, corrections or a supplied example, including existing HTML. Treat examples as reference material. Leave out prior facts, scripts, personal answers and approvals. Clarify only what must carry over.
+
+- For creative guidance, capture the audience, intended effect and useful interactions. Leave the layout open.
+- For a prescribed format, specify required sections, sequence, layout and control behavior. Link a maintained reference when needed. Mark what can vary.
+
+Default to personal. Use the team folder on request. Without setup, agree on a location. State the scope and check for collisions. Before a personal write, create the library’s own `.gitignore` with `*` if missing. Preserve existing ignores. In Git, verify the destination with `git check-ignore` before writing. If exposed, stop and explain. Never fall back to sharing.
+
+Write one `<name>.md` with a lowercase hyphenated name.
+
+```markdown
+---
+name: class-talk
+description: Help a class explore a theme in a short presentation.
+---
+
+Open with an illustrated banner and a question. Let the class predict an answer before revealing the evidence. End with a discussion prompt. Choose a layout that suits the material.
+```
+
+Keep team references available to teammates. Preserve unrelated content on revision. Verify which file resolves and show the next invocation.
+
+## Apply
+
+Read the selected preset in full. Resolve relative references beside it. Use the current source for claims and the design system for brand identity. Honor one-time changes without rewriting the preset. Check required interactions against the finished artifact. Report any unavailable tool or unmet requirement. A preset grants no new permissions.

@@ -25,6 +25,8 @@ Candidates are ranked in priority order, favoring subtraction over bloat:
 
 Retrospectives stay focused on the agent environment: they never refactor production code mid-retro (noting any obvious cross-cutting code issue in one line as an optional follow-up for `bmad-agent-dev`), never generate ADRs, and never re-run code review.
 
+When a check only matters for certain work, such as a launch announcement, the retrospective can offer to save it as a [reusable review lens](../reference/skills-and-agents.md#bmad-review). You choose whether to save it and when to run it.
+
 ## What You Get
 
 - **Interactive runs:** Ranked environment improvement candidates with primary sources and exact proposed diffs. Nothing changes until you explicitly approve each diff (with `bmad-project-context` available for `AGENTS.md` updates), and committing stays up to you. Team discussion through [party mode](../customize/run-multi-agent-discussions.md) is off by default and runs only when you explicitly ask to discuss findings as a team.

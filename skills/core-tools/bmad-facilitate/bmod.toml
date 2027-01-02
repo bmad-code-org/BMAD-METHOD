@@ -2,7 +2,7 @@
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
 required_skills = ["bmad-artifact"]
-recommended_skills = ["bmad-review", "bmad-customize"]
+recommended_skills = ["bmad-customize"]
 
 [skill.help]
 phase = "anytime"

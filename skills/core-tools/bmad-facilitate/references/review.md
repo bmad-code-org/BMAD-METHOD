@@ -2,7 +2,7 @@
 
 For validation or a review in chat, inspect the supplied text or files and return findings only. Before a final save, compare the proposed changes with the originals across all selected files. Reviewers return findings in memory even when a rubric names a report file. The facilitator alone applies authorized changes.
 
-In a configured project, load the review settings unless you already have both for this run.
+In a configured project, resolve both review settings once per run. Empty lists mean no extra checks. Consult another source for review settings only if the caller names it.
 
 ```bash
 uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow.doc_standards --key workflow.finalize_reviewers

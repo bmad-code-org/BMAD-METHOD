@@ -63,6 +63,8 @@ Present ranked candidates with their primary source and action (add, tighten, mo
 
 Skip team discussion by default and in headless runs; invoke `bmad-party-mode` only when the user explicitly asks to discuss findings as a team, grounded in the cited candidates.
 
+If a recurring judgment call would help only on certain work, offer to save it as a reusable lens. On approval in chat, invoke `bmad-review` if installed to save just the agreed check. Leave running it to the user.
+
 ## 4. Ticket-tree epics and headless mode
 
 When given a `tickets.toml` epic (folder, id, or slug — including `-H <epic>`), inspect it with `uv run "{project-root}/_bmad/method/scripts/tickets.py" --project-root "{project-root}" status [<folder>]` (resolving an id or slug via `status` and `find <ref>`). Rows whose `status` is not `built` and `state` is not `done` or `dropped` are `pending_tickets`.

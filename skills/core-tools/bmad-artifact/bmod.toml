@@ -1,9 +1,10 @@
 [skill]
 bmod = "bmod-core-tools"
 source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
+recommended_skills = ["bmad-customize"]
 
 [skill.help]
 phase = "anytime"
-when = "Visual brief, presentation or interactive lesson from existing material"
+when = "Visual brief, interactive lesson or preset"
 not_when = "Research, notes or app development"
-writes = "One offline HTML file"
+writes = "Offline HTML or a requested Markdown preset"

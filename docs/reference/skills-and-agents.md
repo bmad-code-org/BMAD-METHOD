@@ -106,21 +106,38 @@ For a full review, point to a document or section, or ask for a round. AE choose
 
 ### bmad-review
 
-Reviews a diff, branch, file, or document through one or more independent lenses and reports triaged findings in one shape. Zero findings is a valid result.
+Give Review a file or describe what to review. You can add a perspective, such as “`/bmad-review` Read this proposal as a CFO deciding whether to fund it.” Review asks one question if a missing detail about your audience, purpose or focus would change the review. For source code, changes or pull requests, it recommends [Code Review](../build/review-a-change.md) when installed.
 
-| Lens | Applies to | Method |
-| --- | --- | --- |
-| **Adversarial** | Anything | Looks for missing edge handling, broken assumptions, and unstated failure paths |
-| **Edge case** | Anything | Walks branches, boundaries, nulls, concurrency, and error states |
-| **Verification gap** | Code | Finds changed behavior that could regress without reliable tests catching it |
-| **Structure** | Documents | Proposes cuts, merges, reordering, and tightening while preserving meaning |
-| **Prose** | Documents | Copy-edits for clarity and comprehension on top of structural findings |
+Review gives you Markdown findings in chat, then offers a shareable interactive report. Accept the offer or request the report up front. BMad Artifact creates one self-contained HTML file that opens where supported. Inspect the evidence, select or dismiss findings, add notes and copy your selection into the current chat or a fresh one. The report leaves the source unchanged.
 
-Teams can customize or extend the lens set through `bmad-customize`.
+Ask for chat only or set `core.projections = false` to skip the offer. Reviews requested by another skill return findings to that skill. You can still request an interactive report explicitly.
 
-:::note[Who Calls bmad-review]
-By default `bmad-facilitate` uses the editorial lenses (`structure` and `prose`) for standard and thorough document reviews when they can respect your limits on saving. [Amelia's built-in review](../build/build-a-change.md) and [standalone code review](../build/review-a-change.md) each have their own reviewers and settings.
-:::
+A **lens** is a reusable review instruction. Ask “`/bmad-review` What reviews are available?” to see names and descriptions. The built-in lenses are `adversarial`, `edge-case-hunter`, `verification-gap`, `structure` and `prose`.
+
+After a one-off review, you can ask to save just the parts you liked. For example, “Save how we checked the credits as a lens called end-credits.” You can adjust the criteria first. A standing preference such as “Keep all my reviews concise” belongs in `bmad-customize`.
+
+Personal lenses go in `_bmad/custom/personal/reviews/`, ignored by Git. Ask for a team lens to share it, or add a file such as `_bmad/reviews/end-credits.md` yourself.
+
+```markdown
+---
+name: end-credits
+description: Verify screen credits against the approved release sheet.
+---
+
+First check names and billing order. Then verify that each credit stays visible for at least two seconds. If only a transcript is available, report timing as unverified.
+```
+
+Use `/bmad-review titles.md end-credits` or ask for the lens by name in your own words. A topic alone never selects a lens. You can combine checks or ask for a separate reader where supported.
+
+```text
+/bmad-review Run end-credits and then prose on titles.md using release-sheet.md.
+```
+
+To suggest a format for an optional report, add `preset: editor-brief` to the lens frontmatter. Choose an [artifact preset](#bmad-artifact) your teammates can access. You can request a different format for one report.
+
+Use `bmad-customize` to add folders with `workflow.lens_folders` or select `markdown` (default), `json` or `both` with `workflow.output_format`. Existing `workflow.lenses` entries override files with the same name. An empty instruction disables that lens. Personal files take priority over team files, then built-ins. The default reader and style guide apply only to the structure and prose lenses.
+
+Facilitate checks its own work. To add a review at Standard and Thorough depth, include `skill:bmad-review lenses=structure,prose` in the facilitator's `workflow.doc_standards`. [Amelia's built-in review](../build/build-a-change.md) and [standalone code review](../build/review-a-change.md) have their own settings.
 
 ### bmad-customize
 
@@ -184,6 +201,16 @@ Turn a conversation, report or working document into one offline HTML snapshot. 
 Try `/bmad-artifact Help our dispatchers see when a late delivery needs a call. Use the policy in dispatch.md.`
 
 The same policy could become an interactive exercise for new dispatchers or a one-page explanation of what changed for supervisors. The snapshot labels added interpretations, assumptions and hypothetical examples. If an example exposes a gap in the policy, BMad brings the decision back to you. The source stays intact. Earlier snapshots stay as delivered unless you ask to revise one.
+
+An **artifact preset** saves how to present something. Ask to keep the creative direction, require a particular layout and interactions, or derive a format from an example. Saving the format alone creates no new presentation.
+
+```text
+/bmad-artifact Save this as shift-training. Always ask the dispatcher to predict the outcome before revealing the rule. Adapt the layout to the scenario.
+```
+
+Try `/bmad-artifact revised-policy.md shift-training` in a new chat. You can also ask which presets are available. Only a named preset supplies instructions. A review lens can suggest one when you request a report.
+
+Personal presets go in `_bmad/custom/personal/artifact-presets/`, ignored by Git. Ask for a team preset to share it in `_bmad/artifact-presets/`. Each file uses its name as the filename, such as `shift-training.md`, with `name` and `description` in the frontmatter and presentation instructions in the body. Personal presets take priority. Use `bmad-customize` for extra `workflow.preset_folders` or standing `workflow.output_preferences`.
 
 The facilitator can offer a view while a decision is open. Ask for HTML alone to turn a conversation into a snapshot without saving a Markdown draft. [Markdown only](configuration.md#markdown-only) disables offers and automatic views. You can still run `/bmad-artifact` whenever you want one.
 

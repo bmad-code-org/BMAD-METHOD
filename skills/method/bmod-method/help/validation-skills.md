@@ -18,7 +18,8 @@ related: [method/review-choices, method/implementation-skills, method/artifact-l
 ## When to use each
 
 - Use `bmad-code-review` for independent findings on a change or existing code, including a re-review after fixes. See `method/review-choices` for depth, patch handling and unattended runs.
-- To address existing PR comments, use Amelia (`bmad-agent-dev`). For document prose use `bmad-review`. For recurring agent drift use Winston's `agent-readiness` assessment, or `bmad-project-context` for `AGENTS.md` itself.
+- To address existing PR comments, use Amelia (`bmad-agent-dev`). For recurring agent drift use Winston's `agent-readiness` assessment, or `bmad-project-context` for `AGENTS.md` itself.
+- If someone asks `bmad-review` to inspect code or a PR, recommend `bmad-code-review` and let them choose. Keep a requested perspective or named checklist with `bmad-review`. A retrospective can offer to save a recurring check as a lens.
 - Use `bmad-walkthrough` when a human needs to understand and sign off on unfamiliar code or a PR. It writes `walkthrough-<slug>/`.
 - Amelia runs behavior tests and live checks during builds and records missed checks as `NOT VERIFIED`. Use `TEST` to add black-box API or UI tests. For test architecture or release gates, suggest the Test Architect partner module (`tea`) if installed.
 - Ask Sally for a UX audit (`ux-audit`) of an existing interface or prototype. She checks visual hierarchy, consistency with `DESIGN.md` and `EXPERIENCE.md`, edge states, keyboard access and responsive layouts. She can also run 3–5 usability tasks and propose changes for Amelia or Sofia.
