@@ -104,6 +104,19 @@ BMad reads the note only from the personal layer. Shared values are ignored. The
 
 A linked worktree without its own `config.user.toml` can read the main checkout's file. Saving creates a local copy that keeps the other settings. A local file takes precedence as a whole. Independent installations start with their own preferences.
 
+### Markdown only
+
+Ask `bmad-customize` to use Markdown only. To set it yourself, edit `_bmad/custom/config.user.toml` for this installation or `_bmad/custom/config.toml` for a team default. If the file already has a `[core]` table, set `projections` there.
+
+```toml
+[core]
+projections = false
+```
+
+The facilitator and other participating skills skip automatic HTML views, previews and offers. You can still request a prototype or run `/bmad-artifact` for a one-time view. Your preference and existing snapshots stay intact. Skills that produce their own reports need to adopt the setting separately.
+
+A personal value overrides the team default. Remove it to inherit again. Set it to `true` to restore each skill’s normal behavior. The facilitator defaults to [offering useful views](../customize/write-a-document-template.md#control-self-contained-html-views) unless a caller, preference or template specifies otherwise.
+
 ### Active work
 
 Setup, switching and ticket lookup use the same output folder. `~/out` points to `out` in your home directory. Ordinary relative paths start at the project root. If an earlier setup created a literal `~` directory in the project, review its contents before switching. Existing files stay in place.

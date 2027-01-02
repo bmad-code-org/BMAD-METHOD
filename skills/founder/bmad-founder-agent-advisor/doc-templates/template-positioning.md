@@ -9,7 +9,7 @@ guidance: guidance-planning.md
 rubric: rubric-positioning.md
 agents: [bmad-founder-agent-advisor]
 order: fixed
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

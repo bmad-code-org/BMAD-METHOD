@@ -8,7 +8,7 @@ facilitation_order: [decisions-needed, metrics, progress-against-plan, cash, ris
 guidance: guidance-planning.md
 rubric: rubric-investor-update.md
 agents: [bmad-founder-agent-advisor]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

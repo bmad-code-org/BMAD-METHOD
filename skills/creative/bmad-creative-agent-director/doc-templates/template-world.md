@@ -9,7 +9,7 @@ guidance: guidance-creative.md
 rubric: rubric-world.md
 methods: methods-world.csv
 agents: [bmad-creative-agent-director]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

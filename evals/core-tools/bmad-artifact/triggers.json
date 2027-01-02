@@ -1,0 +1,18 @@
+[
+  {
+    "query": "Turn the findings in our check-in report into an interactive explainer volunteers can open offline.",
+    "should_trigger": true
+  },
+  {
+    "query": "Use these two approved versions to make a one-page HTML brief showing our directors what changed and why. Keep the previous presentation intact.",
+    "should_trigger": true
+  },
+  {
+    "query": "Condense the attached report into short Markdown notes with links back to the original.",
+    "should_trigger": false
+  },
+  {
+    "query": "Fix the broken filter in our existing HTML reporting app and add a regression test.",
+    "should_trigger": false
+  }
+]

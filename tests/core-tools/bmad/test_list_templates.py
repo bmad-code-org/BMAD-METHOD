@@ -651,6 +651,62 @@ def test_with_nothing_set_the_view_is_offered(tmp_path, capsys):
     assert listed_view(tmp_path, capsys)["view"] == "offer"
 
 
+@pytest.mark.parametrize(
+    "exact,declared,team,personal,override,expected",
+    [
+        (False, "always", False, None, "always", "never"),
+        (True, "offer", True, False, "", "never"),
+        (True, "always", False, True, "offer", "offer"),
+        (False, "", False, True, "", "offer"),
+    ],
+)
+def test_view_at_selection_and_after_browsing(tmp_path, capsys, exact, declared, team, personal, override, expected):
+    skill = facilitate_skill(tmp_path)
+    (skill / "SKILL.md").write_text("# Facilitate")
+    source = skill / "assets" / "t.md"
+    original = template("t", extra=f"view: {declared}\n" if declared else "")
+    source.write_text(original)
+    custom = tmp_path / "_bmad/custom"
+    custom.mkdir(parents=True)
+    for filename, setting in [("config.toml", team), ("config.user.toml", personal)]:
+        if setting is not None:
+            (custom / filename).write_text(f"[core]\nprojections = {str(setting).lower()}\n")
+    if override:
+        (custom / "bmad-facilitate.toml").write_text(f'[workflow]\nview = "{override}"\n')
+    base = ["--project-root", tmp_path, "--root", skill.parent]
+    selected = ["--exact", source] if exact else ["--template", "t"]
+    direct = query(capsys, *base, "--activate", skill, *selected, "--resolve")
+    browse = query(capsys, *base, "--activate", skill, "--brief")
+    assert "t" in ids(browse)
+    assert browse["config"]["core.projections"] is (team if personal is None else personal)
+    followup = query(capsys, *base, *selected, "--resolve")
+    assert not {"activation", "config", "workflow"}.intersection(followup)
+    for result in (direct, followup):
+        assert result["templates"][0]["view"] == expected
+        assert f"view: {expected}" in result["resolved"]["markdown"]
+    preview = tmp_path / "preview.md"
+    query(capsys, *base, *selected, "--merge", preview)
+    assert preview.read_text() == direct["resolved"]["markdown"]
+    assert source.read_text() == original
+
+
+@pytest.mark.parametrize("guidance", ["missing.md", "../outside.md"])
+def test_failed_resolution_omits_private_activation(tmp_path, capsys, guidance):
+    skill = facilitate_skill(tmp_path)
+    source = skill / "assets" / "t.md"
+    source.write_text(template("t", extra=f"guidance: {guidance}\n"))
+    (skill / "outside.md").write_text("External guidance.")
+    custom = tmp_path / "_bmad/custom"
+    custom.mkdir(parents=True)
+    (custom / "config.user.toml").write_text('[core]\nworking_preferences = "Private sentinel"\n')
+    args = ["--project-root", tmp_path, "--activate", skill, "--exact", source, "--resolve"]
+    error = query(capsys, *args, status=1)
+    assert "guidance" in error["error"] and "Private sentinel" not in str(error)
+    assert not {"activation", "config", "workflow"}.intersection(error)
+    source.write_text(template("t"))
+    assert query(capsys, *args)["activation"]["working_preferences"] == "Private sentinel"
+
+
 def test_the_templates_view_is_kept_until_the_team_sets_one(tmp_path, capsys):
     assert listed_view(tmp_path, capsys, front="view: always\n")["view"] == "always"
     assert listed_view(tmp_path / "b", capsys, front="view: always\n", team='view = "never"')["view"] == "never"
@@ -1384,10 +1440,10 @@ def test_merge_cannot_replace_an_input_resource(tmp_path, capsys):
         assert target.read_text() == "Original"
 
 
-@pytest.mark.parametrize("option", ["order", "view", "mode"])
-def test_invalid_template_settings_block_activation(tmp_path, capsys, option):
+@pytest.mark.parametrize("option,value", [("order", "unsupported"), ("view", "auto"), ("mode", "unsupported")])
+def test_invalid_template_settings_block_activation(tmp_path, capsys, option, value):
     path = tmp_path / "workshop.md"
-    path.write_text(template("workshop", extra=f"{option}: unsupported\n"))
+    path.write_text(template("workshop", extra=f"{option}: {value}\n"))
     failure = query(capsys, tmp_path, "--template", "workshop", "--resolve", status=1)
     assert "workshop.md" in failure["error"] and option in failure["error"]
 

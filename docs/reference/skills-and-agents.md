@@ -84,7 +84,7 @@ Every named agent can be tailored without editing installed files. See [Customiz
 
 ## Core Tools Skills
 
-Every installation starts with the Core Tools module (`core-tools`), which provides eleven skills that work in any project and phase without loading an agent first. See [Commands You Can Use Anytime](../start/how-bmad-works.md#commands-you-can-use-anytime) for examples of AE and Party Mode in the same chat.
+Every installation starts with the Core Tools module (`core-tools`). You can use these skills in any project and phase without loading an agent first. See [Commands You Can Use Anytime](../start/how-bmad-works.md#commands-you-can-use-anytime) for examples of AE and Party Mode in the same chat.
 
 ### bmad
 
@@ -151,6 +151,16 @@ The `quick` preset uses inline editorial review and limits web work to 10 source
 Stress-tests an early idea one question at a time using contrasting personas until you can act on it or drop it with confidence.
 
 **Output:** A `forge-report.html` keepsake plus `forge-<slug>.md`. See [Clarify the Idea](../clarify/clarify-the-idea.md#generate-or-pressure-test-an-idea).
+
+### bmad-artifact
+
+Turn a conversation, report or working document into one offline HTML snapshot. Tell BMad who will use it and what they need to understand or do. It reuses what you’ve supplied and asks one question at a time when a missing detail would change the result.
+
+Try `/bmad-artifact Help our dispatchers see when a late delivery needs a call. Use the policy in dispatch.md.`
+
+The same policy could become an interactive exercise for new dispatchers or a one-page explanation of what changed for supervisors. The snapshot labels added interpretations, assumptions and hypothetical examples. If an example exposes a gap in the policy, BMad brings the decision back to you. The source stays intact. Earlier snapshots stay as delivered unless you ask to revise one.
+
+The facilitator can offer a view while a decision is open. Ask for HTML alone to turn a conversation into a snapshot without saving a Markdown draft. [Markdown only](configuration.md#markdown-only) disables offers and automatic views. You can still run `/bmad-artifact` whenever you want one.
 
 ### bmad-facilitate
 
