@@ -44,7 +44,9 @@ Announce skipped lenses first, then launch every active lens before handling any
 {{ workflow.thorough_lenses }}
 {% endif %}
 
-If a lens's instruction requires subagents and none are available, for each such lens write beside `{plan_file}`, named after it with the lens id appended, that lens's child prompt with every file it points to — the diff, the claims, the reviewer instruction file — replaced inline by that file's contents, and every other line left exactly as written. That session shares no filesystem with this one, so its prompt has to stand alone; this is the only place you read a reviewer instruction file yourself. Then HALT. Ask the human to run each in a separate session (ideally a different LLM) and paste back the findings.
+If a lens requires unavailable subagents, save its child prompt beside `{plan_file}`, appending the lens id to the filename. Inline the diff, claims and reviewer instructions. Only this fallback allows you to read reviewer instructions. Preserve the lens’s result format.
+
+The separate session has no filesystem. Include only relevant caller excerpts when needed. Ask for any missing caller coverage separately from findings, even when there are zero findings. HALT and ask the human to run each prompt in a separate session and return the results and coverage gaps.
 
 Write `lenses_ran` — the ids launched, in launch order — to `{plan_file}` frontmatter.
 

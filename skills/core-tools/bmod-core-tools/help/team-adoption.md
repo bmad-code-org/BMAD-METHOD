@@ -7,6 +7,8 @@ related: [bmad-customize/customization, bmad-facilitate/facilitate]
 
 # Team Adoption and Shared Rules
 
+If a dependency needs a newer release, check its pin and scope first. An ordinary update keeps the pin. Choose whether to keep it or move to a compatible tag.
+
 After an upgrade, the BMad Agent introduces language preferences once per user on this machine if either choice is unset. Skipping the offer leaves all settings unchanged. You can ask to set either language later.
 
 Share `core.document_output_language` in `_bmad/custom/config.toml`. Personal overrides belong in `config.user.toml` beside it. An override stays personal even when its value matches the team setting. Keep `core.communication_language` personal or leave it to the tool. Without Core, supply preferences in personal instructions. A document translation leaves chat unchanged. Preserve frontmatter keys at every depth, machine values and headings used by scripts.

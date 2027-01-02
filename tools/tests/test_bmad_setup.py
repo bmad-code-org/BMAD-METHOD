@@ -2162,6 +2162,26 @@ class BmadRequirementVersionTests(unittest.TestCase):
         write_skill(root, "alpha-skill", "bmod-alpha")
         return project, skill
 
+    def test_incompatible_dependency_pin_needs_a_choice_even_without_remote_versions(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            project, skill = self.fixture(root, core_version="6.12.0")
+            # The fixtures are installed beside the project, in global scope.
+            state = root / "state"
+            lock = state / "skills/.skill-lock.json"
+            write(lock, json.dumps({"version": 3, "skills": {"bmod-core-tools": {"ref": "v6.12.0"}}}))
+            with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(state)}):
+                for report in (
+                    setup_report(self, project, skill),
+                    status_report(self, project, skill, "--module", "alpha"),
+                ):
+                    (entry,) = report["unmet_requirements"]
+                    self.assertEqual(entry["pinned_ref"], "v6.12.0")
+                    self.assertIn("6.13.0", entry["instruction"])
+                    self.assertIsNone(entry["install"])
+                    self.assertIsNone(report["next"])
+                    self.assertFalse(report["current"])
+
     def test_a_version_is_checked_through_the_named_skills_module(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             project, skill = self.fixture(Path(temp_dir), core_version="6.12.0")

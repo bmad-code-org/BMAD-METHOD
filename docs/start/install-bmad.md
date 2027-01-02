@@ -51,7 +51,7 @@ Builds expect a clean Git working tree on a branch that matches the epic, so tea
 
 When you upgrade to 7.4, the BMad Agent introduces [chat and document languages](../reference/configuration.md#conversation-and-document-languages) once if either preference is unset. If you update outside BMad, look for the tip the next time you chat with `/bmad`. You can ignore it or say, “Remember Spanish for our conversations and English for my documents.”
 
-For an existing v7 project, use the terminal for the first upgrade from 7.3. The old chat workflow can automatically confirm the underlying Skills CLI command.
+For global, partial, pinned, mixed or plugin-managed installs, follow [Advanced Installations](#advanced-installations) first. For complete, unpinned v7 project modules, use the terminal for the first upgrade from 7.3. The old chat workflow can automatically confirm the underlying Skills CLI command.
 
 ```bash
 npx bmad-method status
@@ -77,7 +77,7 @@ npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'
 npx skills add bmad-code-org/BMAD-METHOD/skills/method --skill '*'
 ```
 
-Use `-g` for a global install and `npx skills update -g` for global updates. For partial installs, re-add just the selected skills from the original source and ref. Keep plugin-managed copies under their existing manager. Avoid mixing scopes. [Where Skills Live](../reference/skills-and-agents.md#where-skills-live) lists the paths. Run `/bmad setup` in each project or shared workspace after changes.
+Use `-g` for a global install and `npx skills update -g` for global updates. For partial installs, re-add just the selected skills from the original source and ref. Keep plugin-managed copies under their existing manager. For mixed installations, inventory each scope and update its copies separately. If a pin falls below a dependency’s minimum, explicitly select a compatible tag before updating that copy. [Where Skills Live](../reference/skills-and-agents.md#where-skills-live) lists the paths. Run `/bmad setup` in each project or shared workspace after changes.
 
 ### Pin a Release
 

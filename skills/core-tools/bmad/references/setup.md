@@ -38,6 +38,7 @@ Run with `--status`; it writes nothing. On a first install (`bmad_exists` false)
 - `scope_warning`: project and global BMad installs are mixed, which causes partial updates and shadowing; surface the warning clearly.
 - `workspace_link`: when present with `status` other than `"ok"`, warn that `git config bmad.workspace` points to a missing, unreadable, or uninitialized workspace target.
 - `plugin-managed`: relay its `instruction`; the plugin updates the module.
+- For a requirement or recommendation with `pinned_ref`, show its minimum and relay its `instruction`. Ask before changing the dependency’s pin. An ordinary update preserves it.
 - `pinned`: the install is held at a tag, so `npx skills update` cannot raise it. Relay its `instruction`; run its `install` only if the user wants the newer version.
 - `unknown-version`: use the update path for its scope to refresh module records.
 - `custom_gitignore` `unprotected`: personal answers may be committed. Only the user edits that `.gitignore`.

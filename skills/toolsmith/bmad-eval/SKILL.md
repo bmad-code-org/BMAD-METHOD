@@ -23,6 +23,8 @@ Use shipped defaults outside BMad. Expand `{output_folder}` once in `{workflow.r
 
 Carry out requested suite changes and live runs directly, including requests handed off by another skill. Respect the user's limits. Routine model usage needs no separate cost confirmation.
 
+Use only authorized accounts and inputs. Never inspect, copy or display login files or secret values. Keep authentication in the host.
+
 Keep private inputs and evidence within the destinations the user authorized. Ask before sending either to a provider outside that scope, including for grading.
 
 Use existing tests near the target or in `evals/` and the user's examples. For “test X” alone, say what exists and ask whether to run it, design coverage or investigate a specific concern. Recommend a starting point. Respect design-only and review-only requests.

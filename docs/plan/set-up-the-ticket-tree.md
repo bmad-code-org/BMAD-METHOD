@@ -17,6 +17,12 @@ Install Method from the project terminal.
 npx bmad-method install -m method
 ```
 
+For Sofia alone, use a [partial install](../start/install-bmad.md#advanced-installations) instead. Review the [security guidance](../start/security-and-trust.md) before using the Skills CLI directly. Keep this selection for updates.
+
+```bash
+npx skills add bmad-code-org/BMAD-METHOD --skill bmad --skill bmod-core-tools --skill bmod-method --skill bmad-agent-po
+```
+
 Open your tool in the project, run `/bmad setup` and verify that `bmad-agent-po` appears in your skill list.
 
 :::note[Prerequisites]

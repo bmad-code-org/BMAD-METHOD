@@ -68,6 +68,8 @@ A simulated approval never gives a real agent permission to spend money or chang
 
 ## Trigger Evals
 
+Keep credentials in the host. Exclude login files and secret values from staged inputs, traces and reports.
+
 Start with requests that should load one skill and plausible near misses. Then run a **trigger matrix** with the intended skills installed together. Look for misses and cases where a sibling wins. A routing probe measures selection. Treat suspected collisions as hypotheses until you see which skill loads. If you use reply markers, agree on a separate reply for “no match.” A missing marker can also mean the probe failed. Some hosts list only skill names. If “send in the ghosts” goes unrecognized, try “bmad-eval, send in the ghosts” as a separate control. Use a real task to see how the selected skill behaves.
 
 ```text

@@ -71,7 +71,7 @@ npx bmad-method install -m bmad-loop
 
 Open your coding tool in the project and ask the `bmad` agent to run `bmad setup`. From there, invoke `bmad-agent-dev` with what you want to change, or ask `bmad` anytime for help, what to run next, or which optional modules fit your work.
 
-Check versions with `npx bmad-method status`. For an existing v7 project, run `npx bmad-method update` in the terminal, then `/bmad setup` in chat. See [How to Install BMad](https://docs.bmad-method.org/start/install-bmad/) for automation, pinned versions and other installation types.
+For global, partial, pinned, mixed or plugin-managed installs, follow [Advanced Installations](https://docs.bmad-method.org/start/install-bmad/#advanced-installations). For complete, unpinned v7 project modules, check `npx bmad-method status`, run `npx bmad-method update` in the terminal, then `/bmad setup` in chat.
 
 > **Upgrading from BMad v6?** Back up `_bmad/` and your BMad output folder (`_bmad-output/`, or commit both in Git) **before** upgrading. To stay on legacy v6.12 instead, run `npx bmad-method@6 install`. Once you install the v7 skills and run `bmad setup`, the `bmad` agent automatically detects legacy v6 files, stale config, retired skills, and v6→v7 module migrations — showing you the full plan and asking for approval before cleaning up older traces or migrating your planning artifacts into the v7 ticket tree.
 

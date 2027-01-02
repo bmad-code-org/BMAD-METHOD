@@ -48,6 +48,6 @@ If the script is unavailable or a write errors, report the gap once and continue
 
 ## Forget
 
-The memory file is append-only by design — no surgical delete. To wipe a party's memory, show the resolved memory file and confirm before deleting only that file. Stop saving for this session. To correct a wrong memory, append a new entry that supersedes it; the room reads the latest state.
+To forget a room, run `uv run "{skill-root}/scripts/party_memory.py" forget --dir "{workflow.memory_dir}" --party "{active}"`. Show both paths and ask for confirmation. Only on approval repeat with `--confirm` to erase the current and legacy logs. Stop saving for this session. To correct one memory, append an entry superseding it.
 
 Keep entries sparse. The distilled read keeps the *room* lean no matter how big the log gets, but the on-disk file still grows append-only.
