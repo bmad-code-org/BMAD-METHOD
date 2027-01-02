@@ -78,6 +78,9 @@ _STRING_LIST_CUSTOM_KEYS = frozenset(
         "activation_steps_append",
         "principles",
         "on_complete",
+        "doc_standards",
+        "lens_folders",
+        "preset_folders",
         "template_libraries",
     }
 )
@@ -1754,12 +1757,14 @@ def _validate_list_payload(payload: list[Any], schema: list[Any], *, leaf_key: s
         if any(not isinstance(item, str) for item in payload):
             return "expected list of str"
         return None
-    if leaf_key == "menu":
+    if leaf_key == "menu" or (leaf_key == "lenses" and not schema):
         if any(
             not isinstance(item, dict) or not isinstance(item.get("code"), str) or not item["code"].strip()
             for item in payload
         ):
-            return "expected list of menu tables with non-empty string 'code'"
+            return f"expected list of {leaf_key} tables with non-empty string 'code'"
+        if leaf_key == "lenses" and any(not isinstance(item.get("instruction"), str) for item in payload):
+            return "expected string 'instruction' for each lens"
         return None
     if schema:
         if all(isinstance(item, dict) for item in schema):

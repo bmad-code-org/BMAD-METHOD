@@ -18,16 +18,29 @@ Report a missing, disabled or invalid selection. Ask about same-level duplicates
 In a configured project, query the resolver again with only the library keys. Filter its output **in the same command** with this example or a local equivalent. Never return the unfiltered array to chat.
 
 ```bash
-uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow.lens_folders --key workflow.lenses | jq '{folders: .["workflow.lens_folders"], lenses: [.["workflow.lenses"][] | {code, name, disabled: (.instruction == "")}]}'
+set -o pipefail
+uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --key workflow.lens_folders --key workflow.lenses | jq -e '
+  ."workflow.lens_folders" as $f | ."workflow.lenses" as $l
+  | select($f | type == "array" and all(.[]; type == "string"))
+  | select($l | type == "array" and all(.[];
+      (.code | type == "string" and test("\\S")) and (.instruction | type == "string")))
+  | {folders: $f, lenses: [$l[] | {code, name, disabled: (.instruction == "")}]}'
 ```
 
-For browsing, include `when` and `applies_to` in that projection. For a selected inline code, replace the filter with `jq --arg code "<selected-code>" '.["workflow.lenses"][] | select(.code == $code)'`. If filtering fails, disclose the gap before relying on a lower-priority definition.
+Require a successful lookup with both lists present. Empty lists are valid. On failure or missing output, retry with an equivalent local filter or report the lookup unavailable and stop that operation. Never fall back to files on failure.
+
+For browsing, include `when` and `applies_to` in the projection. For a selected, enabled inline lens, pass its code as data in `$code` and rerun with `jq -e --arg code "$code" '.["workflow.lenses"][] | select(.code == $code and .instruction != "")'`.
 
 ## Save or revise
 
 Distill the repeatable questions, criteria, evidence, order and exceptions from the user's example and corrections. Refer to maintained standards. Leave out case facts, personal answers and prior verdicts. Keep a preferred artifact preset by name only. Save a separate preset only when asked.
 
-Default to personal. Use the team folder on request. Without setup, agree on a location. State the scope and check for collisions. Before a personal write, create the library’s own `.gitignore` with `*` if missing. Preserve existing ignores. In Git, verify the destination with `git check-ignore` before writing. If exposed, stop and explain. Never fall back to sharing.
+Default to personal. Use the team folder on request. Without setup, agree on a location. State the scope, check for name collisions and verify the destination before writing. Avoid symlinks, including linked ignore files.
+
+In Git, check the target with `git check-ignore` before saving.
+
+- For personal files, create a missing `.gitignore` with `*` only in a dedicated personal library. Preserve existing rules. Verify the file is ignored or stop. Never switch to team storage.
+- For ignored team files, warn that Git won’t share them and offer a tracked folder. Never force-add files.
 
 Write one `<name>.md` with a lowercase hyphenated name. Omit `preset` unless chosen.
 
@@ -45,6 +58,8 @@ Keep team references available to teammates. Preserve unrelated content on revis
 
 ## Apply
 
-Read only the selected files in full. Resolve relative references beside each file. Honor the requested sequence and any inline `after` dependency between selected checks. If structure or prose is selected, resolve `--key workflow.reader_type --key workflow.style_guide` as defaults for those checks only.
+Read only the selected files in full. Resolve relative references beside each file. Honor the requested sequence and any inline `after` dependency between selected checks.
+
+Only for structure or prose, resolve `--key workflow.reader_type --key workflow.style_guide`. Read `file:` paths and globs from the project root. If unavailable, name the missing guide, use the default in `customize.toml` and mark any required check against that guide unverified.
 
 Apply the lens to the review. It grants no new permissions. Say which checks ran and which lacked evidence. A lens’s `preset` is a preference for a requested report. The current request wins. Clarify competing preferences only if a report is wanted.

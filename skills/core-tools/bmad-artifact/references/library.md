@@ -16,7 +16,12 @@ Distill what the user liked from the conversation, corrections or a supplied exa
 - For creative guidance, capture the audience, intended effect and useful interactions. Leave the layout open.
 - For a prescribed format, specify required sections, sequence, layout and control behavior. Link a maintained reference when needed. Mark what can vary.
 
-Default to personal. Use the team folder on request. Without setup, agree on a location. State the scope and check for collisions. Before a personal write, create the library’s own `.gitignore` with `*` if missing. Preserve existing ignores. In Git, verify the destination with `git check-ignore` before writing. If exposed, stop and explain. Never fall back to sharing.
+Default to personal. Use the team folder on request. Without setup, agree on a location. State the scope, check for name collisions and verify the destination before writing. Avoid symlinks, including linked ignore files.
+
+In Git, check the target with `git check-ignore` before saving.
+
+- For personal files, create a missing `.gitignore` with `*` only in a dedicated personal library. Preserve existing rules. Verify the file is ignored or stop. Never switch to team storage.
+- For ignored team files, warn that Git won’t share them and offer a tracked folder. Never force-add files.
 
 Write one `<name>.md` with a lowercase hyphenated name.
 

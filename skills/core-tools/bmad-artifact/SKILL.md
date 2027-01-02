@@ -11,7 +11,9 @@ Who is this for, what should change for them, and what should they be able to do
 
 Use what the conversation, sources and caller already establish. Stay in the current speaker’s voice. Respect the agreed scope, destination, languages and permissions.
 
-In a configured project, resolve Artifact’s own settings unless already supplied. `{skill-root}` is this folder. `{project-root}` contains the active `_bmad/`.
+`{skill-root}` is this folder. Find `{project-root}` by looking for `_bmad/` here and upward. In a linked worktree, also search from the matching directory in the main checkout. Finally, check the trusted `bmad.workspace` in any checkout.
+
+In a configured project, resolve Artifact’s settings unless already supplied.
 
 ```bash
 uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --project-root "{project-root}" --with-guidance --root "<each active skills folder, project first>" --config-key modules.core-tools.design_system --key workflow.output_preferences --key workflow.preset_folders

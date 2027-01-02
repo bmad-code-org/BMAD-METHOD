@@ -7,7 +7,7 @@ description: 'Reviews work, offers an interactive report and manages reusable re
 
 ## Start
 
-`{skill-root}` is this folder. Find `{project-root}` at the nearest ancestor with `_bmad/`, including the current directory. In linked worktrees also check above the Git common directory, then the trusted `bmad.workspace`.
+`{skill-root}` is this folder. Find `{project-root}` by looking for `_bmad/` here and upward. In a linked worktree, also search from the matching directory in the main checkout. Finally, check the trusted `bmad.workspace` in any checkout.
 
 In a configured project, resolve only standing settings. Keep saved lens instructions out of ordinary reviews.
 
@@ -19,17 +19,21 @@ Apply guidance and languages. Respect the caller’s limits throughout, includin
 
 Prefix chat with `{workflow.icon}` once after any speaker icon. Omit it for files, exact output, headless runs or an empty icon.
 
+When unattended, never wait for input. Review within scope, state material assumptions and report any checks you could not perform.
+
 ## Reuse
 
 A lens defines what to check. For a library request or a named lens, read `references/library.md` in full. Accept a name beside a source path, an unmistakable name in ordinary words or `lenses=x,y`. Otherwise skip lookup. Topic alone never selects a lens.
 
-Save review criteria as a lens. To save a presentation format, invoke `bmad-artifact` to save only the preset. Use `bmad-customize` for standing preferences. Reuse the conversation and corrections. Saving, revising or listing alone ends here.
+Save review criteria as a lens. Use `bmad-customize` for standing preferences. Reuse the conversation and corrections.
+
+To save a format, invoke `bmad-artifact` for the preset alone if installed. If a requested report or preset needs a missing skill, say so and still deliver any findings. Saving, revising or listing alone ends here.
 
 ## Review
 
-For source code, code changes or pull requests, recommend the installed code review skill by name and wait for the user’s choice. Continue here if none is installed or the user already chose a specific lens or perspective.
+In interactive reviews of source code, changes or pull requests, recommend the installed code review skill by name and wait for the user’s choice. Continue here if none is installed or the user already chose a lens or perspective.
 
-Review the supplied material using your best judgment. Honor any requested focus or lenses. If knowing the audience, purpose or focus would materially change the review and it’s unclear, ask one clarifying question before reviewing.
+Honor the requested focus or lenses. In interactive reviews, ask one clarifying question if a missing audience, purpose or focus would materially change the review.
 
 Run `{workflow.activation_steps_prepend}`, load `{workflow.persistent_facts}` and `{workflow.review_guidance}`, then run `{workflow.activation_steps_append}`. Resolve `file:` entries from the project root.
 
@@ -49,7 +53,7 @@ Skip reminders and offers for internal, chat-only, no-save, fixed-output or unat
 
 After a review without a lens, briefly mention that the user can save the focus or output preferences. Combine with any format reminder from Artifact. Mention each once, without requiring a reply.
 
-Unless already requested or `core.projections = false`, offer a shareable interactive report and wait.
+If `bmad-artifact` is unavailable, stop here. Unless already requested or `core.projections = false`, offer a shareable interactive report and wait.
 
 Only on request or acceptance, invoke `bmad-artifact` with the findings, audience, decision and any chosen preset name. Let readers inspect evidence, select or dismiss findings, add notes and copy a request containing only their selected changes, source locations and notes. Make it usable in a fresh chat. Choices never modify the source.
 

@@ -12,4 +12,4 @@ Offer `/bmad-artifact` when someone likes a presentation or interaction and want
 - “Save this exact section order and comparison table for our team” makes those features required.
 - “What presets do I have?” lists names and descriptions.
 
-Personal presets are the default. Ask for a team preset to share the format. Use `/bmad-artifact update.md board-brief` to apply a saved preset by name. A new snapshot uses the current evidence. Past presentations stay intact.
+Personal presets are the default. Ask for a team preset and share its folder with teammates. Use `/bmad-artifact update.md board-brief` to apply a saved preset by name. A new snapshot uses the current evidence. Past presentations stay intact.
