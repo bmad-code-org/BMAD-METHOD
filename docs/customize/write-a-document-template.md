@@ -109,7 +109,7 @@ For an existing outline, check the [upgrade rules](./how-document-templates-work
 | `outputs` | Ordered deliverables with relative paths, optional definitions and optional conditions for companions. |
 | `style` | Optional visual style guidance for this template's HTML artifact: a CSS file, design-system doc, starter HTML file, reference screenshot path, or verbal aesthetic preference relative to the template. |
 | `layout` | Optional layout guide or reference file for the HTML artifact. Guides appearance and emphasis, never whether HTML is generated. |
-| `view` | Optional default HTML view behavior: `always`, `offer`, or `never`. Team or user `view` settings override it (`never` disables HTML views globally). |
+| `view` | Optional HTML view setting of `offer` (default), `always` or `never`. [Markdown only](../reference/configuration.md#markdown-only) skips offers and automatic views. |
 
 Managed Markdown can carry template identity, version, sources, status and the selected file list in `artifacts`. Keep native formats free of Markdown frontmatter.
 
@@ -275,15 +275,17 @@ Keep the contract readable without the conversation. State which choices the tea
 
 ### Control Self-Contained HTML Views
 
-For a requested HTML view, the facilitator prepares one self-contained `.html` file from the reviewed material. It embeds CSS, JavaScript and local images, makes no external network requests and renders the finished content directly. Changes to the primary or companions require a fresh view and another check.
+The facilitator can invoke `bmad-artifact` to make a self-contained HTML snapshot from the saved material. It embeds CSS, JavaScript and images so the file works offline. Editing the source leaves earlier snapshots untouched. Ask for a new view for a different audience or name a specific snapshot to revise.
 
-Three layers control how HTML artifacts look and whether they are generated:
+By default, the facilitator suggests a specific view when it would help the audience and explains why. It creates the view only when requested or accepted. For example, it could offer a timeline that lets reviewers see what happens when a cancellation and a retry overlap.
+
+Choose `always` when the visual format is part of the requested result, such as a slide deck. A speaker script can stand alone, so a teleprompter is an optional view. Choose `never` to skip offers and generation.
 
 | Control | Where to set it | What it does |
 | --- | --- | --- |
 | **Project brand or design system** (`modules.core-tools.design_system`) | `bmad setup` | Applies your organization's shared design system, palette, and typography across HTML outputs project-wide (a template's own domain-specific `layout` can still override it, such as for a fictional character sheet). |
 | **Global or template `style` and `layout`** | `bmad-customize` on `bmad-facilitate` (`style`) or template frontmatter / `layout` comment | Accepts a CSS file, a design-system doc, a starter HTML file, a reference screenshot path, or a verbal aesthetic preference. The renderer treats references as visual inspiration or fixed brand elements (masthead, palette, footer) while composing creatively around the document's content. |
-| **HTML generation default (`view`)** | `bmad-customize` on `bmad-facilitate` (`view`) or template frontmatter | Accepts `offer` (ask at close), `always` (generate automatically), or `never` (disable HTML views globally, overriding both templates and callers). |
+| **HTML view (`view`)** | Template frontmatter | Omit the field for `offer`. A facilitator preference can override the template. [Markdown only](../reference/configuration.md#markdown-only) suppresses both offers and automatic views. |
 
 For example, adding a `layout` comment above the first heading shapes how a template renders:
 

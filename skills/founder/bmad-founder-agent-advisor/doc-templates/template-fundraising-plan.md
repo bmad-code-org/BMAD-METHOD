@@ -8,7 +8,7 @@ facilitation_order: [why-raise-now, milestones, amount, instrument, investors, m
 guidance: guidance-planning.md
 rubric: rubric-planning.md
 agents: [bmad-founder-agent-advisor]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

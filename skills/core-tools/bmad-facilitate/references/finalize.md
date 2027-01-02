@@ -14,7 +14,7 @@ When publishing a reusable template, preserve its instructions, examples and fro
 
 For managed Markdown documents set `status: final` and update the date. On earlier documents, advance existing draft status to final and preserve the original version and layout. Get permission before updating a protected companion. Keep native files faithful to their formats.
 
-For authorized views read `projection.md` in full and build or refresh them. After changes, repeat affected checks, including template field constraints and consistency across files. Leave work in draft if a check or decision needed for the agreed purpose is outstanding. Flag decisions needed only for later use separately.
+For a view due at completion, follow `projection.md` in full. After changes, repeat affected checks, including template field constraints and consistency across files. Leave work in draft if a check or decision needed for the agreed purpose is outstanding. Flag decisions needed only for later use separately.
 
 ## Save and hand off
 

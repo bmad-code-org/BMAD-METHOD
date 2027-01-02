@@ -8,7 +8,7 @@ facilitation_order: [what-to-learn, who-to-talk-to, what-counts-as-a-signal, que
 guidance: guidance-planning.md
 rubric: rubric-customer-interview-script.md
 agents: [bmad-founder-agent-advisor]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

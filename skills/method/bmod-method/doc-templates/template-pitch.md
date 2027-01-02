@@ -8,7 +8,7 @@ agents: [bmad-agent-pm]
 facilitation_order: [problem, appetite, solution, rabbit-holes, no-gos]
 guidance: guidance-method.md
 rubric: rubric-planning.md
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

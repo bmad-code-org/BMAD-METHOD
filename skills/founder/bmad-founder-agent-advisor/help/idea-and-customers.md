@@ -15,6 +15,6 @@ All handled through Nadia (`bmad-founder-agent-advisor`):
 | Preparing customer interviews / getting only compliments | `customer-interview-script` |
 | "It's for everyone" or cold outreach gets no replies | `ideal-customer` |
 | About to build without willingness-to-pay proof | `validation-experiment` |
-| Whole business model or riskiest assumption on one page | `lean-canvas` |
+| Whole business model or riskiest assumption on one page | `lean-canvas` includes a one-page HTML grid by default |
 | Cannot state value prop in one sentence | `positioning` (`bmad-brainstorming` for names) |
 | Interviews completed / market size & competitors | Nadia `Customers` / `bmad-deep-recon` |

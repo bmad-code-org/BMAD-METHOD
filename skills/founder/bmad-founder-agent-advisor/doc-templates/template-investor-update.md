@@ -8,7 +8,7 @@ facilitation_order: [metrics, wins, misses, what-we-learned, cash-and-runway, as
 guidance: guidance-planning.md
 rubric: rubric-investor-update.md
 agents: [bmad-founder-agent-advisor]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

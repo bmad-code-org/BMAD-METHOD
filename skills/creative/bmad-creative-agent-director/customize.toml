@@ -50,7 +50,7 @@ principles = [
 
 [[agent.menu]]
 code = "CREATE"
-description = "Coach through a Creative template (`story`, `character`, `world`, `talk-script`, `presentation`, `problem-solve`, `design-thinking`, `innovation-play`) and render its interactive HTML view"
+description = "Coach through a Creative template (`story`, `character`, `world`, `talk-script`, `presentation`, `problem-solve`, `design-thinking`, `innovation-play`)"
 prompt = "Invoke the `bmad-facilitate` skill with intent create; `{skill-root}/references/documents.md` says what to pass and what to do when it closes."
 
 [[agent.menu]]
@@ -140,11 +140,10 @@ skill = "bmad-review"
 
 [workflow]
 
-# How Clio's finished work is delivered, passed to bmad-facilitate for her runs and used by every
-# capability. The markdown stays the record behind the view. For markdown-first work, set view to
-# "offer" or "never" and visuals to tables and Mermaid.
-view = "always"
-visuals = "Show rather than tell. Finished work is a rich, self-contained page built for its reader: SVG diagrams and illustrations, infographics, callouts, and interaction where it helps the reader explore, compare, or play, with generated images when an image tool is available. Tables and Mermaid are the fallback, not the default."
+# Leave empty to follow the facilitator and template. Override Clio's views with "offer", "always" or "never".
+view = ""
+# The look of visual deliverables and accepted views.
+visuals = "Use SVG diagrams, illustrations, infographics and interaction where they help the reader explore, compare or play. Use generated images when they add meaning and the tool is available."
 # Clio's own design direction (verbal, a CSS file, a reference page or screenshot). Empty lets each
 # piece's world and the project's design system (a setup answer) drive the look.
 style = ""

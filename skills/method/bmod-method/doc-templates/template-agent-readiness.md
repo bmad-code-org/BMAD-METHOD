@@ -9,7 +9,7 @@ agents: [bmad-agent-architect]
 facilitation_order: [repository-baseline, pattern-consistency, attention-and-doc-hygiene, comment-hygiene, modularity-and-context-fit, feedback-loops-and-guardrails, remediation-backlog, executive-scorecard]
 guidance: guidance-method.md
 rubric: rubric-agent-readiness.md
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

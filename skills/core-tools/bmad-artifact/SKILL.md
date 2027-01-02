@@ -1,0 +1,50 @@
+---
+name: bmad-artifact
+description: 'Turns existing material into a self-contained HTML presentation, explainer or interactive experience. Use when someone wants to show what changed, teach a concept, explore a scenario or help an audience decide. Leave research, source edits and application development to their owners.'
+---
+
+# BMad Artifact
+
+Who is this for, what should change for them, and what should they be able to do afterward?
+
+## Start
+
+Use what the conversation, sources and caller already establish. Stay in the current speaker’s voice. Respect the agreed scope, destination, languages and permissions.
+
+In a configured project, reuse the caller’s resolved settings or run this from the project containing `_bmad/`. `{skill-root}` is this folder.
+
+```bash
+uv run "{project-root}/_bmad/scripts/resolve_customization.py" --skill "{skill-root}" --with-guidance --root "<each active skills folder, project first>" --config-key modules.core-tools.design_system
+```
+
+Follow the returned guidance and languages. Respect chat-only and no-save requests. Pause writes if settings or permissions are uncertain.
+
+## Find the right approach
+
+If a missing detail would shape a substantial artifact, ask one focused question and wait. Let the answer guide what to ask next. Explore how people will use it, what they might misunderstand or what they’d love to see. Skip the interview for quick comparisons, delegated creative choices and unattended runs.
+
+Work backward from the audience’s next action. Choose what to emphasize, in what order and what to leave out. A single change and its consequences may be enough. If a different format would serve them better, recommend it. Honor explicit requirements.
+
+When the direction is open, consider a familiar approach, a bold one and a surprising one. Choose the strongest unless asked for options.
+
+Borrow the visual identity from brand references. Choose a layout that serves this audience unless one is required. Use feedback to rethink what to cut, split or emphasize.
+
+## Design the experience
+
+For a decision, lead with the recommendation, stakes and what could change it. When discovery helps, invite a prediction before revealing the result. End with what the audience can now decide or do.
+
+Anticipate their next question. Keep the essential point visible and put depth within reach. Where useful, let people change an assumption and see the consequence, inspect the evidence or step through a sequence. Use motion to show what changes and why.
+
+Preserve the meaning and certainty of the source. Clearly identify any added interpretations, assumptions or hypothetical examples. Return newly exposed decisions to the caller.
+
+Link key claims to the specific evidence, including the relevant version when it matters. Keep decisive exceptions visible. Distinguish observations, estimates and proposals. Exploring a choice never approves it. Keep private notes out.
+
+## Deliver
+
+Preserve the sources. Save one offline HTML snapshot with inline assets at the agreed path, otherwise beside the source or in the current output folder. Use a fresh filename unless asked to revise a specific artifact. Keep the creative brief in this conversation.
+
+Match the document language, including accessible labels and the page’s `lang`. Make the experience usable by keyboard and respect reduced motion.
+
+Reopen offline at desktop and phone widths. Try the audience’s task. Check links, layout and controls. Test typical and boundary cases. Independently check important calculations. Reconcile inputs, figures, explanations and conclusions with the source.
+
+Return the file link and any limitations, including checks you could not run. Leave source changes, publication and further handoffs to the caller.

@@ -60,6 +60,21 @@ class ResolveConfigCliTests(unittest.TestCase):
             self.assertEqual(keyed.returncode, 0, msg=keyed.stderr)
             self.assertEqual(json.loads(keyed.stdout), {"core.name": "user"})
 
+    def test_projections_requires_a_boolean_in_every_layer(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            custom = root / "_bmad/custom"
+            custom.mkdir(parents=True)
+            for path in (root / "_bmad/config.toml", custom / "config.toml", custom / "config.user.toml"):
+                with self.subTest(file=path):
+                    path.write_text('[core]\nprojections = "false"\n')
+                    result = self._run(root, "--check")
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("core.projections", result.stdout)
+                    path.write_text("[core]\nprojections = false\n")
+                    result = self._run(root, "--check")
+                    self.assertEqual(result.returncode, 0, msg=result.stdout)
+
     def test_languages_preserve_scope_and_reset_without_changing_team_files(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir).resolve()

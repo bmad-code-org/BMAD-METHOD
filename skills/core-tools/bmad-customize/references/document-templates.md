@@ -14,7 +14,7 @@ Show the proposed template file (or diff), wait for explicit confirmation, write
 
 2. **Route the change cleanly:**
    - Specific to one document type -> edit or extend that template markdown file (`##` sections with placement/requirement comments, `stance`/`inputs`/`writing`/`done when` comments, or frontmatter keys `description`, `not_for`, `guidance`, `rubric`, `methods`, `output`, `style`, `layout`, `view`, `mode`, `order`; an empty value clears `mode` or `order`).
-   - Applies to every facilitated document (`mode`, `view`, `style`, `doc_standards`, `finalize_reviewers`, `output`) -> handle via `_bmad/custom/bmad-facilitate.toml` (or `.user.toml`) instead of editing every template. Ask when ambiguous.
+   - Applies to every facilitated document (`mode`, `view`, `style`, `doc_standards`, `finalize_reviewers`, `output`) -> handle via `_bmad/custom/bmad-facilitate.toml` (or `.user.toml`) instead of editing every template. For Markdown only across skills, use the Core setting in `central-and-rules.md`.
 
 3. **Extend by default.**
    Run `--template <id>` and check declarations in the listed `file` and `extensions`. The listing includes defaults even for absent properties. Update the relevant extension or propose `{project-root}/_bmad/custom/facilitate-templates/<id>-<purpose>.md` with `extends: <id>` and just the changes.

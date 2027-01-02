@@ -12,7 +12,9 @@ Without a source pin, use the participant's choice or look up the recorded ID wi
 
 Keep each file’s language through corrections and additions even if the current defaults differ. Translate only what the participant requests.
 
-Compare the actual files, recorded `artifacts`, template outputs and companions. Report missing or newly applicable files. Resolve these gaps before finalizing. Preserve the current paths and version fields unless the participant requests migration. For pinned work, stop on a layout conflict until the recorded selection is restored. Leave unrelated files alone.
+Compare the actual files, recorded `artifacts`, template outputs and companions. Exclude earlier presentation snapshots from the check unless requested, even if listed. Report missing or newly applicable files. Resolve these gaps before finalizing.
+
+Preserve the current paths and version fields unless the participant requests migration. For pinned work, stop on a layout conflict until the recorded selection is restored. Leave unrelated files alone.
 
 ## Validate
 
@@ -26,6 +28,6 @@ Resume from the saved files. Identify what is settled, open or deliberately defe
 
 For a limited edit, compare the proposed change with the original. Keep only the requested difference. Preserve status, dates and other metadata unless the request includes them. Report any resulting conflicts in chat.
 
-Otherwise recalculate dependent conclusions, selected files and views when evidence changes. Leave superseded files untouched unless the participant explicitly requests removal.
+Otherwise recalculate dependent conclusions in the primary and affected companions when evidence changes. Leave superseded files untouched unless the participant explicitly requests removal.
 
 For authorized changes, follow `artifact-production.md` from Prepare, including the check of the whole set before the first edit.

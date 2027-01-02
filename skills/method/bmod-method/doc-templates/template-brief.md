@@ -9,7 +9,7 @@ agents: [bmad-agent-analyst]
 facilitation_order: [problem, solution, what-makes-it-different, who-it-serves, success-criteria, scope, vision, executive-summary]
 guidance: guidance-method.md
 rubric: rubric-planning.md
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

@@ -48,6 +48,8 @@ Nadia helps structure pricing packages and value metrics, and calculates every f
 
 For a seed round (an early outside investment round), SAFEs (Simple Agreements for Future Equity, a common early investment contract that converts into shares later), grants, or accelerators, Nadia helps write your fundraising plan, pitch deck, proposals, and grant or accelerator applications while keeping your investor pipeline, cold outreach, and diligence checklist in one place.
 
+Pitch decks and Lean Canvases include an HTML version by default. For other documents, Nadia can offer a useful view, such as a comparison of funding options. Choose [Markdown only](../reference/configuration.md#markdown-only) to skip views and offers.
+
 ### Run and grow the company
 
 Nadia helps with the human and operational side of building a business: drafting a co-founder agreement on roles, decisions, and equity before paying lawyers, deciding when to make a first hire (with a scorecard and cost check), setting focused 90-day plans, mapping out launch plans, and writing honest investor updates and board packs. See [Facilitation Templates](../reference/document-templates.md) for the full list of Founder templates.

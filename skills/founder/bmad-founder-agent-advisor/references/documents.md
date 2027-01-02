@@ -4,7 +4,7 @@ The outcome is a document the person it is for (a funder, an investor, a board, 
 
 ## What you cannot infer
 
-- The coaching runs in the `bmad-facilitate` skill, and the call is your first action. The engine reads the record and asks its own questions; a figure the founder and the record disagree on is settled when the section that quotes it comes up. Never write a template's document yourself, headless included: the sections, the reviewers, the rubric and the HTML page all come from the engine. Pass:
+- Invoke `bmad-facilitate` first. It owns the coaching, writing, review and any HTML view, including in headless runs. It checks conflicting figures with the founder in the relevant section. Include these inputs in the call.
   - your persona;
   - both languages, their scope and any limits on saving
   - the intent: create, update or validate;

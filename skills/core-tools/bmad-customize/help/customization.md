@@ -17,6 +17,8 @@ Set `agent.icon` for the speaker (👑 for the BMad Agent) or `workflow.icon` fo
 
 BMad keeps team and personal overrides under `{project-root}/_bmad/custom/` so skill updates never overwrite project settings.
 
+`core.projections = false` stops participating skills from offering or automatically creating HTML views, even for templates with `view: always`. Setting it to `true` restores the configured behavior. The facilitator defaults to `offer`. Invoke `bmad-artifact` for a one-time view without changing the preference.
+
 ## Precedence (highest wins)
 
 Per-skill and cross-skill rule layers merge in five tiers:

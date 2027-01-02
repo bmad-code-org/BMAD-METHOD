@@ -8,7 +8,7 @@ facilitation_order: [need, goals-and-outcomes, approach, alternatives, team-and-
 guidance: guidance-planning.md
 rubric: rubric-proposal.md
 agents: [bmad-founder-agent-advisor]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

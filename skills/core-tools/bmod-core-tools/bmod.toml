@@ -5,6 +5,7 @@ update_source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools"
 skills = [
   "bmad",
   "bmad-advanced-elicitation",
+  "bmad-artifact",
   "bmad-brainstorming",
   "bmad-customize",
   "bmad-deep-recon",

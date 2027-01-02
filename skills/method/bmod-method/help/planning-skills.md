@@ -11,6 +11,8 @@ When you plan together, you can share rough notes and decisions in any order, ev
 
 The plan can use a different language from the conversation. Requirements and invariants express conditions and obligations in the document language. IDs and headings read by scripts stay literal. Validation and no-save requests also apply to the agent’s startup actions.
 
+Method templates offer an HTML view when it would help someone review a decision. The Brand Identity kit includes an interactive Brand Book by default. You can request a view directly or choose Markdown only.
+
 Your preferred way of working can shape where you start and when you review decisions. Where you leave that open, BMad recommends a next step and a way to check it. A proposed checkpoint in a draft agreement takes effect only when accepted or independently required.
 
 ## Sofia — Product Owner (`bmad-agent-po`)

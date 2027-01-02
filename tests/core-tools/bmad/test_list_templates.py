@@ -651,6 +651,38 @@ def test_with_nothing_set_the_view_is_offered(tmp_path, capsys):
     assert listed_view(tmp_path, capsys)["view"] == "offer"
 
 
+@pytest.mark.parametrize("exact", [True, False])
+@pytest.mark.parametrize(
+    ("personal", "legacy", "expected"),
+    [
+        (None, "", "never"),
+        (None, "always", "never"),
+        (True, "", "always"),
+        (True, "offer", "offer"),
+        (True, "never", "never"),
+    ],
+)
+def test_view_preference_on_activation(tmp_path, capsys, exact, personal, legacy, expected):
+    skill = facilitate_skill(tmp_path)
+    source = skill / "assets" / "t.md"
+    source.write_text(template("t", extra="view: always\n"))
+    custom = tmp_path / "_bmad/custom"
+    custom.mkdir(parents=True)
+    (custom / "config.toml").write_text("[core]\nprojections = false\n")
+    if personal:
+        (custom / "config.user.toml").write_text("[core]\nprojections = true\n")
+    if legacy:
+        (custom / "bmad-facilitate.toml").write_text(f'[workflow]\nview = "{legacy}"\n')
+    args = ["--project-root", str(tmp_path), "--activate", str(skill), "--resolve"]
+    args += ["--exact", str(source)] if exact else ["--libraries-of", str(skill), "--template", "t"]
+    assert list_templates.main(args) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["config"]["core.projections"] is bool(personal)
+    assert result["templates"][0]["view"] == expected
+    assert f"view: {expected}" in result["resolved"]["markdown"]
+    assert "view: always" in source.read_text()
+
+
 def test_the_templates_view_is_kept_until_the_team_sets_one(tmp_path, capsys):
     assert listed_view(tmp_path, capsys, front="view: always\n")["view"] == "always"
     assert listed_view(tmp_path / "b", capsys, front="view: always\n", team='view = "never"')["view"] == "never"
@@ -1384,10 +1416,10 @@ def test_merge_cannot_replace_an_input_resource(tmp_path, capsys):
         assert target.read_text() == "Original"
 
 
-@pytest.mark.parametrize("option", ["order", "view", "mode"])
-def test_invalid_template_settings_block_activation(tmp_path, capsys, option):
+@pytest.mark.parametrize("option,value", [("order", "unsupported"), ("view", "auto"), ("mode", "unsupported")])
+def test_invalid_template_settings_block_activation(tmp_path, capsys, option, value):
     path = tmp_path / "workshop.md"
-    path.write_text(template("workshop", extra=f"{option}: unsupported\n"))
+    path.write_text(template("workshop", extra=f"{option}: {value}\n"))
     failure = query(capsys, tmp_path, "--template", "workshop", "--resolve", status=1)
     assert "workshop.md" in failure["error"] and option in failure["error"]
 

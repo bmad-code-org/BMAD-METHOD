@@ -7,7 +7,7 @@ sidebar:
 
 Creative is a BMad module for writing, storytelling, presentations, and non-code breakthrough thinking. Everything runs through **Clio, the Creative Director** (`bmad-creative-agent-director`), who keeps your real voice, settled canon, and cliché blacklist in one creative record so every draft sounds like you rather than generic AI prose.
 
-By default, Clio produces rich, interactive HTML pages for finished documents, decks, character sheets, and visual sketches, backed by plain markdown files on disk so every deliverable is both pleasant to read and easy to version-control. If you prefer plain markdown and diagrams instead of HTML pages, you can switch that preference anytime through `bmad-customize`.
+Clio saves the work in Markdown. Presentations and printable character sheets include an HTML version by default. For other documents, Clio can offer a view suited to the task, such as a teleprompter for rehearsing a talk. Choose [Markdown only](../reference/configuration.md#markdown-only) to skip views and offers.
 
 ## Install and Setup
 

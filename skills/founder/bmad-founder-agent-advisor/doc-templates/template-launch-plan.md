@@ -8,7 +8,7 @@ facilitation_order: [who-it-is-for, message, what-counts-as-working, channels, w
 guidance: guidance-planning.md
 rubric: rubric-planning.md
 agents: [bmad-founder-agent-advisor]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""
