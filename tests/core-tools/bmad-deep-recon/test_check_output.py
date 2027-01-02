@@ -96,10 +96,12 @@ class ArtifactChecksTest(unittest.TestCase):
     def test_relocated_code_paths_share_a_workspace(self):
         note = self.report.with_suffix(".md")
         note.write_text("Findings", encoding="utf-8")
-        result = dict(status="complete", open_questions=[], report=str(Path("/original") / self.report))
-        self.write_result(**result, note=str(Path("/original") / note))
+        original = Path.cwd().parent / "original"
+        other = Path.cwd().parent / "other"
+        result = dict(status="complete", open_questions=[], report=str(original / self.report))
+        self.write_result(**result, note=str(original / note))
         check_output("code-json")
-        self.write_result(**result, note=str(Path("/other") / note))
+        self.write_result(**result, note=str(other / note))
         with self.assertRaisesRegex(ValueError, "wrong note path"):
             check_output("code-json")
 
