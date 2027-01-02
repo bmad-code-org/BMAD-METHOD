@@ -105,7 +105,7 @@ For a quick lookup, ask your assistant directly. For an investigation, name any 
 | --- | --- | --- |
 | **How it tests the idea** | Challenges the customer pitch and checks market, cost, and feasibility claims | Puts a working sketch in front of real people |
 | **Use it when** | You are about to commit meaningful budget or engineering time, or you started with a solution before validating the customer problem | You need hands-on proof of whether users want it, whether it can be built, or where the hidden effort lies |
-| **Ends with** | A press release (with an HTML page view), tough customer and internal FAQs, and a narrative verdict | Clear notes on what you learned and a deliberate choice to keep the code, discard it, or drop the idea |
+| **Ends with** | A press release with an optional HTML view, tough customer and internal FAQs, and a narrative verdict | Clear notes on what you learned and a deliberate choice to keep the code, discard it, or drop the idea |
 
 A **PRFAQ** (Press Release and Frequently Asked Questions, Amazon's Working Backwards method) writes the launch announcement for the finished product first and then forces hard customer and stakeholder questions before anyone writes a line of code. Ask Mary (`bmad-agent-analyst`) to run one:
 

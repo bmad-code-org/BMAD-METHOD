@@ -9,7 +9,7 @@ facilitation_order: [stage, demand, status-quo, who-needs-it-most, smallest-paid
 guidance: guidance-planning.md
 rubric: rubric-startup-diagnostic.md
 agents: [bmad-founder-agent-advisor]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

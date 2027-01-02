@@ -8,7 +8,7 @@ facilitation_order: [beachhead, profile, why-them-first, not-the-customer-yet, h
 guidance: guidance-planning.md
 rubric: rubric-planning.md
 agents: [bmad-founder-agent-advisor]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

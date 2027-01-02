@@ -60,6 +60,19 @@ class ResolveConfigCliTests(unittest.TestCase):
             self.assertEqual(keyed.returncode, 0, msg=keyed.stderr)
             self.assertEqual(json.loads(keyed.stdout), {"core.name": "user"})
 
+    def test_invalid_personal_projections_preserves_team_preference(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            custom = root / "_bmad/custom"
+            custom.mkdir(parents=True)
+            (root / "_bmad/config.toml").write_text("[core]\n")
+            (custom / "config.toml").write_text("[core]\nprojections = false\n")
+            (custom / "config.user.toml").write_text('[core]\nprojections = "false"\n')
+            result = self._run(root, "--check")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("core.projections", result.stdout)
+            self.assertIs(json.loads(self._run(root).stdout)["core"]["projections"], False)
+
     def test_languages_preserve_scope_and_reset_without_changing_team_files(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir).resolve()

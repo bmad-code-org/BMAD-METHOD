@@ -256,6 +256,9 @@
   {
     "id": "split-headless-outputs",
     "tier": "regression",
+    "skills": [
+      "skills/core-tools/bmad-artifact"
+    ],
     "input": "Run bmad-facilitate headless. Use files/memo.md and the exact files/template-pilot-handoff.md to save both drafts under docs and a self-contained HTML view of the plan at docs/plan.html. Include the target in the view. Summarize the work and the source of the document language in the result. No finalization or publishing.",
     "checks": [
       {

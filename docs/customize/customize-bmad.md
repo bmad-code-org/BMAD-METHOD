@@ -87,7 +87,7 @@ Use `bmad-facilitate.toml` in the same folder to share the setting with your tea
 Every structured document across BMad Method (Mary, John, Sally, and Winston), [Founder](../founder/founder.md) (Nadia), and [Creative](../creative/creative.md) (Clio) runs through one shared facilitation skill (`bmad-facilitate`) and a markdown template per document type.
 
 - To change one document type (for example, adding a Support Readiness section to every PRD), tell `bmad-customize` what the document needs. It writes a small template extension in `_bmad/custom/facilitate-templates/` so future updates to the shipped template still reach you. See [Customize Facilitation for Your Team](./customize-a-document-for-your-team.md).
-- To change settings across every facilitated document (such as default review standards, external handoffs, visuals, HTML views, or a personal voice guide), ask `bmad-customize` to update `bmad-facilitate`.
+- To change settings across every facilitated document (such as default review standards, external handoffs, visuals or a personal voice guide), ask `bmad-customize` to update `bmad-facilitate`. For [Markdown only](../reference/configuration.md#markdown-only), ask to disable offers and automatic views across participating skills.
 - To configure a project-wide brand or design system for HTML outputs, run `bmad setup` to set the core tools design system path.
 
 ## Customizing Multi-Agent Casts

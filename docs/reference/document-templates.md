@@ -21,7 +21,11 @@ For authors, `list_templates.py --brief --with-guidance` identifies the relevant
 
 ## BMad Method Templates
 
-BMad Method keeps its 35 templates in `bmod-method/doc-templates/`, grouped by the default coaching agent (any agent can run another template when asked directly). Six Method templates generate a self-contained HTML artifact automatically (`view: always`): `agent-readiness`, `brand-identity`, `brief`, `pitch`, `prfaq`, and `ux-audit`. Technical specification templates (`prd-program`, `prd`, `prd-epic`, `srs`, `ux-epic`, `arch-epic`, and `decision-record`) follow `guidance-method.md`'s EARS patterns and pragmatic ASD-STE100 clarity rules, while persuasive and narrative templates (`prfaq`, `pitch`, `narrative`, `brief`, and `brand-identity`) keep a natural human voice.
+BMad Method keeps its 35 templates in `bmod-method/doc-templates/`. The tables group them by the usual coach. You can ask any agent to use another template.
+
+The facilitator offers an HTML view when it would help you understand or decide something. It explains what you could do with the view and creates it only if you ask or accept. Brand Identity includes the interactive Brand Book by default. [Markdown only](configuration.md#markdown-only) skips offers and automatic views.
+
+Technical specification templates (`prd-program`, `prd`, `prd-epic`, `srs`, `ux-epic`, `arch-epic`, and `decision-record`) follow `guidance-method.md`'s EARS patterns and pragmatic ASD-STE100 clarity rules, while persuasive and narrative templates (`prfaq`, `pitch`, `narrative`, `brief`, and `brand-identity`) keep a natural human voice.
 
 ### Mary and John (Analysis and Product)
 
@@ -30,14 +34,14 @@ BMad Method keeps its 35 templates in `bmod-method/doc-templates/`, grouped by t
 | `opportunity` | [Mary](../agents/mary-analyst.md) | Initiative | Whether a problem is worth pursuing before choosing a solution (`order: fixed`) |
 | `experiment` | [Mary](../agents/mary-analyst.md) or [John](../agents/john-pm.md) | Any | A measured test of one hypothesis with thresholds set before running (`order: fixed`) |
 | `prototype-plan` | [John](../agents/john-pm.md) | Any | A quick build to test an idea, options, or interaction feel (`mode: fast`) |
-| `prfaq` | [Mary](../agents/mary-analyst.md) | Pre-initiative | Stress-testing a concept by writing its press release and FAQs first (`order: fixed`, `view: always`) |
-| `brief` | [Mary](../agents/mary-analyst.md) | Pre-initiative | Why to build a product, or pitching it, in one or two pages (`view: always`) |
+| `prfaq` | [Mary](../agents/mary-analyst.md) | Pre-initiative | Stress-testing a concept by writing its press release and FAQs first (`order: fixed`) |
+| `brief` | [Mary](../agents/mary-analyst.md) | Pre-initiative | Why to build a product, or pitching it, in one or two pages |
 | `business-case` | [Mary](../agents/mary-analyst.md) | Initiative | Funding decision covering cost, expected return, and go or no-go criteria |
 | `narrative` | [Mary](../agents/mary-analyst.md) | Program | Written argument for leadership to decide a strategy or annual plan |
 | `prd-program` | [John](../agents/john-pm.md) | Program | Outcomes, guardrails, rollout strategy, and initiative map across initiatives |
 | `prd` | [John](../agents/john-pm.md) | Initiative | Outcomes, guardrails, and epic map for work spanning several capabilities |
 | `prd-epic` | [John](../agents/john-pm.md) | Epic | One capability's requirements: user journeys, numbered requirements, rules, and measurement |
-| `pitch` | [John](../agents/john-pm.md) | Initiative or epic | Shaped, time-boxed proposal for teams betting fixed cycles (`view: always`) |
+| `pitch` | [John](../agents/john-pm.md) | Initiative or epic | Shaped, time-boxed proposal for teams betting fixed cycles |
 | `charter` | [Mary](../agents/mary-analyst.md) or [John](../agents/john-pm.md) | Program | Shared mandate, benefits, scope, and governance across initiatives |
 | `srs` | [John](../agents/john-pm.md) | Initiative | Traceable, verifiable requirements for regulated or contracted work (`mode: step-by-step`) |
 | `brd` | [Mary](../agents/mary-analyst.md) | Program or initiative | Signed business requirements when an external team builds or regulators require sign-off (`mode: step-by-step`) |
@@ -56,7 +60,7 @@ A `business-case` or `narrative` finishes with a `## For requirements` id list s
 | `ux-epic` | Product UX | Epic `EXPERIENCE.md` flows, states, microcopy, and key-screen mockups |
 | `ux-quick` | Product UX | Lightweight single-flow `EXPERIENCE.md` and wireframe (`mode: fast`) |
 | `website-design` | Websites | Marketing site, landing page, docs, or portfolio narrative and conversion design |
-| `ux-audit` | Audits | Six-dimension usability, visual craft, states, and accessibility scorecard (`order: fixed`, `view: always`) |
+| `ux-audit` | Audits | Six-dimension usability, visual craft, states, and accessibility scorecard (`order: fixed`) |
 
 ### Winston (Architecture and Technical Operations)
 
@@ -69,7 +73,7 @@ A `business-case` or `narrative` finishes with a `## For requirements` id list s
 | `api-design` | Public API, webhook, or partner integration contract with versioning and error rules |
 | `tech-evaluation` | Weighted build-vs-buy, vendor, or stack bake-off with total cost of ownership (`order: fixed`) |
 | `migration-plan` | Data, platform, or API migration plan with parity proof and rollback gates |
-| `agent-readiness` | Codebase audit for AI-assisted delivery friction, doc noise, and pattern drift (`view: always`) |
+| `agent-readiness` | Codebase audit for AI-assisted delivery friction, doc noise, and pattern drift |
 | `production-readiness` | Pre-launch production readiness review: SLOs, capacity, recovery, and go/no-go verdict |
 | `decision-record` | Recording a technical choice, rejected alternatives, and tradeoffs (`mode: fast`) |
 | `postmortem` | Blameless incident timeline, contributing factors, actions, and customer notice (`order: fixed`) |
@@ -77,7 +81,7 @@ A `business-case` or `narrative` finishes with a `## For requirements` id list s
 
 ## Founder and Creative Templates
 
-All 17 Founder templates (coached by Nadia) and all 8 Creative templates (coached by Clio) set `view: always` so their self-contained HTML artifact is built automatically at close:
+Nadia includes the one-page Lean Canvas and investor pitch slides by default. Clio includes the printable character sheet and presentation slides. Their remaining templates offer an HTML view when useful.
 
 | Template | Module | Use it for |
 | --- | --- | --- |
@@ -122,7 +126,8 @@ All 17 Founder templates (coached by Nadia) and all 8 Creative templates (coache
 | Include conditional sections | `proposal` (Alternatives) | Section comment begins with `include when:` |
 | Request a diagram | `postmortem` (Timeline) | Section comment includes `diagram:` with a Mermaid kind or sketch instruction |
 | Auto-generate a table of contents | `proposal` | Bare `## Table of Contents` heading directly after the title |
-| Always build a self-contained HTML artifact | `brief`, `pitch`, `prfaq`, `ux-audit`, `brand-identity`, `agent-readiness`, and all Founder and Creative templates | `view: always` in frontmatter |
+| Offer a useful HTML view | `brief`, `prd`, `talk-script`, `pricing` | `view: offer` or omit the field |
+| Include the visual deliverable by default | `brand-identity`, `character`, `presentation`, `lean-canvas`, `pitch-deck` | `view: always` in frontmatter |
 | Apply project brand and design systems | `modules.core-tools.design_system` (via `bmad setup`) plus template `layout` / `style` | Project design system sets default visual tokens, while template `layout` comments or `style` references guide domain-specific composition without mechanical field injection |
 | Propose options instead of only asking | `character` (`stance`) | The comment invites concrete proposals the user can accept or reshape |
 | Track companion files | `ux-system`, `ux-epic`, `ux-quick`, `website-design`, `brand-identity`, `design-direction` | Frontmatter `companions: [...]` tracks sibling files across progress checks, review, and finalize |

@@ -8,7 +8,7 @@ facilitation_order: [buyer-and-value, value-metric, evidence-customers-will-pay,
 guidance: guidance-planning.md
 rubric: rubric-planning.md
 agents: [bmad-founder-agent-advisor]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

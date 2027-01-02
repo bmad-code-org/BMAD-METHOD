@@ -78,7 +78,7 @@ At the end of a conversation or document, the facilitator explains the result an
 
 ## Saving, resuming and checking work
 
-“John, let's work on a PRD” is enough to start a local working draft. When you ask to work on a document using a document-producing template, the facilitator tells you once that it will save progress and gets started without asking permission. It saves the first useful facts immediately and updates the draft as you correct them. Proposals stay labeled until you accept them.
+“John, let's work on a PRD” is enough to start a local working draft. When you ask to work on a document using a document-producing template, the facilitator tells you once that it will save progress and gets started without asking permission. It saves the first useful facts immediately and updates the draft as you correct them. The draft identifies assumptions and open decisions where they affect the work. Proposals stay labeled until you accept them.
 
 If you ask to change only one fact, the facilitator leaves status, dates and other metadata untouched. It flags conflicting passages in chat.
 
@@ -175,6 +175,6 @@ Ask by name or ID to use your configured libraries and extensions. Give an exact
 
 The facilitator reads essential guidance up front and opens exercises or method catalogs when they help. A conversation can use the template without writing a merged file. For a saved document, you can ask `bmad-customize` to show the merged template.
 
-Settings that apply across every document (editorial standards, reviewers, output folder pattern, default mode, visuals, HTML view defaults, and an optional personal voice guide) are configured through `bmad-customize` on `bmad-facilitate` instead of inside individual templates. A project's shared brand or design system for HTML outputs is configured during `bmad setup`.
+Settings that apply across every document (editorial standards, reviewers, output folder pattern, default mode, visuals and an optional personal voice guide) are configured through `bmad-customize` on `bmad-facilitate` instead of inside individual templates. Use [Markdown only](../reference/configuration.md#markdown-only) to skip HTML views. A project's shared brand or design system for HTML outputs is configured during `bmad setup`.
 
 You do not need to memorize this layout to make a change. Tell `bmad-customize` what you want (for example, "every PRD needs a support readiness section"), and it chooses between an extension, a replacement, or a workflow setting, writes the file, and shows you the merged result.

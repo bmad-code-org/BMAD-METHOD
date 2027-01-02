@@ -9,7 +9,7 @@ Start chat replies and progress updates with `{workflow.icon}` once after any sp
 
 Translate the user's request into the right file under `{project-root}/_bmad/custom/` using two-way placement: committed team files (`*.toml`, `facilitate-templates/`) or gitignored personal files (`*.user.toml`), never modifying installed skill directories or setup-owned `_bmad/config.toml`. Discover, route, author, confirm, verify.
 
-For chat and document language use central settings, even without a module declaration. When an installed skill's `customize.toml` or module manifest does not expose what the user wants, say so plainly without inventing fields.
+For chat language, document language and Markdown-only output use central settings, even without a module declaration. When an installed skill's `customize.toml` or module manifest does not expose what the user wants, say so plainly without inventing fields.
 
 ## Preflight
 

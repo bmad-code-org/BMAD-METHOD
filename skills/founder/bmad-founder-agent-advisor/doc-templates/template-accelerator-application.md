@@ -8,7 +8,7 @@ facilitation_order: [company, problem, progress, founders, insight-and-competiti
 guidance: guidance-planning.md
 rubric: rubric-accelerator-application.md
 agents: [bmad-founder-agent-advisor]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

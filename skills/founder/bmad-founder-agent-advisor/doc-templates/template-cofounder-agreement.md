@@ -9,7 +9,7 @@ facilitation_order: [goals, roles, decisions, deadlock, time-and-money, equity-s
 guidance: guidance-planning.md
 rubric: rubric-cofounder-agreement.md
 agents: [bmad-founder-agent-advisor]
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

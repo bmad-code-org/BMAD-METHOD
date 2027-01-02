@@ -320,7 +320,8 @@
       }
     ],
     "skills": [
-      "skills/core-tools/bmad-facilitate"
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-artifact"
     ],
     "timeout": 1800
   },
@@ -379,7 +380,8 @@
       }
     ],
     "skills": [
-      "skills/core-tools/bmad-facilitate"
+      "skills/core-tools/bmad-facilitate",
+      "skills/core-tools/bmad-artifact"
     ],
     "timeout": 1800
   },

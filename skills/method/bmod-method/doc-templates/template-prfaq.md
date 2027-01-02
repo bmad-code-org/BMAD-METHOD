@@ -10,7 +10,7 @@ order: fixed
 facilitation_order: [press-release, customer-faq, internal-faq, verdict]
 guidance: guidance-method.md
 rubric: rubric-prfaq.md
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

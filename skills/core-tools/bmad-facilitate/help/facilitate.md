@@ -67,6 +67,7 @@ For a single decision, ask for just that record. For several deliverables, `outp
 
 - Declared output paths go directly under the chosen run folder. If no filename is given, the primary is `<id>-<slug>.md` inside that folder.
 - When you ask to work on a document with a document-producing template, the facilitator tells you once that it will keep a local draft and starts without a permission prompt. It chooses a fitting outline, saves the first useful facts before asking the next question and records corrections as you go.
+- The draft identifies assumptions, proposals and open decisions where they matter. You can also request just an HTML snapshot from chat. It labels added interpretations and examples. Any new decisions come back to you.
 - Say “no saving” from the start or “stop saving” partway through. Earlier saves stay intact. If saving fails, the facilitator explains what remains in chat and offers a recap.
 - A working draft stays a draft. Finishing, replacing existing work, sending files and running completion actions each need their own authorization.
 - Create protects existing files, including companions. Resume continues a saved draft. Older drafts keep their version fields and can advance to final status when authorized.
@@ -89,9 +90,9 @@ For a single decision, ask for just that record. For several deliverables, `outp
 - Include every section when reordering. On a 7.3 document outline, an older extension with its own order and no `override` removes omitted base sections. Check `removed` before using the result.
 - To replace a template by ID, put a new base with that ID in the project folder. When you choose an exact source, managed files record it and any selected extensions. On resume, repeat `--extension` in saved order with `--exact` to load only those extensions. Restore missing sources before editing.
 - Add shared folders or pinned GitHub URLs to `workflow.template_libraries` via `bmad-customize`.
-- **Template settings.** Templates support `guidance:`, `rubric:`, `companions:`, `forbid_id_prefixes:`, `lint:` (script or command run at Finalize), `view:` (`offer|always|never`), and `style:`.
-
-- `bmad-facilitate.toml` sets `visuals`, `style`, and `view` (`never` disables HTML globally).
+- **Template settings.** Templates support `guidance:`, `rubric:`, `companions:`, `forbid_id_prefixes:`, `lint:` (script or command run at Finalize), `view:` and `style:`.
+- **HTML snapshots.** The default `offer` suggests a useful view and waits for acceptance. Use `always` for a visual deliverable or `never` to skip views and offers. Validation flags missing required files. Source edits leave earlier snapshots untouched.
+- **Markdown only.** `core.projections = false` skips automatic HTML previews, snapshots and offers. You can still request a prototype or invoke `bmad-artifact` for one snapshot.
 - `modules.core-tools.design_system` (set in `bmad setup`) steers HTML artifacts across modules unless a template's own `layout` defines a bespoke aesthetic.
 
 ## Wrapping up

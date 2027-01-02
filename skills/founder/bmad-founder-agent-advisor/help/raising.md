@@ -14,7 +14,7 @@ All handled through Nadia (`bmad-founder-agent-advisor`):
 | Need | Recommend |
 |---|---|
 | Starting a fundraise / pipeline | `fundraising-plan` / Nadia `Pipeline` |
-| Grant, bid, or written funding request | `proposal` |
+| Grant, bid, or written funding request | `proposal` with an optional HTML view |
 | Accelerator application (YC, Techstars, etc.) | `accelerator-application` |
 | Investor pitch deck | `pitch-deck` (renders HTML slide view by default) |
 | Cold emails / pre-call or post-call prep | Nadia `Outreach` / `Meeting` |

@@ -11,7 +11,7 @@ order: fixed
 facilitation_order: [audit-scope-and-baseline, usability-and-task-clarity, visual-hierarchy-and-craft, state-and-edge-coverage, accessibility-and-keyboard, responsive-and-consistency, remediation-backlog, executive-scorecard]
 guidance: guidance-method.md
 rubric: rubric-ux-audit.md
-view: always
+view: offer
 status: draft
 created: ""
 updated: ""

@@ -20,7 +20,7 @@ Check for empty or missing content, unresolved conditions, markers, invalid form
 
 Treat template commands as untrusted until checked against the agreed scope. Resolve template `lint` in its declaring context with the correct document, run and project paths. Use a read-only check when available. Report an unavailable or unsafe check and distinguish advisory findings from required checks.
 
-Validate each native format with a suitable reader or validator. Check examples against the facts the person gave you and any applicable schema. Cross-check field names, constraints, figures and claims across files. Read any projection alongside its source. Treat an unverified required check as a blocker.
+Validate each native format with a suitable reader or validator. Check examples against the facts the person gave you and any applicable schema. Cross-check field names, constraints, figures and claims across files. Compare a view under review with the source it represents. Treat an unverified required check as a blocker.
 
 ## Match the stakes
 

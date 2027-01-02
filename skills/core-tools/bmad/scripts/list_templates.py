@@ -1153,7 +1153,8 @@ def main(argv: list[str]) -> int:
     if not (args.sources or args.root or args.libraries_of or args.exact):
         parser.print_usage(sys.stderr)
         return 2
-    if (args.resolve or args.merge) and not (args.template or args.exact):
+    needs_markdown = args.resolve or bool(args.merge)
+    if needs_markdown and not (args.template or args.exact):
         parser.error("--resolve and --merge require --template or --exact")
     if args.with_extensions and not args.exact:
         parser.error("--with-extensions requires --exact")
@@ -1163,7 +1164,7 @@ def main(argv: list[str]) -> int:
     try:
         project = Path(args.project_root).resolve() if args.project_root else _load_config_utils().find_project_root()
         pinned = args.exact and not args.with_extensions
-        roots = [] if pinned and not (args.resolve or args.with_guidance) else args.root
+        roots = [] if pinned and not (needs_markdown or args.with_guidance) else args.root
         found = bmod_utils.scan([Path(root).expanduser() for root in roots])
         result = catalog(
             project=project,
@@ -1188,7 +1189,22 @@ def main(argv: list[str]) -> int:
             if result["unreachable"] or result["tool_sources"]:
                 raise ValueError(f"Could not resolve `{args.template or args.exact}`. Check the library diagnostics.")
             raise ValueError(f"no template `{args.template or args.exact}`. Check the source and diagnostics.")
-        if args.resolve or args.merge:
+        include_context = args.activate is not None and "blocked" not in result
+        if include_context or (needs_markdown and project):
+            cu = _load_config_utils()
+            start = project if args.project_root else Path.cwd()
+            projects = (cu.find_bmad_roots(start) or (project,)) if project else ()
+            active = tuple(Path(root) for root in args.root)
+            config = cu.activation_config(projects, active, start=start)
+            # Pinned sources bypass the library defaults applied by catalog().
+            skill = args.activate.absolute() if args.activate else found.folders.get("bmad-facilitate")
+            workflow = {}
+            if include_context or (args.exact and skill and (skill / "customize.toml").is_file()):
+                workflow = cu.load_customization_for_roots(projects, skill).get("workflow", {})
+            view = "never" if config.get("core.projections") is False else workflow.get("view")
+            if needs_markdown and view in VIEWS:
+                selected[0]["view"] = view
+        if needs_markdown:
             loaded = activation(selected[0], args.allow_resource)
             if args.resolve:
                 result["resolved"] = loaded
@@ -1225,15 +1241,7 @@ def main(argv: list[str]) -> int:
                     module = template_module(item["file"], found, args.folder)
                     if module and "guidance" in module.table:
                         brief["guidance_module"] = module.code
-        if args.activate and "blocked" not in result:
-            cu = _load_config_utils()
-            start = project if args.project_root else Path.cwd()
-            projects = (cu.find_bmad_roots(start) or (project,)) if project else ()
-            skill = args.activate.absolute()
-            active = tuple(Path(root) for root in args.root)
-            config = cu.activation_config(projects, active, start=start)
-            workflow = cu.load_customization_for_roots(projects, skill).get("workflow", {})
-            # The installed base owns the template, even when a different skill requested it.
+        if include_context:
             result.update(activation=cu.private_guidance(projects), config=config, workflow=workflow)
     except READ_ERRORS as exc:
         result.pop("templates", None)

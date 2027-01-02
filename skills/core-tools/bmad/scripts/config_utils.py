@@ -62,6 +62,7 @@ _CORE_CONFIG_KEYS = frozenset(
         "project_name",
         "output_folder",
         "active_initiative",
+        "projections",
         "standalone",
         "models",
         "capabilities",
@@ -1376,6 +1377,8 @@ def _filter_core_preferences(layer: dict, path: Path, sources: dict | None) -> N
         return
     # A private note must never reach ordinary config output or a rendered workflow's manifest.
     core.pop("working_preferences", None)
+    if "projections" in core and not isinstance(core["projections"], bool):
+        del core["projections"]  # Keep any valid lower-layer preference. --check reports the error.
     personal = path.name == "config.user.toml"
     if not personal:
         core.pop("communication_language", None)
@@ -1475,7 +1478,7 @@ def activation_config(
     merged = merge_layers(layers)
     context = {"languages": language_report(merged, sources)}
     resolved = apply_worktree_path_fallbacks(merged, roots[-1]) if roots else merged
-    for key in ("core.output_folder", "core.active_initiative", *extra):
+    for key in ("core.output_folder", "core.active_initiative", "core.projections", *extra):
         value = resolved
         for part in key.split("."):
             if not isinstance(value, dict) or part not in value:
@@ -2342,7 +2345,7 @@ def check_central_config(
                             "message": f"`core.{key}` must be a string, got {type(value).__name__}",
                         }
                     )
-                elif key == "standalone" and not isinstance(value, bool):
+                elif key in ("standalone", "projections") and not isinstance(value, bool):
                     errors.append(
                         {
                             "kind": "type-mismatch",
@@ -2419,7 +2422,7 @@ def check_central_config(
                                     "message": f"`core.{key}` must be a string, got {type(value).__name__}",
                                 }
                             )
-                        elif key == "standalone" and not isinstance(value, bool):
+                        elif key in ("standalone", "projections") and not isinstance(value, bool):
                             errors.append(
                                 {
                                     "kind": "type-mismatch",

@@ -1,10 +1,10 @@
 [module]
-role = "Standalone ideation, research, facilitation, critique, distillation, sharding, and customization tools."
-not_for = "Domain-specific workflows owned by other installed modules."
+role = "Cross-module tools and setup."
+not_for = "Module-specific work."
 docs_url = "https://docs.bmad-method.org/"
 rules = [
-  "No mandatory gates: offer core tools only when useful.",
-  "Match Journeys to how people want to work. Recommend only installed capabilities.",
+  "Core tools are optional.",
+  "Fit Journeys to the person. Recommend installed capabilities only.",
 ]
 
 [[routes]]
@@ -16,16 +16,16 @@ topic = "bmad-deep-recon/research"
 
 [[routes]]
 kind = "intent"
-when = "Summarize, split >50 KB or investigate"
-recommend = "bmad-distill | bmad-shard-pro | bmad-deep-recon"
-why = "Cited notes, lossless splits or new findings."
+when = "Condense, present, split or investigate"
+recommend = "bmad-distill | bmad-artifact | bmad-shard-pro | bmad-deep-recon"
+why = "Cited notes, visual explainers, lossless splits or new findings."
 topic = "bmad-distill/distill"
 
 [[routes]]
 kind = "intent"
-when = "Structured doc without a domain owner vs _bmad/custom overrides"
+when = "General document vs customization"
 recommend = "bmad-facilitate | bmad-customize"
-why = "Coach templates (--templates first) or write custom overrides."
+why = "Coach (--templates first) or set overrides."
 topic = "bmad-facilitate/facilitate"
 
 [[routes]]
@@ -44,6 +44,6 @@ topic = "bmad-party-mode/party-mode"
 
 [[routes]]
 kind = "intent"
-when = "Setup, status, migration, updates, or active_initiative switch"
+when = "Setup, status, migration, updates or switch work"
 recommend = "bmad"
-why = "Setup, status, migrations, and active_initiative config."
+why = "Manage the installation and active folder."

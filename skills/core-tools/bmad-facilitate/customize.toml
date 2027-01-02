@@ -69,9 +69,8 @@ style = ""
 # does not say otherwise. Replace it to change the forms used, or to hold documents to text and tables.
 visuals = "Wherever a reader would take in a picture faster than the paragraph it replaces, make the picture: a flow, a sequence, a timeline, a structure, a comparison, figures with a trend or a split. A table or a Mermaid diagram covers most of these. Draw an SVG yourself for what they show poorly: a scale with its thresholds marked, a two-by-two, before-and-after bars, nested sizes, a rough sketch of a screen or a layout. Use a generated image when a tool for one is available and the picture is of a thing, not of data. Leave out any picture that only decorates or restates a point one sentence makes."
 
-# Global view default: "offer", "always", or "never" ("never" disables HTML views everywhere,
-# overriding both templates and callers). Empty leaves it to the caller or template, else "offer".
-# Otherwise a calling agent's own `view` and `visuals` win for its runs.
+# Leave empty to follow the template (default: offer). Override with "offer", "always" or "never".
+# For Markdown only across participating skills, set core.projections = false through bmad-customize.
 view = ""
 
 # Optional path to a personal writing/speaking voice guide, set via
