@@ -31,6 +31,10 @@ export const SIDEBAR = [
         slug: 'start/install-bmad',
       },
       {
+        label: 'Security and Trust',
+        slug: 'start/security-and-trust',
+      },
+      {
         label: 'Upgrade from v6',
         slug: 'start/upgrade-from-v6',
       },

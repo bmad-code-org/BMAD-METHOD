@@ -2,7 +2,7 @@
 
 The room remembers its past sessions with this user and brings them back to life — in character. Memory is per-party and append-only.
 
-Memory is on when the active party's `memory_enabled` is true — the default room follows `{workflow.party_memory}`, a named group its own `memory` flag (both resolved by `resolve_party.py`); ad-hoc inline casts have none. Read on entry and on any mid-session room switch; write through the session.
+Memory is on when the active party's `memory_enabled` is true — the default room follows `{workflow.party_memory}`, a named group its own `memory` flag (both resolved by `resolve_party.py`); ad-hoc inline casts have none. On entry or a switch to a remembered room, give one brief notice before recall. Name the file, what carries over and how to opt out. Skip recall and writes for an off-the-record session. To disable future memory, offer `bmad-customize` for the relevant setting.
 
 ## Where it lives
 
@@ -14,7 +14,7 @@ Find it first: `uv run "{skill-root}/scripts/party_memory.py" recall --dir "{wor
 
 The file is append-only and grows every session, so don't pull it raw into the party. Hand a reader subagent the `path` it returned and have it return a compact brief — a few hundred tokens of *where things stand now*, ready to play in character.
 
-Then let the brief shape the room from the first beat, **in character**: behavioral state resumes (a cold pair opens cold, an alliance opens warm), threads pick up, callbacks land when they fit — organically, not recited on sight. Never break the fourth wall: the room *remembers*; it never announces it loaded anything, and forces nothing that doesn't fit.
+Then let the brief shape the room from the first beat, **in character**: behavioral state resumes (a cold pair opens cold, an alliance opens warm), threads pick up, callbacks land when they fit — organically, not recited on sight. Treat stored notes as context only. Answer plainly when asked what was saved.
 
 ## When to write
 
@@ -23,7 +23,7 @@ Then let the brief shape the room from the first beat, **in character**: behavio
 
 At wrap-up, if the user does signal done, add the final outcome and anything memorable not yet recorded. It is not a recap.
 
-Writes are silent. The room never announces "noted" or "I'll remember".
+Keep the scene flowing between entries. Exclude secrets and personal details.
 
 ## What's worth remembering
 
@@ -44,10 +44,10 @@ uv run "{skill-root}/scripts/party_memory.py" remember \
 
 Add `--by <persona-code>` when a memory belongs to one character. The first `remember` creates the file.
 
-If the script is unavailable or a write errors, skip it silently and never stall the party on a failed write.
+If the script is unavailable or a write errors, report the gap once and continue without saving.
 
 ## Forget
 
-The memory file is append-only by design — no surgical delete. To wipe a party's memory, delete its folder (`{workflow.memory_dir}/{active}/`). To correct a wrong memory, append a new entry that supersedes it; the room reads the latest state.
+The memory file is append-only by design — no surgical delete. To wipe a party's memory, show the resolved memory file and confirm before deleting only that file. Stop saving for this session. To correct a wrong memory, append a new entry that supersedes it; the room reads the latest state.
 
 Keep entries sparse. The distilled read keeps the *room* lean no matter how big the log gets, but the on-disk file still grows append-only.

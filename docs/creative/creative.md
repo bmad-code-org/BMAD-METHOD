@@ -14,8 +14,7 @@ Clio saves the work in Markdown. Presentations and printable character sheets in
 Writers, speakers, and storytellers can install Creative in a dedicated writing or notes folder outside any software repository, or right inside an existing project. With Node.js, [uv](https://docs.astral.sh/uv/), and an AI coding tool ready (see [How to Install BMad](../start/install-bmad.md)), install BMad core tools and Creative:
 
 ```bash
-npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'
-npx skills add bmad-code-org/BMAD-METHOD/skills/creative --skill '*'
+npx bmad-method install -m creative
 ```
 
 Open your AI tool in that folder and ask the `bmad` skill to run `bmad setup`. Setup shows its proposed settings in one summary and asks whether to change any, including:

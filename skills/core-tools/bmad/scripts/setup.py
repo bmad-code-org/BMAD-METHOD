@@ -1898,7 +1898,7 @@ def fix_command(state: str, source: str, skill: str) -> str | None:
     if state == "missing":
         return install_command(source, skill)
     if state in UPDATE_FIXES and requirement_channel(source) == "skills-cli":
-        return "npx skills update"
+        return "bmad update"
     return None
 
 
@@ -1919,7 +1919,7 @@ def next_step(
             return str(entry["install"])
     outdated = any(entry["state"] in UPDATE_FIXES and entry["channel"] == "skills-cli" for entry in unmet)
     if outdated or update_available:
-        return "npx skills update"
+        return "bmad update"
     if setup_owed:
         return "bmad setup" if module is None else f"bmad setup {module}"
     return None

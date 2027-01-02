@@ -115,7 +115,7 @@ class OwedSetupTests(unittest.TestCase):
         folder = self.skill(module_extra=REQUIRES_BMAD)
         (note,) = setup_check.owed(folder, self.project, self.roots)
         self.assertIn("version cannot be read", note)
-        self.assertIn("npx skills update", note)
+        self.assertIn("bmad update", note)
 
     def test_a_requirement_may_carry_no_version(self):
         (self.skills / "other-skill").mkdir(parents=True)

@@ -14,8 +14,7 @@ You do not need a software repository to use Founder. Non-technical founders can
 You need Node.js, [uv](https://docs.astral.sh/uv/), and an AI coding tool that supports skills (see [How to Install BMad](../start/install-bmad.md) for prerequisites). From your business folder, install BMad core tools and the Founder module:
 
 ```bash
-npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'
-npx skills add bmad-code-org/BMAD-METHOD/skills/founder --skill '*'
+npx bmad-method install -m founder
 ```
 
 Open your AI tool in that folder and ask the `bmad` skill to run `bmad setup`. Setup installs the shared runtime and asks you to confirm its proposed settings, including where to store your business record (`company/` inside that folder by default).

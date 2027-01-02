@@ -21,5 +21,5 @@ Each turn names its speaker. 🎉 appears once per message after the first speak
 
 - The installed-agent room follows `party_memory`, on by default. Each named party remembers only when its own `memory = true`. Ad hoc casts start fresh.
 - If your default party is unavailable, choose another or create one. Editing a named party saves your complete version of the group. Agent voices still follow their current settings.
-- Wipe memory by deleting the party's folder under `{output_folder}/party-mode/memories/`.
+- The room names its memory file on entry. Ask to go off the record, inspect notes, clear the file or disable future memory.
 - Skills can supply recurring characters in `workflow.party_members` and named parties in `workflow.party_groups` (`core-tools/modules`).

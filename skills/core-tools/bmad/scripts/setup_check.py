@@ -168,12 +168,12 @@ def dependency_notes(skill_dir: Path, parsed, folders: dict[str, Path], record) 
         elif state == "outdated":
             notes.append(
                 f"needs `{requirement.skill}` {requirement.version} or later, and {installed} is installed. "
-                "Offer to run `npx skills update`."
+                "Offer `bmad update` for the installed scope."
             )
         elif state == "unknown-version":
             notes.append(
                 f"needs `{requirement.skill}` {requirement.version} or later, and the installed copy's version "
-                "cannot be read. Offer to run `npx skills update`."
+                "cannot be read. Offer `bmad update` for the installed scope."
             )
     return notes
 

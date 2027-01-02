@@ -73,6 +73,15 @@ class ReadStoreTests(unittest.TestCase):
         args = [a for k in keys for a in ("-k", k)]
         return self.run_script("--project-root", str(self.root), *args)
 
+    def test_store_uses_installed_helpers_even_when_ancestor_contains_a_runtime(self):
+        for folder in (self.root, self.root.parent):
+            scripts = folder / "_bmad" / "scripts"
+            scripts.mkdir(parents=True)
+            (scripts / "config_utils.py").write_text('raise AssertionError("unrelated runtime")', encoding="utf-8")
+        result = self.read("tickets.store")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "repo\n")
+
     def test_no_project_file_reads_the_repo_starter(self):
         result = self.read("tickets.store")
         self.assertEqual((result.returncode, result.stdout), (0, "repo\n"))

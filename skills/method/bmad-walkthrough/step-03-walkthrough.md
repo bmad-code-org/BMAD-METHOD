@@ -35,7 +35,7 @@ When they say the block is done:
 {{ workflow.on_block_complete | default("
 - present the next block first so they can keep going.
 - then record that the previous block is done: check it
-  in the narrative silently, and revise the remaining narrative if it
+  in the narrative, and revise the remaining narrative if it
   needs to change.
 - If the tree is dirty, ask the user whether to commit.
   A dirty tree is generally undesirable; the user can still move on.", true) }}

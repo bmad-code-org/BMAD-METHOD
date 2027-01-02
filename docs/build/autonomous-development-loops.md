@@ -13,6 +13,8 @@ One direct `bmad-agent-dev` `auto` invocation (`orchestrator = false`) handles a
 This page is a practical guide for running unattended builds. If you are wiring `bmad-agent-dev` (`auto` mode) or legacy `bmad-build-auto` into a custom script, CI runner, or orchestrator like `bmad-loop`, see the machine specification in [Autonomous Loop Contract](../reference/autonomous-loop-contract.md).
 :::
 
+Existing callers of `bmad-build` and `bmad-build-auto` can keep their result formats. Both allow a clean review after checking the change and its callers. Use `bmad-agent-dev` in auto mode for new unattended builds.
+
 ## When Unattended Loops Work Well
 
 Unattended runs succeed when the codebase and tickets leave no product guesswork behind:

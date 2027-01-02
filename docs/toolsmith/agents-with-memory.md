@@ -7,6 +7,8 @@ sidebar:
 
 A memory agent stores its persona, user context, and accumulated notes in a persistent folder inside your project and reloads a lightweight map at the start of every chat. Instead of resetting to a blank slate each session, it carries forward what it has learned: a fitness coach that tracks your training history and injuries, a writing partner that knows your characters and cut scenes, or a research assistant that knows your trusted sources and preferred summary format. This page explains how the pattern works technically and when it is worth the extra structure.
 
+Toolsmith identifies each bundled Python helper and its destination before copying. You can inspect the source and verify the copies are identical.
+
 ## How Persistent Memory Works
 
 Between chats, an AI model's live context window resets. A memory agent solves that with three practical rules built into its `SKILL.md` bootloader:

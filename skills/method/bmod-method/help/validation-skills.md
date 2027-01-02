@@ -11,7 +11,7 @@ related: [method/review-choices, method/implementation-skills, method/artifact-l
 |---|---|---|---|
 | Review inside `bmad-agent-dev` | The change just built (`none`/`low`/`medium`/`high`) | Amelia | Amelia fixes verified issues in scope or delegates fixes in `ORCHESTRATE` |
 | `bmad-code-review` | PR, code change, built ticket or existing code | Agent | Apply verified patches or hand off findings |
-| `bmad-walkthrough` | Commit, PR, file, or directory (intent → broad → detail) | Human, guided | Nothing unless asked |
+| `bmad-walkthrough` | Commit, PR, file, or directory (intent → broad → detail) | Human, guided. Shows the narrative and log paths. | Nothing unless asked |
 | Sally (`ux-audit`) | Existing UI, prototype, or frontend codebase | Sally (UX Designer) | Bounded fix slices for `bmad-agent-dev` / Sofia |
 | `bmad-retrospective` | Any session, story, branch, epic, or project | Agents | Approved updates to checks and docs, plus an epic verdict |
 

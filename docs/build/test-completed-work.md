@@ -54,4 +54,4 @@ Install the TEA (Test Architect Enterprise) module when you want dedicated test-
 - `bmad-tea-trace` audits requirement-to-test traceability across the suite.
 - Dedicated test review, NFR assessments (latency, security, resilience), and release gates support strict delivery bars.
 
-TEA is maintained as a separate partner module with its full guide in the [TEA documentation](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/). Install it with `npx skills add bmad-code-org/bmad-method-test-architecture-enterprise` and run `bmad setup tea`; see [Add Modules](../customize/add-modules.md).
+TEA is maintained as a separate partner module with its full guide in the [TEA documentation](https://bmad-code-org.github.io/bmad-method-test-architecture-enterprise/). Install it with `npx bmad-method install -m tea` and run `bmad setup tea`; see [Add Modules](../customize/add-modules.md).

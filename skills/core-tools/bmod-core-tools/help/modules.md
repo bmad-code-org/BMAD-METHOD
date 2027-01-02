@@ -7,6 +7,8 @@ related: [bmad-party-mode/party-mode, core-tools/team-adoption]
 
 # BMad Modules
 
+Keep project, global and plugin updates separate. A blocked or declined audit stops the update. Review the named skills before retrying.
+
 A BMad module bundles related skills with a module record so `bmad` discovers, configures, validates, and updates them automatically with zero central registry or build step.
 
 The BMad Agent uses the installed routing digest to identify relevant modules and applies their shared guidance before recommending a skill. Specialists and templates also receive that guidance when they start. For chat-only advice, a specialist can load its instructions without saving a workflow snapshot.

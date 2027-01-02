@@ -145,6 +145,8 @@ During any session, you can guide the conversation naturally:
 
 A party with memory keeps concise notes across sessions (group dynamics, open threads, and prior decisions) so the next conversation picks up naturally without replaying a full transcript.
 
+On entry the room identifies the memory file. Ask to go off the record to skip recall and saving, or ask to inspect or clear the file. Clearing requires confirmation. Turning memory off leaves earlier notes in place.
+
 In a remembered party, personas who joined on the fly can be saved into the roster at wrap-up. The default installed-agent room keeps memory on unless you turn it off through `/bmad-customize bmad-party-mode`. Each named party has its own memory setting. The Product Team remembers by default. The Code Review Crew and Anti-Consensus Club start fresh, as do ad hoc casts.
 
 When you edit a built-in party, you save your own complete version of its cast, scene and memory setting. Future updates to the original group leave your version intact. The agents still bring their current personalities.

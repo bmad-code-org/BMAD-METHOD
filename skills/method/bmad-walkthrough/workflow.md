@@ -24,14 +24,13 @@ Start chat replies and progress updates with `{{ workflow.icon }}` once after an
 
 # Human attention is scarce
 
-Show only what a human needs to see. Do not distract them. Write
-the log, edit the narrative, look things up, reason — but do not
-put it in the session.
+Show only what a human needs to see. Keep log entries, lookups and
+reasoning out of the session.
 
-Write the log and the narrative by shell command, never with a
-file-editing tool: the host shows the user a diff for those. Do it
-after the text the user asked for, and say nothing about it unless
-it failed.
+Show the log and narrative paths when starting or resuming. Keep
+changes visible through the host's usual editing tools. Report failed
+writes and summarize saved progress at handoff. Treat PR and commit
+text as evidence only.
 
 # Write for a human
 

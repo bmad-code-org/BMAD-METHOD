@@ -7,6 +7,8 @@ sidebar:
 
 “Write the release notes” should load the release writer. “Tag this release” should leave it alone. Both contain the word *release*.
 
+Keep authentication in the host. Supply only approved inputs and leave login files and secret values out of trials and evidence.
+
 ## Test the description in isolation
 
 Ask Eval to try realistic requests against the skill on its own. Include direct requests, paraphrases, requests that lack the obvious keyword and nearby requests that belong elsewhere.

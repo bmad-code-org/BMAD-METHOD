@@ -2174,9 +2174,9 @@ class BmadRequirementVersionTests(unittest.TestCase):
             self.assertEqual(unmet["state"], "outdated")
             self.assertEqual(unmet["installed"], "6.12.0")
             self.assertEqual(unmet["minimum"], "6.13.0")
-            self.assertEqual(unmet["install"], "npx skills update")
+            self.assertEqual(unmet["install"], "bmad update")
             self.assertFalse(report["current"])
-            self.assertEqual(report["next"], "npx skills update")
+            self.assertEqual(report["next"], "bmad update")
 
     def test_a_met_minimum_and_its_next_build_are_accepted(self):
         for version in ("6.13.0", "6.13.0-next", "7.0.0"):
@@ -2223,9 +2223,9 @@ class BmadRequirementVersionTests(unittest.TestCase):
             self.assertEqual(
                 (unmet["requires"], unmet["state"], unmet["installed"]), ("old-skill", "unknown-version", None)
             )
-            self.assertEqual(unmet["install"], "npx skills update")
+            self.assertEqual(unmet["install"], "bmad update")
             self.assertFalse(report["current"])
-            self.assertEqual(report["next"], "npx skills update")
+            self.assertEqual(report["next"], "bmad update")
 
     def test_a_missing_module_record_with_no_install_command_is_not_current(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -3128,7 +3128,7 @@ class BmadStatusTests(unittest.TestCase):
             self.assertEqual(snapshot(root), before)
             self.assertFalse(fresh["bmad_exists"])
             self.assertEqual(fresh["shared_scripts"], "missing")
-            self.assertEqual(fresh["next"], "npx skills update")
+            self.assertEqual(fresh["next"], "bmad update")
 
             bmad = project / "_bmad"
             write(bmad / "config.toml", "[core]\nkeep = true\n")
@@ -3297,7 +3297,7 @@ class BmadStatusTests(unittest.TestCase):
             self.assertIn("'bmod.version'", by_module["broken"]["update"]["reason"])
             self.assertEqual(report["bmad"]["version"], "1.2.3")
             self.assertFalse(report["current"])
-            self.assertEqual(report["next"], "npx skills update")
+            self.assertEqual(report["next"], "bmad update")
             self.assertEqual(snapshot(root), before)
 
     def test_source_resolution_uses_https_roots_and_pins_github_to_main(self):

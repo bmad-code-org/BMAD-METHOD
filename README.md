@@ -34,22 +34,13 @@ _Looking for the legacy v6.12 README and docs? Run `npx bmad-method@6 install` f
 
 You need an AI coding tool that supports skills (such as Claude Code, Codex, or Cursor), [uv](https://docs.astral.sh/uv/) for BMad setup and Python scripts, [Node.js](https://nodejs.org) 22+ with npm, and Git.
 
-Run the official BMad installer in your project (**recommended**) to pick modules and coding tools once — it always includes **Core Tools**, resolves dependencies automatically, and guards legacy v6 projects:
+In your project terminal, choose modules and coding tools with the official installer.
 
 ```bash
-# Interactive installer: pick modules and coding tools once
-npx bmad-method
-
-# Or headless for scripts and CI
-npx bmad-method install -m method -t claude-code -y
+npx bmad-method install
 ```
 
-Prefer the Skills CLI directly? Use these pre-made whole-module commands (passing `--skill '*'` so you do not have to pick individual skills one by one):
-
-```bash
-npx skills add bmad-code-org/BMAD-METHOD/skills/core-tools --skill '*'
-npx skills add bmad-code-org/BMAD-METHOD/skills/method --skill '*'
-```
+Review [security findings](https://docs.bmad-method.org/start/security-and-trust/) before proceeding. If an agent reports `SKILLS_AUDIT_BLOCKED`, open the reports in your terminal before trying again.
 
 **Core Tools** holds the `bmad` agent for setup and help plus shared tools, so every install needs it. **BMad Method** adds the software delivery agents and build workflows.
 
@@ -67,106 +58,21 @@ Extend BMad with any official modules from the BMad ecosystem. Every skills modu
 | **[Game Dev Studio (GDS)](https://game-dev-studio-docs.bmad-method.org/)** | Game design documents, narrative design, and game-aware planning for Unity, Unreal, Godot, Roblox, and custom engines *(currently v6.12 — v7 coming soon; see its docs)* |
 
 ```bash
-# Install any optional skills modules you want alongside Core Tools
-npx skills add bmad-code-org/BMAD-METHOD/skills/toolsmith --skill '*'
-npx skills add bmad-code-org/BMAD-METHOD/skills/founder --skill '*'
-npx skills add bmad-code-org/BMAD-METHOD/skills/creative --skill '*'
-npx skills add bmad-code-org/bmad-method-test-architecture-enterprise --skill '*'
+# Example selection including Core Tools automatically
+npx bmad-method install -m method,toolsmith,creative
 
-# BMad Loop is a CLI/TUI orchestrator installed via uv (requires BMad Method)
-uv tool install "bmad-loop[tui] @ git+https://github.com/bmad-code-org/bmad-loop.git"
+# For Loop, then run /bmad setup bmad-loop and /bmad-loop-setup in chat
+npx bmad-method install -m bmad-loop
 ```
 
 > **Sharing skills with a team?** [BMad Toolsmith](https://docs.bmad-method.org/toolsmith/toolsmith/) can package your skills and agents as a module that others install from your Git repository with `npx skills add`. Toolsmith works with Core Tools alone or alongside BMad Method.
-
-### Install via Native Plugin Marketplaces (Optional)
-
-Don't want to use `npx` or prefer your tool's built-in plugin manager? You can also install BMad as native tool plugins (only `uv` is required, no Node.js). Install `bmad-core-tools` first, then add any modular plugin you want (`bmad-method`, `bmad-toolsmith`, `bmad-founder`, `bmad-creative`, `bmad-tea`, or `bmad-loop`, which requires both `bmad-core-tools` and `bmad-method`).
-
-<details>
-<summary>Claude Code</summary>
-
-In an active session:
-
-```text
-/plugin marketplace add bmad-code-org/bmad-plugins
-/plugin install bmad-core-tools@bmad
-/plugin install bmad-method@bmad
-```
-
-Or from your terminal:
-
-```bash
-claude plugin install bmad-core-tools --marketplace bmad-code-org/bmad-plugins
-claude plugin install bmad-method --marketplace bmad-code-org/bmad-plugins
-```
-
-Claude Code prefixes plugin slash commands with the plugin name (for example, `/bmad-core-tools:bmad setup`), or simply ask Claude to run BMad setup. Optional add-ons: `bmad-toolsmith@bmad`, `bmad-founder@bmad`, `bmad-creative@bmad`, `bmad-tea@bmad`, `bmad-loop@bmad`.
-
-</details>
-
-<details>
-<summary>OpenAI Codex</summary>
-
-```bash
-codex plugin marketplace add bmad-code-org/bmad-plugins
-```
-
-Then run `/plugins` in Codex CLI or open the plugin browser in the Codex App to install `bmad-core-tools` and any add-on plugins (`bmad-method`, `bmad-toolsmith`, `bmad-founder`, `bmad-creative`, `bmad-tea`, `bmad-loop`). Start a new session after installing.
-
-</details>
-
-<details>
-<summary>GitHub Copilot CLI</summary>
-
-```bash
-copilot plugin marketplace add bmad-code-org/bmad-plugins
-copilot plugin install bmad-core-tools@bmad
-copilot plugin install bmad-method@bmad
-```
-
-Optional add-ons: `bmad-toolsmith@bmad`, `bmad-founder@bmad`, `bmad-creative@bmad`, `bmad-tea@bmad`, `bmad-loop@bmad`.
-
-</details>
-
-<details>
-<summary>Qwen Code</summary>
-
-```bash
-qwen extensions install bmad-code-org/bmad-plugins:bmad-core-tools
-qwen extensions install bmad-code-org/bmad-plugins:bmad-method
-```
-
-Or run `qwen extensions install bmad-code-org/bmad-plugins` to pick plugins interactively.
-
-</details>
-
-<details>
-<summary>Cursor</summary>
-
-Register `.cursor-plugin/marketplace.json` from `bmad-code-org/bmad-plugins` in Cursor (**Settings → Plugins / Marketplaces** or workspace plugin config) to pick from the 7 modular plugins (`bmad-core-tools` first, then any add-ons), or load a cloned plugin folder directly (such as `plugins/core-tools/` and `plugins/method/`, or the self-contained `plugins/bmad/` bundle).
-
-</details>
-
-<details>
-<summary>Antigravity</summary>
-
-Clone the plugin repository locally and install either the self-contained `plugins/bmad` bundle (`core-tools` + `method` + `toolsmith`) or individual plugin folders under `plugins/`:
-
-```bash
-git clone --depth 1 https://github.com/bmad-code-org/bmad-plugins.git
-agy plugin install ./bmad-plugins/plugins/bmad
-```
-
-</details>
 
 ### Run Setup and Keep Updated
 
 Open your coding tool in the project and ask the `bmad` agent to run `bmad setup`. From there, invoke `bmad-agent-dev` with what you want to change, or ask `bmad` anytime for help, what to run next, or which optional modules fit your work.
 
-Ask for `bmad status` (or run `npx bmad-method status`) to check installed modules and versions. To update, run `bmad setup` in chat or `npx bmad-method update` in your terminal, then run `bmad setup` to refresh the project. Plugin-managed installs update through your tool's plugin manager, followed by `bmad setup` to refresh `_bmad/`. Releases land frequently on `main`; for release pinning or unreleased `#dev` commits, see [How to Install BMad](https://docs.bmad-method.org/start/install-bmad/).
+Check versions with `npx bmad-method status`. For an existing v7 project, run `npx bmad-method update` in the terminal, then `/bmad setup` in chat. See [How to Install BMad](https://docs.bmad-method.org/start/install-bmad/) for automation, pinned versions and other installation types.
 
-> [!WARNING]
 > **Upgrading from BMad v6?** Back up `_bmad/` and your BMad output folder (`_bmad-output/`, or commit both in Git) **before** upgrading. To stay on legacy v6.12 instead, run `npx bmad-method@6 install`. Once you install the v7 skills and run `bmad setup`, the `bmad` agent automatically detects legacy v6 files, stale config, retired skills, and v6→v7 module migrations — showing you the full plan and asking for approval before cleaning up older traces or migrating your planning artifacts into the v7 ticket tree.
 
 ## Documentation

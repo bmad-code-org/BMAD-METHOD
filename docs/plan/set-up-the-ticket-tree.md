@@ -11,13 +11,13 @@ With BMad installed and tickets stored inside your repository (the default), not
 
 ## Install the Skills
 
-Install with the skills CLI from your project root:
+Install Method from the project terminal.
 
 ```bash
-npx skills add bmad-code-org/BMAD-METHOD --skill bmad --skill bmod-core-tools --skill bmod-method --skill bmad-agent-po
+npx bmad-method install -m method
 ```
 
-Add `--skill bmad-agent-dev` and any other skill you want in the same command. Then open your AI tool in the project, ask the `bmad` skill to run `bmad setup`, and verify that `bmad-agent-po` appears in your tool's skill list. To update later, ask `bmad` to run `bmad setup` again.
+Open your tool in the project, run `/bmad setup` and verify that `bmad-agent-po` appears in your skill list.
 
 :::note[Prerequisites]
 You need Node.js with npm, Git, and [uv](https://docs.astral.sh/uv/). BMad setup and the ticket tree scripts run through `uv`.
